@@ -182,15 +182,43 @@ export const AdminSystemReadinessPage: React.FC = () => {
     {
       id: 'A09',
       group: 'A',
-      label: 'Server-side Firebase Admin Persistence',
-      status: ints.firebaseAdminServer === 'configured' ? 'Ready' : 'Configuration Required',
+      label: 'Server-side Firebase Admin DB Persistence',
+      status: ints.firebaseAdminServer === 'configured' ? 'Manual Verification Required' : 'Configuration Required',
       detail:
         ints.firebaseAdminServer === 'configured'
-          ? 'Sẵn sàng lưu trữ trực tiếp từ serverless API.'
-          : 'Chưa cấu hình FIREBASE_SERVICE_ACCOUNT_JSON — dùng Firebase Client SDK với Security Rules.',
+          ? 'Đã có biến môi trường — cần xác minh quyền IAM thực tế (đọc/ghi Firestore) qua bài test E2E.'
+          : 'Thiếu FIREBASE_PROJECT_ID / CLIENT_EMAIL / PRIVATE_KEY (hoặc JSON). API sẽ trả 503 trung thực thay vì giả lập 201.',
     },
     {
       id: 'A10',
+      group: 'A',
+      label: 'Chống giả lập Lưu DB / Fake 201',
+      status: 'Ready',
+      detail: 'Contact, Leads, Quotes, Orders, Tickets chỉ trả HTTP 201 sau khi Firestore transaction commit thành công.',
+    },
+    {
+      id: 'A11',
+      group: 'A',
+      label: 'Idempotency lưu bền vững (Firestore idempotencyKeys)',
+      status: ints.firebaseAdminServer === 'configured' ? 'Ready' : 'Configuration Required',
+      detail: 'Đã loại bỏ hoàn toàn RAM Map idempotency. Chặn replay trùng key & trả 409 nếu lệch payload.',
+    },
+    {
+      id: 'A12',
+      group: 'A',
+      label: 'Tính giá phía máy chủ (Authoritative Pricing Engine)',
+      status: 'Ready',
+      detail: 'Checkout chỉ gửi ID & số lượng; server tra bảng giá approved trong Firestore, từ chối giá chưa duyệt (409 PRICE_NOT_APPROVED).',
+    },
+    {
+      id: 'A13',
+      group: 'A',
+      label: 'Loại bỏ placeDemoOrder khỏi Pre-Commercial',
+      status: config?.businessMode !== 'demo' ? 'Ready' : 'Configuration Required',
+      detail: 'placeDemoOrder và demoPaymentAdapter chỉ chạy trong chế độ demo tường minh.',
+    },
+    {
+      id: 'A14',
       group: 'A',
       label: 'SEO Robots Policy (Pre-Commercial noindex)',
       status: config?.allowSeoIndexing ? 'Manual Verification Required' : 'Ready',
@@ -199,7 +227,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
         : 'Đang đặt noindex, nofollow an toàn cho giai đoạn Pre-Commercial.',
     },
     {
-      id: 'A11',
+      id: 'A15',
       group: 'A',
       label: 'AI Solution Advisor (Dual-Mode)',
       status: 'Ready',
@@ -209,7 +237,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
           : 'Chạy chế độ Rule-based Engine (0 chi phí API, không yêu cầu GEMINI_API_KEY).',
     },
     {
-      id: 'A12',
+      id: 'A16',
       group: 'A',
       label: 'Thông tin Hotline & Email hỗ trợ công khai',
       status: hotlinePlaceholder || emailPlaceholder ? 'Configuration Required' : 'Ready',
@@ -219,14 +247,14 @@ export const AdminSystemReadinessPage: React.FC = () => {
           : `Hotline: ${db.cms.hotline} · Email: ${db.cms.supportEmail}`,
     },
     {
-      id: 'A13',
+      id: 'A17',
       group: 'A',
-      label: 'Chống giả mạo Thanh toán & Hóa đơn',
-      status: config?.businessMode !== 'demo' ? 'Ready' : 'Configuration Required',
-      detail: 'API /api/orders chặn trạng thái đã thanh toán & xuất hóa đơn thuế giả khi chưa có gateway.',
+      label: 'Giới hạn Serverless Functions Vercel Hobby (13 / 12)',
+      status: 'Manual Verification Required',
+      detail: 'Hiện có 13 file trong /api/. Nếu dùng gói Vercel Hobby (tối đa 12 functions), cần gộp route auth/facebook hoặc nâng cấp gói.',
     },
     {
-      id: 'A14',
+      id: 'A18',
       group: 'A',
       label: 'Rate Limiting (Distributed Redis)',
       status: ints.distributedRateLimit === 'configured' ? 'Ready' : 'Configuration Required',

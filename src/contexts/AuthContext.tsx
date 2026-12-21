@@ -589,10 +589,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } catch {
         // ignore network error during logout
       }
+      if (facebookStatus.profile?.id) {
+        try {
+          localStorage.removeItem(getFacebookStorageKey(facebookStatus.profile.id));
+        } catch {
+          // ignore
+        }
+      }
+      setFbExtra({ phone: '', companyName: '' });
       setFacebookStatus((prev) => ({ ...prev, connected: false, profile: undefined }));
     }
     addToast({ type: 'info', title: 'Đã đăng xuất khỏi tài khoản thành viên.' });
-  }, [addToast, facebookStatus.connected, firebaseUser]);
+  }, [addToast, facebookStatus.connected, facebookStatus.profile?.id, firebaseUser]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

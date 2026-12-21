@@ -11,14 +11,11 @@ import {
   getMemberSession,
 } from '../server/oauthHelpers';
 import { getPublicRuntimeConfig, getServerFeatureFlags } from '../server/envConfig';
-import {
-  checkRateLimit,
-  generateBusinessCode,
-  getCachedIdempotency,
-  sanitizeIdempotencyKey,
-  saveIdempotency,
-} from '../server/httpUtils';
-import { contactHandler, ordersHandler, recalculateServerPricing } from '../server/handlers/businessApis';
+import { checkRateLimit, sanitizeIdempotencyKey } from '../server/httpUtils';
+import { formatCode } from '../server/lib/firestore';
+import { hashPayload, makeIdempotencyDocId } from '../server/lib/idempotency';
+import { computePricingFromCatalogRecords, type ServerCatalogProduct } from '../server/services/pricingService';
+import { contactHandler, ordersHandler } from '../server/handlers/businessApis';
 import { runRuleBasedRecommendations } from '../server/handlers/aiRecommend';
 
 function createMockRes() {
@@ -50,7 +47,7 @@ function createMockRes() {
   };
 }
 
-describe('NEXO ONE V1.0 Pre-Commercial Production Suite (TEST 01–15)', () => {
+describe('NEXO ONE Pre-Commercial Production Suite (TEST 01–15)', () => {
   it('TEST 01: Central client env defaults to precommercial with noindex SEO policy', () => {
     const cfg = getClientEnvConfig();
     expect(['development', 'preview', 'production']).toContain(cfg.appEnv);
@@ -116,36 +113,69 @@ describe('NEXO ONE V1.0 Pre-Commercial Production Suite (TEST 01–15)', () => {
     expect(isVerifiedSuperAdminEmail('attacker@gmail.com', true)).toBe(false);
   });
 
-  it('TEST 08: Dynamic business code generator formats ORD/QT/LEAD/TKT consistently', () => {
+  it('TEST 08: Dynamic business code formatter builds ORD/QT/LEAD/TKT consistently', () => {
     const year = new Date().getUTCFullYear();
-    expect(generateBusinessCode('ORD', 1)).toBe(`NEXO-ORD-${year}-000001`);
-    expect(generateBusinessCode('QT', 42)).toBe(`NEXO-QT-${year}-000042`);
-    expect(generateBusinessCode('LEAD', 7)).toBe(`NEXO-LEAD-${year}-000007`);
-    expect(generateBusinessCode('TKT', 99)).toBe(`NEXO-TKT-${year}-000099`);
+    expect(formatCode('ORD', year, 1)).toBe(`NEXO-ORD-${year}-000001`);
+    expect(formatCode('QT', year, 42)).toBe(`NEXO-QT-${year}-000042`);
+    expect(formatCode('LEAD', year, 7)).toBe(`NEXO-LEAD-${year}-000007`);
+    expect(formatCode('TKT', year, 99)).toBe(`NEXO-TKT-${year}-000099`);
   });
 
-  it('TEST 09: Server-side pricing recalculates totals and enforces tax boundaries', () => {
-    const pricing = recalculateServerPricing(
+  it('TEST 09: Authoritative pricing engine calculates from approved catalog records', () => {
+    const catalog = new Map<string, ServerCatalogProduct>([
       [
-        { quantity: 2, unitPrice: 1_000_000, setupFee: 200_000 },
-        { quantity: 1, unitPrice: 500_000, setupFee: 0 },
+        'PRD-HOST-1',
+        {
+          id: 'PRD-HOST-1',
+          code: 'HOST-01',
+          name: 'Hosting Basic',
+          status: 'active',
+          priceApproved: true,
+          unitPrice: 1_000_000,
+          setupFee: 200_000,
+          taxRate: 8,
+          currency: 'VND',
+        },
       ],
-      true,
-      8
-    );
+      [
+        'PRD-SSL-1',
+        {
+          id: 'PRD-SSL-1',
+          code: 'SSL-01',
+          name: 'SSL Standard',
+          status: 'published',
+          priceApproved: true,
+          unitPrice: 500_000,
+          setupFee: 0,
+          taxRate: 8,
+          currency: 'VND',
+        },
+      ],
+    ]);
+
+    const pricing = computePricingFromCatalogRecords({
+      items: [
+        { productId: 'PRD-HOST-1', quantity: 2 },
+        { productId: 'PRD-SSL-1', quantity: 1 },
+      ],
+      productsById: catalog,
+      taxEnabled: true,
+    });
     expect(pricing.subtotalFirstPayment).toBe(2_500_000);
     expect(pricing.setupFeesTotal).toBe(400_000);
     expect(pricing.taxAmount).toBe(232_000);
     expect(pricing.totalFirstPayment).toBe(3_132_000);
   });
 
-  it('TEST 10: Idempotency helper stores/replays valid keys and rejects invalid chars', () => {
+  it('TEST 10: Idempotency key sanitization and canonical payload hashing are deterministic', () => {
     expect(sanitizeIdempotencyKey('bad key with spaces')).toBeUndefined();
     const key = sanitizeIdempotencyKey('order-key-001');
     expect(key).toBe('order-key-001');
-    saveIdempotency('orders', key, { ok: true, orderCode: 'NEXO-ORD-2026-000100' });
-    const hit = getCachedIdempotency<{ ok: boolean; orderCode: string }>('orders', key);
-    expect(hit?.orderCode).toBe('NEXO-ORD-2026-000100');
+    const docIdA = makeIdempotencyDocId('orders', key!);
+    const docIdB = makeIdempotencyDocId('orders', key!);
+    expect(docIdA).toBe(docIdB);
+    expect(hashPayload({ b: 2, a: { y: 1, x: 2 } })).toBe(hashPayload({ a: { x: 2, y: 1 }, b: 2 }));
+    expect(hashPayload({ items: [{ qty: 1 }] })).not.toBe(hashPayload({ items: [{ qty: 2 }] }));
   });
 
   it('TEST 11: Rate limiter enforces max requests per window', () => {
@@ -155,12 +185,12 @@ describe('NEXO ONE V1.0 Pre-Commercial Production Suite (TEST 01–15)', () => {
     expect(checkRateLimit(scope, 2, 60_000).allowed).toBe(false);
   });
 
-  it('TEST 12: /api/orders blocks fake demo_sim payment in precommercial mode', () => {
+  it('TEST 12: /api/orders blocks fake demo_sim payment in precommercial mode', async () => {
     const prevMode = process.env.BUSINESS_MODE;
     process.env.BUSINESS_MODE = 'precommercial';
     try {
       const res = createMockRes();
-      ordersHandler(
+      await ordersHandler(
         {
           method: 'POST',
           headers: {},
@@ -171,7 +201,7 @@ describe('NEXO ONE V1.0 Pre-Commercial Production Suite (TEST 01–15)', () => {
             email: 'buyer@nexo-test.vn',
             phone: '0901234567',
             paymentMethod: 'demo_sim',
-            items: [{ name: 'Hosting Basic', quantity: 1, unitPrice: 500000, billingCycle: 'annually' }],
+            items: [{ productId: 'PRD-HOST-1', quantity: 1, billingCycle: 'annually' }],
           },
         } as never,
         res as never
@@ -183,9 +213,9 @@ describe('NEXO ONE V1.0 Pre-Commercial Production Suite (TEST 01–15)', () => {
     }
   });
 
-  it('TEST 13: /api/contact validates inputs and silently drops honeypot bots', () => {
+  it('TEST 13: /api/contact drops honeypot bots and NEVER fakes 201 when server DB is unconfigured', async () => {
     const botRes = createMockRes();
-    contactHandler(
+    await contactHandler(
       {
         method: 'POST',
         headers: {},
@@ -197,8 +227,8 @@ describe('NEXO ONE V1.0 Pre-Commercial Production Suite (TEST 01–15)', () => {
     expect(botRes.getStatus()).toBe(200);
     expect(botRes.getBody().leadCode).toBeUndefined();
 
-    const okRes = createMockRes();
-    contactHandler(
+    const dbRes = createMockRes();
+    await contactHandler(
       {
         method: 'POST',
         headers: {},
@@ -211,10 +241,12 @@ describe('NEXO ONE V1.0 Pre-Commercial Production Suite (TEST 01–15)', () => {
           message: 'Cần tư vấn triển khai cho 30 nhân sự.',
         },
       } as never,
-      okRes as never
+      dbRes as never
     );
-    expect(okRes.getStatus()).toBe(201);
-    expect(String(okRes.getBody().leadCode)).toMatch(/^NEXO-LEAD-\d{4}-\d{6}$/);
+    // Without Firebase Admin service account credentials, must honestly return 503 — never fake 201!
+    expect(dbRes.getStatus()).toBe(503);
+    expect(dbRes.getBody().ok).toBe(false);
+    expect(dbRes.getBody().code).toBe('SERVER_DB_NOT_CONFIGURED');
   });
 
   it('TEST 14: Rule-based AI advisor fallback works without GEMINI_API_KEY', () => {

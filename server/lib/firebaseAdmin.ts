@@ -1,0 +1,195 @@
+import { cert, getApps, initializeApp, type App, type ServiceAccount } from 'firebase-admin/app';
+import { getAuth, type Auth } from 'firebase-admin/auth';
+import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import fs from 'node:fs';
+import path from 'node:path';
+import { serverLogger } from './logger.js';
+
+interface AppletConfigFile {
+  projectId?: string;
+  firestoreDatabaseId?: string;
+}
+
+function readAppletConfig(): AppletConfigFile {
+  try {
+    const cfgPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    if (fs.existsSync(cfgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as AppletConfigFile;
+      return parsed;
+    }
+  } catch {
+    // ignore missing/unreadable config in bundled serverless edge
+  }
+  return {};
+}
+
+function isPlaceholder(val: string | undefined): boolean {
+  const s = (val || '').trim();
+  if (!s) return true;
+  const u = s.toUpperCase();
+  return (
+    u.startsWith('MY_') ||
+    u === 'REPLACE_ME' ||
+    u === 'CHANGEME' ||
+    u === 'YOUR_KEY_HERE' ||
+    u.includes('PLACEHOLDER')
+  );
+}
+
+export interface FirebaseAdminConfigStatus {
+  projectId: string | null;
+  databaseId: string;
+  hasServiceAccountCredentials: boolean;
+  credentialSource: 'service_account_json' | 'split_env_vars' | 'none';
+  canVerifyIdTokens: boolean;
+  canAccessFirestoreServerSide: boolean;
+}
+
+function parseServiceAccountFromEnv(): {
+  account: ServiceAccount | null;
+  source: 'service_account_json' | 'split_env_vars' | 'none';
+  projectIdFromEnv: string | null;
+} {
+  const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  if (rawJson && !isPlaceholder(rawJson)) {
+    try {
+      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+      if (
+        typeof parsed.project_id === 'string' &&
+        typeof parsed.client_email === 'string' &&
+        typeof parsed.private_key === 'string'
+      ) {
+        return {
+          account: {
+            projectId: parsed.project_id,
+            clientEmail: parsed.client_email,
+            privateKey: parsed.private_key.replace(/\\n/g, '\n'),
+          },
+          source: 'service_account_json',
+          projectIdFromEnv: parsed.project_id,
+        };
+      }
+    } catch {
+      serverLogger.warn('firebase_admin_invalid_json_env');
+    }
+  }
+
+  const projectId = process.env.FIREBASE_PROJECT_ID;
+  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
+  const privateKey = process.env.FIREBASE_PRIVATE_KEY;
+
+  if (!isPlaceholder(projectId) && !isPlaceholder(clientEmail) && !isPlaceholder(privateKey)) {
+    return {
+      account: {
+        projectId: projectId!.trim(),
+        clientEmail: clientEmail!.trim(),
+        privateKey: privateKey!.replace(/\\n/g, '\n'),
+      },
+      source: 'split_env_vars',
+      projectIdFromEnv: projectId!.trim(),
+    };
+  }
+
+  return {
+    account: null,
+    source: 'none',
+    projectIdFromEnv: !isPlaceholder(projectId) ? projectId!.trim() : null,
+  };
+}
+
+let cachedApp: App | null = null;
+let cachedDb: Firestore | null = null;
+let cachedAuth: Auth | null = null;
+let initialized = false;
+
+export function getFirebaseAdminStatus(): FirebaseAdminConfigStatus {
+  const appletCfg = readAppletConfig();
+  const envCreds = parseServiceAccountFromEnv();
+  const projectId = envCreds.projectIdFromEnv || appletCfg.projectId || null;
+  const databaseId =
+    (!isPlaceholder(process.env.FIREBASE_DATABASE_ID) ? process.env.FIREBASE_DATABASE_ID!.trim() : '') ||
+    appletCfg.firestoreDatabaseId ||
+    '(default)';
+
+  return {
+    projectId,
+    databaseId,
+    hasServiceAccountCredentials: Boolean(envCreds.account),
+    credentialSource: envCreds.source,
+    canVerifyIdTokens: Boolean(projectId),
+    canAccessFirestoreServerSide: Boolean(envCreds.account && projectId),
+  };
+}
+
+function ensureApp(): { app: App | null; db: Firestore | null; auth: Auth | null } {
+  if (initialized) {
+    return { app: cachedApp, db: cachedDb, auth: cachedAuth };
+  }
+  initialized = true;
+
+  const status = getFirebaseAdminStatus();
+  const envCreds = parseServiceAccountFromEnv();
+
+  if (!status.projectId) {
+    return { app: null, db: null, auth: null };
+  }
+
+  try {
+    const existing = getApps();
+    if (existing.length > 0) {
+      cachedApp = existing[0];
+    } else if (envCreds.account) {
+      cachedApp = initializeApp({
+        credential: cert(envCreds.account),
+        projectId: status.projectId,
+      });
+    } else {
+      // Allows ID token verification via Google public JWKS without granting Firestore IAM.
+      cachedApp = initializeApp({
+        projectId: status.projectId,
+      });
+    }
+
+    cachedAuth = getAuth(cachedApp);
+
+    // Only expose Firestore handle when explicit service-account credentials are present.
+    // Never silently pretend server Firestore works without credentials.
+    if (envCreds.account) {
+      cachedDb =
+        status.databaseId && status.databaseId !== '(default)'
+          ? getFirestore(cachedApp, status.databaseId)
+          : getFirestore(cachedApp);
+      serverLogger.info('firebase_admin_initialized', {
+        databaseId: status.databaseId,
+        credentialSource: envCreds.source,
+      });
+    } else {
+      cachedDb = null;
+    }
+  } catch (err) {
+    serverLogger.error('firebase_admin_init_failed', {
+      message: err instanceof Error ? err.message : String(err),
+    });
+    cachedApp = null;
+    cachedDb = null;
+    cachedAuth = null;
+  }
+
+  return { app: cachedApp, db: cachedDb, auth: cachedAuth };
+}
+
+export function getAdminApp(): App | null {
+  return ensureApp().app;
+}
+
+export function getAdminAuth(): Auth | null {
+  return ensureApp().auth;
+}
+
+export function getAdminDb(): Firestore | null {
+  return ensureApp().db;
+}
+
+export function isServerDbConfigured(): boolean {
+  return getAdminDb() !== null;
+}

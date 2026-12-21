@@ -1,12 +1,14 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Trash2, ShoppingBag, CheckCircle2, XCircle, Clock, ArrowRight } from 'lucide-react';
+import { Trash2, ShoppingBag, CheckCircle2, XCircle, Clock, ArrowRight, AlertTriangle } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
+import { useAuth } from '../../contexts/AuthContext';
 import { calculateCartPricing } from '../../utils/pricing';
 import { formatMoney, genId } from '../../utils/format';
 import { checkoutSchema } from '../../utils/validators';
 import { demoPaymentAdapter, type PaymentOutcome } from '../../repositories/adapters';
 import { CLIENT_ENV } from '../../config/env';
+import { getAuthBearerHeader } from '../../services/firestoreBusinessService';
 
 export const CartPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -93,20 +95,24 @@ export const CartPage: React.FC = () => {
           </div>
 
           <aside className="lg:col-span-4 bg-white border border-[#E4E7EC] rounded-lg p-6 space-y-4">
-            <h2 className="text-base font-bold text-[#081B33]">Tóm tắt đơn hàng (Demo)</h2>
+            <h2 className="text-base font-bold text-[#081B33]">
+              {CLIENT_ENV.isDemo ? 'Tóm tắt đơn hàng (Demo)' : 'Tóm tắt đơn hàng (Dự kiến)'}
+            </h2>
 
             <form onSubmit={handleCoupon} className="flex gap-2">
               <input
                 value={couponInput}
                 onChange={(e) => setCouponInput(e.target.value)}
-                placeholder="Mã giảm giá (VD: NEXO10)"
+                placeholder="Mã giảm giá"
                 className="flex-1 min-w-0 px-3 py-2 text-xs border border-[#E4E7EC] rounded-md uppercase font-mono"
               />
               <button type="submit" className="px-3 py-2 text-xs font-semibold border border-[#E4E7EC] rounded-md hover:border-[#155EEF]">
                 Áp dụng
               </button>
             </form>
-            <p className="text-[11px] text-[#667085]">Mã thử nghiệm: NEXO10, WELCOME200, CLOUD15, MARKET50K</p>
+            {CLIENT_ENV.isDemo && (
+              <p className="text-[11px] text-[#667085]">Mã thử nghiệm: NEXO10, WELCOME200, CLOUD15, MARKET50K</p>
+            )}
 
             <div className="space-y-2 pt-3 border-t border-[#E4E7EC] text-xs">
               <div className="flex justify-between">
@@ -140,18 +146,21 @@ export const CartPage: React.FC = () => {
             </div>
 
             <div className="pt-3 border-t border-[#E4E7EC] flex justify-between items-baseline">
-              <span className="text-sm font-semibold text-[#101828]">Tổng thanh toán</span>
+              <span className="text-sm font-semibold text-[#101828]">Tổng dự kiến</span>
               <span className="text-xl font-bold font-mono tabular-nums text-[#155EEF]">
                 {formatMoney(pricing.totalFirstPayment, currency, db.currencies)}
               </span>
             </div>
+            {!CLIENT_ENV.isDemo && (
+              <p className="text-[11px] text-[#667085]">Giá chính thức sẽ được máy chủ xác minh lại từ bảng giá đã phê duyệt khi gửi đơn.</p>
+            )}
 
             {billableItems.length > 0 ? (
               <Link
                 to="/checkout"
                 className="w-full py-3 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md"
               >
-                Tiến hành Checkout <ArrowRight className="w-4 h-4" />
+                Tiến hành gửi đơn <ArrowRight className="w-4 h-4" />
               </Link>
             ) : (
               <Link
@@ -174,7 +183,9 @@ export const CheckoutPage: React.FC = () => {
   const currency = useNexoStore((s) => s.currency);
   const appliedCouponCode = useNexoStore((s) => s.appliedCouponCode);
   const placeDemoOrder = useNexoStore((s) => s.placeDemoOrder);
+  const clearCart = useNexoStore((s) => s.clearCart);
   const addToast = useNexoStore((s) => s.addToast);
+  const { member } = useAuth();
   const navigate = useNavigate();
 
   const billableItems = cart.filter((i) => !i.requiresQuote);
@@ -184,17 +195,26 @@ export const CheckoutPage: React.FC = () => {
   const pricing = calculateCartPricing(billableItems, db.taxSettings, activeCoupon, currency, db.currencies);
 
   const [customerType, setCustomerType] = useState<'personal' | 'business'>('business');
-  const [fullName, setFullName] = useState('Lê Hoàng Nam');
-  const [email, setEmail] = useState('nam.roar@example.com');
-  const [phone, setPhone] = useState('0901000003');
-  const [companyName, setCompanyName] = useState('ROAR Coffee');
-  const [taxCode, setTaxCode] = useState('0300000001-DEMO');
-  const [billingAddress, setBillingAddress] = useState('TP. Hồ Chí Minh (Demo)');
+  const [fullName, setFullName] = useState(() => member?.displayName || (CLIENT_ENV.isDemo ? 'Lê Hoàng Nam' : ''));
+  const [email, setEmail] = useState(() => member?.email || (CLIENT_ENV.isDemo ? 'nam.roar@example.com' : ''));
+  const [phone, setPhone] = useState(() => member?.phone || (CLIENT_ENV.isDemo ? '0901000003' : ''));
+  const [companyName, setCompanyName] = useState(() => member?.companyName || (CLIENT_ENV.isDemo ? 'ROAR Coffee' : ''));
+  const [taxCode, setTaxCode] = useState(() => (CLIENT_ENV.isDemo ? '0300000001-DEMO' : ''));
+  const [billingAddress, setBillingAddress] = useState(() => (CLIENT_ENV.isDemo ? 'TP. Hồ Chí Minh (Demo)' : ''));
   const [deploymentNotes, setDeploymentNotes] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'demo_sim' | 'bank_transfer' | 'vietqr' | 'vnpay' | 'payos' | 'card'>('demo_sim');
+  const [paymentMethod, setPaymentMethod] = useState<'quote_only' | 'demo_sim' | 'bank_transfer' | 'vietqr' | 'vnpay' | 'payos' | 'card'>(
+    CLIENT_ENV.isDemo ? 'demo_sim' : 'quote_only'
+  );
   const [simOutcome, setSimOutcome] = useState<PaymentOutcome>('success');
-  const [acceptTerms, setAcceptTerms] = useState(true);
+  const [acceptTerms, setAcceptTerms] = useState(CLIENT_ENV.isDemo);
+  const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  // Stable idempotency key per checkout form session prevents duplicate orders on double-click/retry
+  const idempotencyKey = useMemo(
+    () => `ord-${Date.now()}-${billableItems.map((i) => `${i.productId}:${i.quantity}`).join('|').slice(0, 48)}`,
+    [billableItems.length]
+  );
 
   if (billableItems.length === 0) {
     return (
@@ -218,105 +238,150 @@ export const CheckoutPage: React.FC = () => {
       taxCode,
       billingAddress,
       deploymentNotes,
-      paymentMethod,
+      paymentMethod: paymentMethod === 'quote_only' ? 'bank_transfer' : paymentMethod,
       acceptTerms,
     });
     if (!parsed.success) {
       setErrorMsg(parsed.error.issues[0]?.message || 'Vui lòng kiểm tra lại thông tin.');
       return;
     }
+
     setErrorMsg('');
+    setSubmitting(true);
+
+    // PRE-COMMERCIAL & COMMERCIAL: strictly require confirmed server DB persistence.
+    // NEVER fall back to placeDemoOrder or fake order success!
     if (!CLIENT_ENV.isDemo) {
       try {
+        const authHeader = await getAuthBearerHeader();
         const resp = await fetch('/api/orders', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'Idempotency-Key': `checkout-${Date.now()}-${billableItems.length}`,
+            'Idempotency-Key': idempotencyKey,
+            ...authHeader,
           },
           body: JSON.stringify({
             customerType,
-            fullName,
-            email,
-            phone,
-            companyName,
-            taxCode,
-            billingAddress,
-            deploymentNotes,
+            fullName: fullName.trim(),
+            email: email.trim(),
+            phone: phone.trim(),
+            companyName: companyName.trim(),
+            taxCode: taxCode.trim(),
+            billingAddress: billingAddress.trim(),
+            deploymentNotes: deploymentNotes.trim(),
+            couponCode: appliedCouponCode || undefined,
             paymentMethod: paymentMethod === 'demo_sim' ? 'quote_only' : paymentMethod,
-            taxEnabled: db.taxSettings.enabled,
-            taxRate: db.taxSettings.defaultVatRate,
+            // Send identifiers & quantities ONLY — server calculates authoritative prices.
             items: billableItems.map((i) => ({
               productId: i.productId,
-              name: i.productName,
+              planId: i.planName || undefined,
+              billingCycle:
+                i.billingCycle === 'one_time' ||
+                i.billingCycle === 'monthly' ||
+                i.billingCycle === 'quarterly' ||
+                i.billingCycle === 'annually' ||
+                i.billingCycle === 'project'
+                  ? i.billingCycle
+                  : 'monthly',
               quantity: i.quantity,
-              unitPrice: i.unitPrice,
-              setupFee: i.setupFee,
-              billingCycle: i.billingCycle,
+              addonIds: i.selectedAddons.map((a) => a.id),
             })),
+            expectedTotalFirstPayment: Math.round(pricing.totalFirstPayment),
           }),
         });
-        const data = (await resp.json()) as { ok?: boolean; orderCode?: string; error?: string };
-        if (!resp.ok || !data.ok) {
-          setErrorMsg(data.error || 'Chưa thể tạo đơn hàng lúc này. Vui lòng thử lại hoặc gửi yêu cầu báo giá.');
+
+        const payload = (await resp.json()) as {
+          ok?: boolean;
+          orderCode?: string;
+          persisted?: boolean;
+          data?: { orderCode?: string; persisted?: boolean };
+          message?: string;
+          error?: string;
+          code?: string;
+        };
+
+        const confirmedCode = payload.data?.orderCode || payload.orderCode;
+        const confirmedPersisted = payload.data?.persisted === true || payload.persisted === true;
+
+        if (!resp.ok || !payload.ok || !confirmedCode || !confirmedPersisted) {
+          setErrorMsg(
+            payload.message ||
+              payload.error ||
+              'Hệ thống chưa xác nhận lưu đơn hàng vào cơ sở dữ liệu. Giỏ hàng của bạn vẫn được giữ nguyên.'
+          );
           return;
         }
-        const order = placeDemoOrder({
-          customerType,
-          fullName,
-          email,
-          phone,
-          companyName,
-          taxCode,
-          billingAddress,
-          deploymentNotes,
-          paymentMethod: 'bank_transfer',
-          simulatedOutcome: 'pending',
-          pricing,
-          items: billableItems,
-        });
+
+        clearCart();
         addToast({
           type: 'success',
-          title: `Đã tiếp nhận đơn ${data.orderCode || order.code} (Chờ xác nhận thanh toán)`,
+          title: `Đã lưu đơn hàng ${confirmedCode} (Chờ xác nhận thanh toán)`,
         });
-        navigate(`/order-success?order=${data.orderCode || order.code}&status=pending`);
+        navigate(`/order-success?order=${encodeURIComponent(confirmedCode)}&status=pending`);
         return;
       } catch {
-        setErrorMsg('Không thể kết nối máy chủ đặt hàng. Vui lòng thử lại.');
+        setErrorMsg(
+          'Không thể kết nối máy chủ đặt hàng để lưu đơn. Giỏ hàng của bạn vẫn được giữ nguyên, vui lòng thử lại.'
+        );
         return;
+      } finally {
+        setSubmitting(false);
       }
     }
 
-    const result = await demoPaymentAdapter.processPayment({
-      orderCode: 'PREVIEW',
-      amountVnd: pricing.totalFirstPayment,
-      method: paymentMethod,
-      simulatedOutcome: simOutcome,
-    });
-    const order = placeDemoOrder({
-      customerType,
-      fullName,
-      email,
-      phone,
-      companyName,
-      taxCode,
-      billingAddress,
-      deploymentNotes,
-      paymentMethod,
-      simulatedOutcome: result.status,
-      pricing,
-      items: billableItems,
-    });
-    addToast({ type: result.status === 'success' ? 'success' : result.status === 'pending' ? 'info' : 'error', title: result.message });
-    navigate(`/order-success?order=${order.code}&status=${result.status}`);
+    // Explicit DEMO mode only
+    try {
+      const result = await demoPaymentAdapter.processPayment({
+        orderCode: 'PREVIEW',
+        amountVnd: pricing.totalFirstPayment,
+        method: paymentMethod === 'quote_only' ? 'demo_sim' : paymentMethod,
+        simulatedOutcome: simOutcome,
+      });
+      const order = placeDemoOrder({
+        customerType,
+        fullName,
+        email,
+        phone,
+        companyName,
+        taxCode,
+        billingAddress,
+        deploymentNotes,
+        paymentMethod: paymentMethod === 'quote_only' ? 'demo_sim' : paymentMethod,
+        simulatedOutcome: result.status,
+        pricing,
+        items: billableItems,
+      });
+      addToast({
+        type: result.status === 'success' ? 'success' : result.status === 'pending' ? 'info' : 'error',
+        title: result.message,
+      });
+      navigate(`/order-success?order=${order.code}&status=${result.status}`);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <div className="max-w-[1180px] mx-auto px-4 sm:px-6 py-10">
-      <h1 className="text-2xl sm:text-3xl font-bold text-[#081B33] mb-6">Thanh toán (Demo Payment)</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-[#081B33] mb-6">
+        {CLIENT_ENV.isDemo ? 'Thanh toán (Demo Payment)' : 'Gửi yêu cầu đặt hàng'}
+      </h1>
       <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7 bg-white border border-[#E4E7EC] rounded-lg p-6 space-y-5">
-          {errorMsg && <p className="p-3 bg-red-50 border border-red-200 text-xs text-[#DC2626] rounded-md">{errorMsg}</p>}
+          {!CLIENT_ENV.isDemo && (
+            <div className="p-3.5 bg-[#FFFBEB] border border-amber-200 rounded-md flex items-start gap-2 text-xs text-[#92400E]">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <p>
+                NEXO ONE đang ở giai đoạn <strong>Pre-Commercial</strong>: chưa thu tiền trực tuyến tự động và chưa xuất
+                hóa đơn VAT. Mọi đơn hàng được ghi nhận ở trạng thái <strong>Chờ xác nhận</strong>.
+              </p>
+            </div>
+          )}
+
+          {errorMsg && (
+            <p className="p-3 bg-red-50 border border-red-200 text-xs text-[#DC2626] rounded-md">{errorMsg}</p>
+          )}
 
           <div className="inline-flex p-1 bg-[#F7F9FC] border border-[#E4E7EC] rounded-md text-xs">
             <button type="button" onClick={() => setCustomerType('business')} className={`px-4 py-1.5 rounded font-medium ${customerType === 'business' ? 'bg-[#155EEF] text-white' : ''}`}>Doanh nghiệp</button>
@@ -324,9 +389,9 @@ export const CheckoutPage: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-            <div><label className="text-xs font-semibold text-[#344054]">Họ tên người đặt *</label><input value={fullName} onChange={(e) => setFullName(e.target.value)} className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md" /></div>
-            <div><label className="text-xs font-semibold text-[#344054]">Email nhận thông báo *</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md" /></div>
-            <div><label className="text-xs font-semibold text-[#344054]">Số điện thoại *</label><input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md" /></div>
+            <div><label className="text-xs font-semibold text-[#344054]">Họ tên người đặt *</label><input required value={fullName} onChange={(e) => setFullName(e.target.value)} className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md" /></div>
+            <div><label className="text-xs font-semibold text-[#344054]">Email nhận thông báo *</label><input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md" /></div>
+            <div><label className="text-xs font-semibold text-[#344054]">Số điện thoại *</label><input required value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md" /></div>
             {customerType === 'business' && (
               <>
                 <div><label className="text-xs font-semibold text-[#344054]">Tên doanh nghiệp</label><input value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md" /></div>
@@ -338,49 +403,76 @@ export const CheckoutPage: React.FC = () => {
           </div>
 
           <div className="pt-4 border-t border-[#E4E7EC] space-y-3">
-            <h2 className="text-sm font-bold text-[#101828]">Phương thức thanh toán (Chỉ mô phỏng Demo)</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-              {([
-                ['demo_sim', 'Demo Payment (Kích hoạt)'],
-                ['bank_transfer', 'Chuyển khoản (Chưa cấu hình)'],
-                ['vietqr', 'VietQR (Demo)'],
-                ['vnpay', 'VNPay (Chưa cấu hình)'],
-                ['payos', 'PayOS (Chưa cấu hình)'],
-                ['card', 'Thẻ QT (Chưa cấu hình)'],
-              ] as const).map(([k, l]) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setPaymentMethod(k)}
-                  className={`p-2.5 text-left rounded-md border ${paymentMethod === k ? 'border-[#155EEF] bg-[#EFF5FF] text-[#155EEF] font-semibold' : 'border-[#E4E7EC]'}`}
-                >
-                  {l}
-                </button>
-              ))}
+            <h2 className="text-sm font-bold text-[#101828]">
+              {CLIENT_ENV.isDemo ? 'Phương thức thanh toán (Chỉ mô phỏng Demo)' : 'Hình thức xử lý đơn hàng'}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              {!CLIENT_ENV.isDemo ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('quote_only')}
+                    className={`p-3 text-left rounded-md border ${paymentMethod === 'quote_only' ? 'border-[#155EEF] bg-[#EFF5FF] text-[#155EEF] font-semibold' : 'border-[#E4E7EC]'}`}
+                  >
+                    Yêu cầu báo giá &amp; Xác nhận đơn (Khuyến nghị)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('bank_transfer')}
+                    className={`p-3 text-left rounded-md border ${paymentMethod === 'bank_transfer' ? 'border-[#155EEF] bg-[#EFF5FF] text-[#155EEF] font-semibold' : 'border-[#E4E7EC]'}`}
+                  >
+                    Chuyển khoản doanh nghiệp (Chờ hướng dẫn)
+                  </button>
+                </>
+              ) : (
+                ([
+                  ['demo_sim', 'Demo Payment (Kích hoạt)'],
+                  ['bank_transfer', 'Chuyển khoản (Chưa cấu hình)'],
+                  ['vietqr', 'VietQR (Demo)'],
+                  ['vnpay', 'VNPay (Chưa cấu hình)'],
+                  ['payos', 'PayOS (Chưa cấu hình)'],
+                  ['card', 'Thẻ QT (Chưa cấu hình)'],
+                ] as const).map(([k, l]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setPaymentMethod(k)}
+                    className={`p-2.5 text-left rounded-md border ${paymentMethod === k ? 'border-[#155EEF] bg-[#EFF5FF] text-[#155EEF] font-semibold' : 'border-[#E4E7EC]'}`}
+                  >
+                    {l}
+                  </button>
+                ))
+              )}
             </div>
 
-            <div className="p-3.5 bg-[#F7F9FC] border border-[#E4E7EC] rounded-md space-y-2">
-              <p className="text-xs font-semibold text-[#101828]">Chọn kết quả thanh toán mô phỏng (QA Testing):</p>
-              <div className="flex flex-wrap gap-2 text-xs">
-                {([
-                  ['success', 'Thành công (Tạo Order + Sub/Project)'],
-                  ['pending', 'Chờ xử lý'],
-                  ['failed', 'Thất bại'],
-                  ['cancelled', 'Đã hủy'],
-                ] as const).map(([k, l]) => (
-                  <label key={k} className="inline-flex items-center gap-1.5 cursor-pointer">
-                    <input type="radio" checked={simOutcome === k} onChange={() => setSimOutcome(k)} className="accent-[#155EEF]" />
-                    <span>{l}</span>
-                  </label>
-                ))}
+            {CLIENT_ENV.isDemo && (
+              <div className="p-3.5 bg-[#F7F9FC] border border-[#E4E7EC] rounded-md space-y-2">
+                <p className="text-xs font-semibold text-[#101828]">Chọn kết quả thanh toán mô phỏng (QA Testing):</p>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {([
+                    ['success', 'Thành công (Tạo Order + Sub/Project)'],
+                    ['pending', 'Chờ xử lý'],
+                    ['failed', 'Thất bại'],
+                    ['cancelled', 'Đã hủy'],
+                  ] as const).map(([k, l]) => (
+                    <label key={k} className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input type="radio" checked={simOutcome === k} onChange={() => setSimOutcome(k)} className="accent-[#155EEF]" />
+                      <span>{l}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[#667085]">Không tạo mã QR ngân hàng thật và không phát sinh giao dịch tiền thật.</p>
               </div>
-              <p className="text-[11px] text-[#667085]">Không tạo mã QR ngân hàng thật và không phát sinh giao dịch tiền thật.</p>
-            </div>
+            )}
           </div>
 
           <label className="flex items-start gap-2 text-xs text-[#344054]">
             <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} className="mt-0.5 accent-[#155EEF]" />
-            <span>Tôi hiểu đây là giao dịch mô phỏng (Demo Mode) và đồng ý điều khoản thử nghiệm.</span>
+            <span>
+              {CLIENT_ENV.isDemo
+                ? 'Tôi hiểu đây là giao dịch mô phỏng (Demo Mode) và đồng ý điều khoản thử nghiệm.'
+                : 'Tôi xác nhận thông tin đặt hàng chính xác và hiểu đơn hàng cần nhân sự NEXO ONE xác nhận trước khi thanh toán.'}
+            </span>
           </label>
         </div>
 
@@ -399,12 +491,20 @@ export const CheckoutPage: React.FC = () => {
             {pricing.discountAmount > 0 && <div className="flex justify-between text-[#16A34A]"><span>Giảm giá</span><span className="font-mono tabular-nums">-{formatMoney(pricing.discountAmount, currency, db.currencies)}</span></div>}
             <div className="flex justify-between"><span>VAT ({pricing.taxRate}%)</span><span className="font-mono tabular-nums">{formatMoney(pricing.taxAmount, currency, db.currencies)}</span></div>
             <div className="flex justify-between text-base font-bold text-[#081B33] pt-2 border-t border-[#E4E7EC]">
-              <span>Tổng cộng ({currency})</span>
+              <span>Tổng dự kiến ({currency})</span>
               <span className="font-mono tabular-nums text-[#155EEF]">{formatMoney(pricing.totalFirstPayment, currency, db.currencies)}</span>
             </div>
           </div>
-          <button type="submit" className="w-full py-3 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md">
-            Xác nhận đặt hàng (Demo)
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full py-3 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md disabled:opacity-60"
+          >
+            {submitting
+              ? 'Đang gửi và xác minh máy chủ...'
+              : CLIENT_ENV.isDemo
+              ? 'Xác nhận đặt hàng (Demo)'
+              : 'Gửi đơn hàng chờ xác nhận'}
           </button>
         </aside>
       </form>
@@ -415,34 +515,36 @@ export const CheckoutPage: React.FC = () => {
 export const OrderSuccessPage: React.FC = () => {
   const [params] = useSearchParams();
   const orderCode = params.get('order') || '';
-  const status = params.get('status') || 'success';
+  const status = params.get('status') || (CLIENT_ENV.isDemo ? 'success' : 'pending');
 
   const Icon = status === 'success' ? CheckCircle2 : status === 'pending' ? Clock : XCircle;
   const color = status === 'success' ? 'text-[#16A34A]' : status === 'pending' ? 'text-[#F59E0B]' : 'text-[#DC2626]';
   const title =
     status === 'success'
-      ? 'Đặt hàng & Thanh toán Demo thành công'
+      ? CLIENT_ENV.isDemo
+        ? 'Đặt hàng & Thanh toán Demo thành công'
+        : 'Đặt hàng thành công'
       : status === 'pending'
-      ? 'Đơn hàng đang chờ thanh toán (Demo)'
-      : 'Thanh toán mô phỏng không hoàn tất';
+      ? 'Đã ghi nhận đơn hàng — Chờ xác nhận'
+      : 'Giao dịch chưa hoàn tất';
 
   return (
     <div className="max-w-lg mx-auto px-4 py-16">
       <div className="bg-white border border-[#E4E7EC] rounded-lg p-8 text-center space-y-4">
         <Icon className={`w-12 h-12 mx-auto ${color}`} />
         <h1 className="text-xl font-bold text-[#081B33]">{title}</h1>
-        <p className="text-sm font-mono text-[#155EEF]">Mã đơn: {orderCode}</p>
+        {orderCode && <p className="text-sm font-mono text-[#155EEF]">Mã đơn: {orderCode}</p>}
         <p className="text-xs text-[#667085]">
-          {status === 'success'
-            ? 'Hệ thống đã tự động khởi tạo Order, Subscription / Project / Download Entitlement tương ứng trong Customer Portal.'
+          {status === 'pending'
+            ? 'Đơn hàng chưa ghi nhận thanh toán trực tuyến và chưa xuất hóa đơn VAT. Đội ngũ NEXO ONE sẽ xác minh và phản hồi trong thời gian sớm nhất.'
             : 'Bạn có thể kiểm tra lại trạng thái đơn trong mục Orders tại Customer Portal.'}
         </p>
         <div className="pt-4 flex flex-wrap justify-center gap-3">
           <Link to="/account/orders" className="px-4 py-2.5 text-sm font-semibold text-white bg-[#155EEF] rounded-md">
             Xem trong Customer Portal
           </Link>
-          <Link to="/account/downloads" className="px-4 py-2.5 text-sm font-medium border border-[#E4E7EC] rounded-md">
-            Mục Downloads
+          <Link to="/services" className="px-4 py-2.5 text-sm font-medium border border-[#E4E7EC] rounded-md">
+            Tiếp tục khám phá
           </Link>
         </div>
       </div>
@@ -484,6 +586,9 @@ export const QuoteRequestPage: React.FC = () => {
   const [customerName, setCustomerName] = useState('');
   const [email, setEmail] = useState('');
   const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [quoteCode, setQuoteCode] = useState('');
 
   React.useEffect(() => {
     if (queryProduct) {
@@ -521,7 +626,7 @@ export const QuoteRequestPage: React.FC = () => {
         description: p.shortDescription,
         pricingHint: p.requiresQuote ? 'Báo giá theo yêu cầu' : undefined,
         linkedProductId: p.id,
-        unitPrice: p.basePrice > 0 ? p.basePrice : 15000000,
+        unitPrice: p.basePrice > 0 ? p.basePrice : 0,
         setupFee: p.setupFee,
         billingCycle: (p.serviceType === 'PROJECT' || p.serviceType === 'CUSTOM_QUOTE' ? 'project' : 'monthly') as 'project' | 'monthly',
       };
@@ -529,9 +634,62 @@ export const QuoteRequestPage: React.FC = () => {
     return null;
   }, [selectedKey, db.ecosystemProducts, db.products]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedInfo) return;
+    setErrorMsg('');
+
+    if (!CLIENT_ENV.isDemo) {
+      setSubmitting(true);
+      try {
+        const authHeader = await getAuthBearerHeader();
+        const resp = await fetch('/api/quotes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeader },
+          body: JSON.stringify({
+            title: `Yêu cầu tư vấn / báo giá: ${selectedInfo.name}`,
+            customerName: customerName.trim(),
+            customerEmail: email.trim(),
+            notes: notes || `Đăng ký tư vấn ${selectedInfo.name} (${selectedInfo.code}) từ website.`,
+            items: [
+              {
+                productId: selectedInfo.linkedProductId,
+                name: selectedInfo.name,
+                description: selectedInfo.description.slice(0, 400),
+                quantity: 1,
+                billingCycle: selectedInfo.billingCycle,
+              },
+            ],
+          }),
+        });
+        const payload = (await resp.json()) as {
+          ok?: boolean;
+          quoteCode?: string;
+          persisted?: boolean;
+          data?: { quoteCode?: string; persisted?: boolean };
+          message?: string;
+          error?: string;
+        };
+        const code = payload.data?.quoteCode || payload.quoteCode;
+        const persisted = payload.data?.persisted === true || payload.persisted === true;
+        if (!resp.ok || !payload.ok || !code || !persisted) {
+          setErrorMsg(
+            payload.message ||
+              payload.error ||
+              'Hệ thống chưa thể lưu yêu cầu báo giá vào cơ sở dữ liệu lúc này. Vui lòng thử lại sau.'
+          );
+          return;
+        }
+        setQuoteCode(code);
+        return;
+      } catch {
+        setErrorMsg('Không thể kết nối máy chủ báo giá. Vui lòng thử lại sau.');
+        return;
+      } finally {
+        setSubmitting(false);
+      }
+    }
+
     createQuotation({
       title: `Yêu cầu tư vấn / báo giá: ${selectedInfo.name}`,
       customerName: customerName.trim(),
@@ -554,14 +712,34 @@ export const QuoteRequestPage: React.FC = () => {
     navigate('/account/quotations');
   };
 
+  if (quoteCode) {
+    return (
+      <div className="max-w-lg mx-auto px-4 py-16">
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-8 text-center space-y-3">
+          <CheckCircle2 className="w-10 h-10 text-[#16A34A] mx-auto" />
+          <h1 className="text-xl font-bold text-[#081B33]">Đã lưu yêu cầu báo giá</h1>
+          <p className="text-sm font-mono font-semibold text-[#155EEF]">Mã báo giá: {quoteCode}</p>
+          <p className="text-xs text-[#667085]">Bộ phận tư vấn sẽ kiểm tra phạm vi và phản hồi báo giá chính thức.</p>
+          <Link to="/services" className="inline-block mt-2 px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] rounded-md">
+            Quay lại danh mục dịch vụ
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-[760px] mx-auto px-4 sm:px-6 py-10 space-y-5">
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[#081B33]">Đăng ký Tư vấn &amp; Báo giá</h1>
         <p className="text-sm text-[#667085] mt-1.5">
-          Báo giá sẽ được tạo ngay trong Customer Portal &amp; Employee Workspace để phê duyệt và chuyển thành đơn hàng.
+          Gửi nhu cầu triển khai để đội ngũ NEXO ONE rà soát phạm vi và lập báo giá chính thức.
         </p>
       </div>
+
+      {errorMsg && (
+        <div className="p-3 bg-red-50 border border-red-200 rounded-md text-xs text-[#DC2626]">{errorMsg}</div>
+      )}
 
       {selectedInfo && (
         <div className="p-4 bg-[#EFF5FF] border border-[#BFDBFE] rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
@@ -639,8 +817,16 @@ export const QuoteRequestPage: React.FC = () => {
             className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md outline-none focus:border-[#155EEF]"
           />
         </div>
-        <button type="submit" className="px-5 py-2.5 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md">
-          Gửi yêu cầu tư vấn &amp; Tạo báo giá Demo
+        <button
+          type="submit"
+          disabled={submitting}
+          className="px-5 py-2.5 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md disabled:opacity-60"
+        >
+          {submitting
+            ? 'Đang gửi yêu cầu...'
+            : CLIENT_ENV.isDemo
+            ? 'Gửi yêu cầu tư vấn & Tạo báo giá Demo'
+            : 'Gửi yêu cầu báo giá'}
         </button>
       </form>
     </div>

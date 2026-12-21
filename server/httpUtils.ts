@@ -21,18 +21,10 @@ interface RateBucket {
 
 const g = globalThis as typeof globalThis & {
   __nexoRateBuckets?: Map<string, RateBucket>;
-  __nexoIdempotency?: Map<string, { createdAt: number; response: unknown }>;
-  __nexoCodeSeq?: Record<string, number>;
 };
 
 const rateBuckets = g.__nexoRateBuckets ?? new Map<string, RateBucket>();
 g.__nexoRateBuckets = rateBuckets;
-
-const idempotencyStore = g.__nexoIdempotency ?? new Map<string, { createdAt: number; response: unknown }>();
-g.__nexoIdempotency = idempotencyStore;
-
-const codeSeq = g.__nexoCodeSeq ?? {};
-g.__nexoCodeSeq = codeSeq;
 
 export function checkRateLimit(
   key: string,
@@ -65,47 +57,12 @@ export function checkRateLimit(
   };
 }
 
-export function getCachedIdempotency<T>(scope: string, key: string | undefined): T | null {
-  if (!key) return null;
-  const fullKey = `${scope}:${key}`;
-  const entry = idempotencyStore.get(fullKey);
-  if (!entry) return null;
-  if (Date.now() - entry.createdAt > 15 * 60_000) {
-    idempotencyStore.delete(fullKey);
-    return null;
-  }
-  return entry.response as T;
-}
-
-export function saveIdempotency(scope: string, key: string | undefined, response: unknown): void {
-  if (!key) return;
-  if (idempotencyStore.size > 2000) {
-    const oldest = idempotencyStore.keys().next().value;
-    if (oldest) idempotencyStore.delete(oldest);
-  }
-  idempotencyStore.set(`${scope}:${key}`, { createdAt: Date.now(), response });
-}
-
 export function sanitizeIdempotencyKey(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
   const cleaned = raw.trim();
   if (!cleaned || cleaned.length > 128) return undefined;
   if (!/^[a-zA-Z0-9_\-:.]+$/.test(cleaned)) return undefined;
   return cleaned;
-}
-
-export function generateBusinessCode(
-  prefix: 'ORD' | 'QT' | 'LEAD' | 'TKT',
-  explicitSequence?: number
-): string {
-  const year = new Date().getUTCFullYear();
-  const bucketKey = `${prefix}-${year}`;
-  const next =
-    typeof explicitSequence === 'number' && Number.isInteger(explicitSequence) && explicitSequence > 0
-      ? explicitSequence
-      : (codeSeq[bucketKey] || 0) + 1;
-  codeSeq[bucketKey] = Math.max(codeSeq[bucketKey] || 0, next);
-  return `NEXO-${prefix}-${year}-${String(next).padStart(6, '0')}`;
 }
 
 export function parseJsonBody(req: Request): Record<string, unknown> {

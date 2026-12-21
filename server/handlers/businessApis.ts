@@ -1,392 +1,392 @@
 import type { Request, Response } from 'express';
-import { z } from 'zod';
-import { getServerBusinessMode, getServerIntegrationBooleans } from '../envConfig.js';
 import {
   applyApiSecurityHeaders,
   checkRateLimit,
-  generateBusinessCode,
-  getCachedIdempotency,
   getClientIp,
   parseJsonBody,
   sanitizeIdempotencyKey,
-  saveIdempotency,
 } from '../httpUtils.js';
+import { requireAuth, resolveActor } from '../lib/auth.js';
+import { AppError, getRequestId, sendError, sendSuccess } from '../lib/errors.js';
+import { serverLogger } from '../lib/logger.js';
+import {
+  contactInputSchema,
+  createOrderInputSchema,
+  createQuoteInputSchema,
+  createTicketInputSchema,
+  leadInputSchema,
+  leadPatchSchema,
+  orderPatchSchema,
+  parseDocIdParam,
+  parseLimitParam,
+  quotePatchSchema,
+  ticketPatchSchema,
+} from '../lib/validation.js';
+import {
+  createContactLeadRecord,
+  createOrderRecord,
+  createQuoteRecord,
+  createTicketRecord,
+  getLeadRecordById,
+  getOrderRecordById,
+  listLeadRecords,
+  listOrderRecords,
+  listQuoteRecords,
+  listTicketRecords,
+  transitionQuoteRecord,
+  updateLeadRecord,
+  updateOrderRecord,
+  updateTicketRecord,
+} from '../services/businessService.js';
 
-const contactBodySchema = z.object({
-  fullName: z.string().trim().min(2).max(120),
-  email: z.string().trim().email().max(254),
-  phone: z.string().trim().min(7).max(32),
-  company: z.string().trim().max(160).optional().default(''),
-  subject: z.string().trim().min(2).max(200),
-  message: z.string().trim().min(5).max(3000),
-  website: z.string().optional(), // honeypot anti-spam
-});
-
-const leadBodySchema = z.object({
-  name: z.string().trim().min(2).max(120),
-  companyName: z.string().trim().max(160).optional().default('Khách hàng cá nhân'),
-  email: z.string().trim().email().max(254),
-  phone: z.string().trim().min(7).max(32),
-  interest: z.string().trim().min(2).max(200),
-  source: z.string().trim().max(80).optional().default('Website Form'),
-  estimatedValue: z.number().finite().min(0).max(50_000_000_000).optional().default(0),
-});
-
-const quoteItemSchema = z.object({
-  productId: z.string().trim().max(64).optional(),
-  name: z.string().trim().min(1).max(200),
-  quantity: z.number().int().min(1).max(1000),
-  unitPrice: z.number().finite().min(0).max(10_000_000_000),
-  setupFee: z.number().finite().min(0).max(10_000_000_000).optional().default(0),
-  billingCycle: z.enum(['one_time', 'monthly', 'quarterly', 'annually', 'project']).default('monthly'),
-});
-
-const quoteBodySchema = z.object({
-  title: z.string().trim().min(2).max(240),
-  customerName: z.string().trim().min(2).max(120),
-  customerEmail: z.string().trim().email().max(254),
-  customerPhone: z.string().trim().max(32).optional().default(''),
-  notes: z.string().trim().max(2000).optional().default(''),
-  items: z.array(quoteItemSchema).min(1).max(50),
-});
-
-const orderBodySchema = z.object({
-  customerType: z.enum(['personal', 'business']),
-  fullName: z.string().trim().min(2).max(120),
-  email: z.string().trim().email().max(254),
-  phone: z.string().trim().min(7).max(32),
-  companyName: z.string().trim().max(160).optional().default(''),
-  taxCode: z.string().trim().max(40).optional().default(''),
-  billingAddress: z.string().trim().max(400).optional().default(''),
-  deploymentNotes: z.string().trim().max(2000).optional().default(''),
-  paymentMethod: z.enum(['quote_only', 'bank_transfer', 'vietqr', 'vnpay', 'payos', 'card', 'demo_sim']),
-  taxEnabled: z.boolean().optional().default(true),
-  taxRate: z.number().finite().min(0).max(20).optional().default(8),
-  // Explicit client-tampered fields are intentionally stripped/recalculated server-side.
-  items: z.array(quoteItemSchema).min(1).max(50),
-});
-
-const ticketBodySchema = z.object({
-  subject: z.string().trim().min(3).max(200),
-  description: z.string().trim().min(5).max(4000),
-  category: z.enum(['technical', 'billing', 'sales', 'domain', 'general']).optional().default('general'),
-  priority: z.enum(['low', 'medium', 'high', 'urgent']).optional().default('medium'),
-  contactEmail: z.string().trim().email().max(254).optional(),
-});
-
-export function recalculateServerPricing(
-  items: Array<{ quantity: number; unitPrice: number; setupFee?: number }>,
-  taxEnabled = true,
-  taxRate = 8
-) {
-  let subtotalFirstPayment = 0;
-  let setupFeesTotal = 0;
-  for (const item of items) {
-    const qty = Math.max(1, Math.min(1000, Math.round(item.quantity)));
-    const unit = Math.max(0, Math.round(item.unitPrice));
-    const setup = Math.max(0, Math.round(item.setupFee || 0));
-    subtotalFirstPayment += unit * qty;
-    setupFeesTotal += setup * qty;
-  }
-  const safeTaxRate = taxEnabled ? Math.max(0, Math.min(20, taxRate)) : 0;
-  const taxableBase = subtotalFirstPayment + setupFeesTotal;
-  const taxAmount = Math.round((taxableBase * safeTaxRate) / 100);
-  return {
-    subtotalFirstPayment,
-    setupFeesTotal,
-    discountAmount: 0,
-    taxRate: safeTaxRate,
-    taxAmount,
-    totalFirstPayment: taxableBase + taxAmount,
-    currency: 'VND' as const,
-  };
-}
-
-function getPersistenceMeta() {
-  const ints = getServerIntegrationBooleans();
-  return {
-    serverPersistenceConfigured: ints.firebaseAdminConfigured,
-    persistenceMode: ints.firebaseAdminConfigured ? 'server_firestore' : 'client_firestore_required',
-    note: ints.firebaseAdminConfigured
-      ? 'Configured for server-side persistence.'
-      : 'Server-side Firebase Admin SDK is not configured on this runtime. Client must persist records via Firebase Firestore client SDK under security rules.',
-  };
-}
-
-function enforceRateLimit(req: Request, res: Response, scope: string, max = 20): boolean {
+function enforceRateLimit(req: Request, res: Response, scope: string, max: number, requestId: string): boolean {
   const ip = getClientIp(req);
   const rl = checkRateLimit(`${scope}:${ip}`, max, 60_000);
   if (!rl.allowed) {
     res.setHeader('Retry-After', String(rl.resetInSec));
-    res.status(429).json({
-      ok: false,
-      code: 'RATE_LIMITED',
-      error: `Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau ${rl.resetInSec} giây.`,
-    });
+    sendError(
+      res,
+      new AppError(
+        429,
+        'RATE_LIMITED',
+        `Bạn gửi yêu cầu quá nhanh. Vui lòng thử lại sau ${rl.resetInSec} giây.`
+      ),
+      requestId
+    );
     return false;
   }
   return true;
 }
 
-export function contactHandler(req: Request, res: Response): void {
-  applyApiSecurityHeaders(res);
-  if (req.method !== 'POST') {
-    res.status(405).json({ ok: false, error: 'Method not allowed' });
-    return;
-  }
-  if (!enforceRateLimit(req, res, 'contact', 10)) return;
-
-  const body = parseJsonBody(req);
-  // Honeypot anti-spam trap: silently acknowledge bots
-  if (typeof body.website === 'string' && body.website.trim().length > 0) {
-    res.status(200).json({ ok: true, accepted: true });
-    return;
-  }
-
-  const parsed = contactBodySchema.safeParse(body);
-  if (!parsed.success) {
-    res.status(400).json({
-      ok: false,
-      code: 'VALIDATION_ERROR',
-      error: parsed.error.issues[0]?.message || 'Thông tin liên hệ chưa hợp lệ.',
-    });
-    return;
-  }
-
-  const idempotencyKey = sanitizeIdempotencyKey(req.headers['idempotency-key'] || body.idempotencyKey);
-  const cached = getCachedIdempotency<Record<string, unknown>>('contact', idempotencyKey);
-  if (cached) {
-    res.status(200).json({ ...cached, idempotentReplay: true });
-    return;
-  }
-
-  const code = generateBusinessCode('LEAD');
-  const payload = {
-    ok: true,
-    leadCode: code,
-    status: 'new',
-    receivedAt: new Date().toISOString(),
-    ...getPersistenceMeta(),
-  };
-  saveIdempotency('contact', idempotencyKey, payload);
-  res.status(201).json(payload);
+function resolveResourceId(req: Request): string | null {
+  const paramId = parseDocIdParam((req.params as Record<string, unknown> | undefined)?.id);
+  if (paramId) return paramId;
+  return parseDocIdParam(req.query?.id);
 }
 
-export function leadsHandler(req: Request, res: Response): void {
+export async function contactHandler(req: Request, res: Response): Promise<void> {
   applyApiSecurityHeaders(res);
-  if (req.method === 'GET') {
-    res.status(503).json({
-      ok: false,
-      code: 'SERVER_DB_NOT_CONFIGURED',
-      error: 'Đọc danh sách Leads qua server yêu cầu Firebase Admin SDK. Vui lòng sử dụng Firebase Client SDK với quyền Admin đã xác thực.',
-      ...getPersistenceMeta(),
+  const requestId = getRequestId(req);
+  try {
+    if (req.method !== 'POST') {
+      throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+    }
+    if (!enforceRateLimit(req, res, 'contact', 10, requestId)) return;
+
+    const body = parseJsonBody(req);
+    if (typeof body.website === 'string' && body.website.trim().length > 0) {
+      sendSuccess(res, 200, { accepted: true }, requestId);
+      return;
+    }
+
+    const parsed = contactInputSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new AppError(
+        400,
+        'VALIDATION_ERROR',
+        parsed.error.issues[0]?.message || 'Thông tin liên hệ chưa hợp lệ.'
+      );
+    }
+
+    const actor = await resolveActor(req);
+    const idempotencyKey = sanitizeIdempotencyKey(req.headers['idempotency-key'] || body.idempotencyKey);
+    const result = await createContactLeadRecord({
+      actor,
+      idempotencyKey,
+      input: parsed.data,
+      source: 'Contact Form',
     });
-    return;
-  }
-  if (req.method !== 'POST') {
-    res.status(405).json({ ok: false, error: 'Method not allowed' });
-    return;
-  }
-  if (!enforceRateLimit(req, res, 'leads', 15)) return;
 
-  const body = parseJsonBody(req);
-  const parsed = leadBodySchema.safeParse(body);
-  if (!parsed.success) {
-    res.status(400).json({
-      ok: false,
-      code: 'VALIDATION_ERROR',
-      error: parsed.error.issues[0]?.message || 'Dữ liệu Lead không hợp lệ.',
+    serverLogger.info('contact_lead_saved', {
+      requestId,
+      leadCode: result.response.leadCode,
+      replayed: result.replayed,
     });
-    return;
-  }
 
-  const idempotencyKey = sanitizeIdempotencyKey(req.headers['idempotency-key'] || body.idempotencyKey);
-  const cached = getCachedIdempotency<Record<string, unknown>>('leads', idempotencyKey);
-  if (cached) {
-    res.status(200).json({ ...cached, idempotentReplay: true });
-    return;
+    sendSuccess(
+      res,
+      result.replayed ? 200 : 201,
+      result.response,
+      requestId,
+      {
+        ...result.response,
+        idempotentReplay: result.replayed,
+      }
+    );
+  } catch (err) {
+    serverLogger.warn('contact_handler_error', {
+      requestId,
+      code: err instanceof AppError ? err.code : 'UNKNOWN',
+    });
+    sendError(res, err, requestId);
   }
-
-  const leadCode = generateBusinessCode('LEAD');
-  const payload = {
-    ok: true,
-    leadCode,
-    status: 'new',
-    createdAt: new Date().toISOString(),
-    ...getPersistenceMeta(),
-  };
-  saveIdempotency('leads', idempotencyKey, payload);
-  res.status(201).json(payload);
 }
 
-export function quotesHandler(req: Request, res: Response): void {
+export async function leadsHandler(req: Request, res: Response): Promise<void> {
   applyApiSecurityHeaders(res);
-  if (req.method === 'GET') {
-    res.status(503).json({
-      ok: false,
-      code: 'SERVER_DB_NOT_CONFIGURED',
-      error: 'Đọc danh sách Báo giá qua server yêu cầu Firebase Admin SDK. Vui lòng sử dụng Firebase Client SDK.',
-      ...getPersistenceMeta(),
-    });
-    return;
-  }
-  if (req.method !== 'POST') {
-    res.status(405).json({ ok: false, error: 'Method not allowed' });
-    return;
-  }
-  if (!enforceRateLimit(req, res, 'quotes', 15)) return;
+  const requestId = getRequestId(req);
+  try {
+    const id = resolveResourceId(req);
 
-  const body = parseJsonBody(req);
-  const parsed = quoteBodySchema.safeParse(body);
-  if (!parsed.success) {
-    res.status(400).json({
-      ok: false,
-      code: 'VALIDATION_ERROR',
-      error: parsed.error.issues[0]?.message || 'Dữ liệu yêu cầu báo giá không hợp lệ.',
-    });
-    return;
-  }
+    if (req.method === 'GET') {
+      const actor = await requireAuth(req);
+      if (id) {
+        const record = await getLeadRecordById(actor, id);
+        sendSuccess(res, 200, record, requestId);
+        return;
+      }
+      const list = await listLeadRecords(actor, parseLimitParam(req.query?.limit));
+      sendSuccess(res, 200, { items: list, count: list.length }, requestId);
+      return;
+    }
 
-  const idempotencyKey = sanitizeIdempotencyKey(req.headers['idempotency-key'] || body.idempotencyKey);
-  const cached = getCachedIdempotency<Record<string, unknown>>('quotes', idempotencyKey);
-  if (cached) {
-    res.status(200).json({ ...cached, idempotentReplay: true });
-    return;
-  }
+    if (req.method === 'POST') {
+      if (!enforceRateLimit(req, res, 'leads', 15, requestId)) return;
+      const body = parseJsonBody(req);
+      const parsed = leadInputSchema.safeParse(body);
+      if (!parsed.success) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          parsed.error.issues[0]?.message || 'Dữ liệu Lead không hợp lệ.'
+        );
+      }
+      const actor = await resolveActor(req);
+      const idempotencyKey = sanitizeIdempotencyKey(req.headers['idempotency-key'] || body.idempotencyKey);
+      const result = await createContactLeadRecord({
+        actor,
+        idempotencyKey,
+        input: {
+          fullName: parsed.data.name,
+          company: parsed.data.companyName,
+          email: parsed.data.email,
+          phone: parsed.data.phone,
+          subject: parsed.data.interest,
+          message: parsed.data.notes || `Yêu cầu tư vấn: ${parsed.data.interest}`,
+        },
+        source: parsed.data.source,
+      });
+      sendSuccess(res, result.replayed ? 200 : 201, result.response, requestId, {
+        ...result.response,
+        idempotentReplay: result.replayed,
+      });
+      return;
+    }
 
-  const quoteCode = generateBusinessCode('QT');
-  const pricing = recalculateServerPricing(parsed.data.items, true, 8);
-  const payload = {
-    ok: true,
-    quoteCode,
-    status: 'requested',
-    pricing,
-    createdAt: new Date().toISOString(),
-    ...getPersistenceMeta(),
-  };
-  saveIdempotency('quotes', idempotencyKey, payload);
-  res.status(201).json(payload);
+    if (req.method === 'PATCH') {
+      if (!id) throw new AppError(400, 'VALIDATION_ERROR', 'Thiếu ID Lead cần cập nhật.');
+      const actor = await requireAuth(req);
+      const parsed = leadPatchSchema.safeParse(parseJsonBody(req));
+      if (!parsed.success) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          parsed.error.issues[0]?.message || 'Dữ liệu cập nhật Lead không hợp lệ.'
+        );
+      }
+      const updated = await updateLeadRecord(actor, id, parsed.data);
+      sendSuccess(res, 200, updated, requestId);
+      return;
+    }
+
+    throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+  } catch (err) {
+    sendError(res, err, requestId);
+  }
 }
 
-export function ordersHandler(req: Request, res: Response): void {
+export async function quotesHandler(req: Request, res: Response): Promise<void> {
   applyApiSecurityHeaders(res);
-  if (req.method === 'GET') {
-    res.status(503).json({
-      ok: false,
-      code: 'SERVER_DB_NOT_CONFIGURED',
-      error: 'Đọc danh sách Đơn hàng qua server yêu cầu Firebase Admin SDK. Vui lòng sử dụng Firebase Client SDK.',
-      ...getPersistenceMeta(),
-    });
-    return;
+  const requestId = getRequestId(req);
+  try {
+    const id = resolveResourceId(req);
+
+    if (req.method === 'GET') {
+      const actor = await requireAuth(req);
+      const list = await listQuoteRecords(actor, parseLimitParam(req.query?.limit));
+      sendSuccess(res, 200, { items: list, count: list.length }, requestId);
+      return;
+    }
+
+    if (req.method === 'POST') {
+      if (!enforceRateLimit(req, res, 'quotes', 15, requestId)) return;
+      const body = parseJsonBody(req);
+      const parsed = createQuoteInputSchema.safeParse(body);
+      if (!parsed.success) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          parsed.error.issues[0]?.message || 'Dữ liệu yêu cầu báo giá không hợp lệ.'
+        );
+      }
+      const actor = await resolveActor(req);
+      const idempotencyKey = sanitizeIdempotencyKey(req.headers['idempotency-key'] || body.idempotencyKey);
+      const result = await createQuoteRecord({
+        actor,
+        idempotencyKey,
+        input: parsed.data,
+      });
+      sendSuccess(res, result.replayed ? 200 : 201, result.response, requestId, {
+        ...result.response,
+        idempotentReplay: result.replayed,
+      });
+      return;
+    }
+
+    if (req.method === 'PATCH') {
+      if (!id) throw new AppError(400, 'VALIDATION_ERROR', 'Thiếu ID báo giá.');
+      const actor = await requireAuth(req);
+      const parsed = quotePatchSchema.safeParse(parseJsonBody(req));
+      if (!parsed.success) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          parsed.error.issues[0]?.message || 'Thao tác báo giá không hợp lệ.'
+        );
+      }
+      const updated = await transitionQuoteRecord(actor, id, parsed.data.action, parsed.data.note);
+      sendSuccess(res, 200, updated, requestId);
+      return;
+    }
+
+    throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+  } catch (err) {
+    sendError(res, err, requestId);
   }
-  if (req.method !== 'POST') {
-    res.status(405).json({ ok: false, error: 'Method not allowed' });
-    return;
-  }
-  if (!enforceRateLimit(req, res, 'orders', 15)) return;
-
-  const body = parseJsonBody(req);
-  const parsed = orderBodySchema.safeParse(body);
-  if (!parsed.success) {
-    res.status(400).json({
-      ok: false,
-      code: 'VALIDATION_ERROR',
-      error: parsed.error.issues[0]?.message || 'Thông tin đơn hàng không hợp lệ.',
-    });
-    return;
-  }
-
-  const businessMode = getServerBusinessMode();
-  const ints = getServerIntegrationBooleans();
-
-  // Never allow fake paid/tax-invoice states in precommercial or commercial without a live gateway.
-  if (
-    businessMode !== 'demo' &&
-    (parsed.data.paymentMethod === 'demo_sim' ||
-      (parsed.data.paymentMethod === 'vnpay' && !ints.vnpayConfigured) ||
-      (parsed.data.paymentMethod === 'payos' && !ints.payosConfigured))
-  ) {
-    res.status(409).json({
-      ok: false,
-      code: 'PAYMENT_GATEWAY_NOT_CONFIGURED',
-      error:
-        'Cổng thanh toán trực tuyến chưa được kích hoạt trong giai đoạn Pre-Commercial. Vui lòng gửi đơn ở chế độ chờ xác nhận / yêu cầu báo giá.',
-    });
-    return;
-  }
-
-  const idempotencyKey = sanitizeIdempotencyKey(req.headers['idempotency-key'] || body.idempotencyKey);
-  const cached = getCachedIdempotency<Record<string, unknown>>('orders', idempotencyKey);
-  if (cached) {
-    res.status(200).json({ ...cached, idempotentReplay: true });
-    return;
-  }
-
-  const orderCode = generateBusinessCode('ORD');
-  const serverPricing = recalculateServerPricing(
-    parsed.data.items,
-    parsed.data.taxEnabled,
-    parsed.data.taxRate
-  );
-
-  const payload = {
-    ok: true,
-    orderCode,
-    orderStatus: 'pending_review',
-    paymentStatus: 'unpaid',
-    taxInvoiceIssued: false,
-    businessMode,
-    pricing: serverPricing,
-    createdAt: new Date().toISOString(),
-    ...getPersistenceMeta(),
-  };
-  saveIdempotency('orders', idempotencyKey, payload);
-  res.status(201).json(payload);
 }
 
-export function ticketsHandler(req: Request, res: Response): void {
+export async function ordersHandler(req: Request, res: Response): Promise<void> {
   applyApiSecurityHeaders(res);
-  if (req.method === 'GET') {
-    res.status(503).json({
-      ok: false,
-      code: 'SERVER_DB_NOT_CONFIGURED',
-      error: 'Đọc danh sách Tickets qua server yêu cầu Firebase Admin SDK. Vui lòng sử dụng Firebase Client SDK.',
-      ...getPersistenceMeta(),
+  const requestId = getRequestId(req);
+  try {
+    const id = resolveResourceId(req);
+
+    if (req.method === 'GET') {
+      const actor = await requireAuth(req);
+      if (id) {
+        const order = await getOrderRecordById(actor, id);
+        sendSuccess(res, 200, order, requestId);
+        return;
+      }
+      const list = await listOrderRecords(actor, parseLimitParam(req.query?.limit));
+      sendSuccess(res, 200, { items: list, count: list.length }, requestId);
+      return;
+    }
+
+    if (req.method === 'POST') {
+      if (!enforceRateLimit(req, res, 'orders', 15, requestId)) return;
+      const body = parseJsonBody(req);
+      const parsed = createOrderInputSchema.safeParse(body);
+      if (!parsed.success) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          parsed.error.issues[0]?.message || 'Thông tin đơn hàng không hợp lệ.'
+        );
+      }
+      const actor = await resolveActor(req);
+      const idempotencyKey = sanitizeIdempotencyKey(req.headers['idempotency-key'] || body.idempotencyKey);
+      const result = await createOrderRecord({
+        actor,
+        idempotencyKey,
+        input: parsed.data,
+      });
+
+      serverLogger.info('order_created_persisted', {
+        requestId,
+        orderCode: result.response.orderCode,
+        replayed: result.replayed,
+      });
+
+      sendSuccess(res, result.replayed ? 200 : 201, result.response, requestId, {
+        ...result.response,
+        idempotentReplay: result.replayed,
+      });
+      return;
+    }
+
+    if (req.method === 'PATCH') {
+      if (!id) throw new AppError(400, 'VALIDATION_ERROR', 'Thiếu ID đơn hàng.');
+      const actor = await requireAuth(req);
+      const parsed = orderPatchSchema.safeParse(parseJsonBody(req));
+      if (!parsed.success) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          parsed.error.issues[0]?.message || 'Dữ liệu cập nhật đơn hàng không hợp lệ.'
+        );
+      }
+      const updated = await updateOrderRecord(actor, id, parsed.data);
+      sendSuccess(res, 200, updated, requestId);
+      return;
+    }
+
+    throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+  } catch (err) {
+    serverLogger.warn('orders_handler_error', {
+      requestId,
+      code: err instanceof AppError ? err.code : 'UNKNOWN',
     });
-    return;
+    sendError(res, err, requestId);
   }
-  if (req.method !== 'POST') {
-    res.status(405).json({ ok: false, error: 'Method not allowed' });
-    return;
-  }
-  if (!enforceRateLimit(req, res, 'tickets', 15)) return;
+}
 
-  const body = parseJsonBody(req);
-  const parsed = ticketBodySchema.safeParse(body);
-  if (!parsed.success) {
-    res.status(400).json({
-      ok: false,
-      code: 'VALIDATION_ERROR',
-      error: parsed.error.issues[0]?.message || 'Thông tin ticket hỗ trợ chưa hợp lệ.',
-    });
-    return;
-  }
+export async function ticketsHandler(req: Request, res: Response): Promise<void> {
+  applyApiSecurityHeaders(res);
+  const requestId = getRequestId(req);
+  try {
+    const id = resolveResourceId(req);
 
-  const idempotencyKey = sanitizeIdempotencyKey(req.headers['idempotency-key'] || body.idempotencyKey);
-  const cached = getCachedIdempotency<Record<string, unknown>>('tickets', idempotencyKey);
-  if (cached) {
-    res.status(200).json({ ...cached, idempotentReplay: true });
-    return;
-  }
+    if (req.method === 'GET') {
+      const actor = await requireAuth(req);
+      const list = await listTicketRecords(actor, parseLimitParam(req.query?.limit));
+      sendSuccess(res, 200, { items: list, count: list.length }, requestId);
+      return;
+    }
 
-  const ticketCode = generateBusinessCode('TKT');
-  const payload = {
-    ok: true,
-    ticketCode,
-    status: 'open',
-    createdAt: new Date().toISOString(),
-    ...getPersistenceMeta(),
-  };
-  saveIdempotency('tickets', idempotencyKey, payload);
-  res.status(201).json(payload);
+    if (req.method === 'POST') {
+      if (!enforceRateLimit(req, res, 'tickets', 15, requestId)) return;
+      const actor = await requireAuth(req);
+      const body = parseJsonBody(req);
+      const parsed = createTicketInputSchema.safeParse(body);
+      if (!parsed.success) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          parsed.error.issues[0]?.message || 'Thông tin ticket hỗ trợ chưa hợp lệ.'
+        );
+      }
+      const idempotencyKey = sanitizeIdempotencyKey(req.headers['idempotency-key'] || body.idempotencyKey);
+      const result = await createTicketRecord({
+        actor,
+        idempotencyKey,
+        input: parsed.data,
+      });
+      sendSuccess(res, result.replayed ? 200 : 201, result.response, requestId, {
+        ...result.response,
+        idempotentReplay: result.replayed,
+      });
+      return;
+    }
+
+    if (req.method === 'PATCH') {
+      if (!id) throw new AppError(400, 'VALIDATION_ERROR', 'Thiếu ID ticket.');
+      const actor = await requireAuth(req);
+      const parsed = ticketPatchSchema.safeParse(parseJsonBody(req));
+      if (!parsed.success) {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          parsed.error.issues[0]?.message || 'Dữ liệu cập nhật ticket không hợp lệ.'
+        );
+      }
+      const updated = await updateTicketRecord(actor, id, parsed.data);
+      sendSuccess(res, 200, updated, requestId);
+      return;
+    }
+
+    throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+  } catch (err) {
+    sendError(res, err, requestId);
+  }
 }

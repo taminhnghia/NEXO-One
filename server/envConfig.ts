@@ -95,7 +95,11 @@ export function getServerIntegrationBooleans(): ServerIntegrationBooleans {
     companyBankConfigured: isConfiguredSecret(process.env.COMPANY_BANK_ACCOUNT),
     sentryConfigured: isConfiguredSecret(process.env.SENTRY_DSN),
     redisRateLimitConfigured: isConfiguredSecret(process.env.UPSTASH_REDIS_REST_URL),
-    firebaseAdminConfigured: isConfiguredSecret(process.env.FIREBASE_SERVICE_ACCOUNT_JSON),
+    firebaseAdminConfigured:
+      isConfiguredSecret(process.env.FIREBASE_SERVICE_ACCOUNT_JSON) ||
+      (isConfiguredSecret(process.env.FIREBASE_PROJECT_ID) &&
+        isConfiguredSecret(process.env.FIREBASE_CLIENT_EMAIL) &&
+        isConfiguredSecret(process.env.FIREBASE_PRIVATE_KEY)),
   };
 }
 
@@ -138,7 +142,7 @@ export function getPublicRuntimeConfig() {
 
   return {
     appName: 'NEXO ONE',
-    version: 'V1.0-precommercial',
+    version: 'V1.1-real-ops',
     appEnv,
     businessMode,
     appUrl: getServerAppUrl(),

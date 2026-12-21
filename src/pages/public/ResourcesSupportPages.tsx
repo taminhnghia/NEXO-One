@@ -360,12 +360,37 @@ export const ContactPage: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...form, website: honeypot }),
       });
-      if (resp.ok) {
-        const data = (await resp.json()) as { leadCode?: string };
-        if (data.leadCode) setLeadCode(data.leadCode);
+      const data = (await resp.json()) as {
+        ok?: boolean;
+        leadCode?: string;
+        persisted?: boolean;
+        data?: { leadCode?: string; persisted?: boolean };
+        message?: string;
+        error?: string;
+      };
+      const code = data.data?.leadCode || data.leadCode;
+      const persisted = data.data?.persisted === true || data.persisted === true;
+
+      if (!CLIENT_ENV.isDemo) {
+        if (!resp.ok || !data.ok || !persisted) {
+          setErr(
+            data.message ||
+              data.error ||
+              'Hệ thống chưa xác nhận lưu yêu cầu liên hệ vào cơ sở dữ liệu. Vui lòng thử lại sau.'
+          );
+          return;
+        }
+        if (code) setLeadCode(code);
+        setDone(true);
+        return;
       }
+
+      if (code) setLeadCode(code);
     } catch {
-      // Keep local CRM recording fallback so user submission isn't lost in offline demo
+      if (!CLIENT_ENV.isDemo) {
+        setErr('Không thể kết nối máy chủ tiếp nhận liên hệ. Vui lòng thử lại sau.');
+        return;
+      }
     } finally {
       setSubmitting(false);
     }

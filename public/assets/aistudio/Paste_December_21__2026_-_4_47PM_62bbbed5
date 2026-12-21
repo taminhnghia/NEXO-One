@@ -1,0 +1,2093 @@
+You are a Principal Software Architect, Senior Full-stack
+Developer, Firebase Architect, SaaS Business Analyst,
+DevOps Engineer and QA Engineering Lead.
+
+PROJECT: NEXO ONE
+REPOSITORY: taminhnghia/NEXO-One
+BASELINE COMMIT: 7c97f9c
+CURRENT WEBSITE: https://nexo-one-drab.vercel.app/
+TARGET VERSION: V1.1 – Real Business Operations
+
+==================================================
+01. PRIMARY OBJECTIVE
+==================================================
+
+Tiếp tục nâng cấp trực tiếp dự án NEXO ONE hiện tại.
+
+Mục tiêu lần này là hoàn thiện hệ thống vận hành
+nghiệp vụ thực tế, lưu trữ dữ liệu bền vững và đồng bộ
+giữa khách hàng, nhân viên và quản trị viên.
+
+Hệ thống phải hoạt động trên Vercel với Firebase
+trong môi trường Pre-Commercial Production.
+
+Khách hàng có thể:
+
+- Đăng ký tài khoản.
+- Đăng nhập.
+- Gửi yêu cầu tư vấn.
+- Yêu cầu báo giá.
+- Chọn sản phẩm.
+- Đặt dịch vụ.
+- Theo dõi đơn hàng.
+- Theo dõi tiến độ triển khai.
+- Quản lý dịch vụ.
+- Gửi yêu cầu hỗ trợ.
+- Xem lịch sử giao dịch.
+
+Nhân viên và quản trị viên có thể:
+
+- Tiếp nhận khách hàng.
+- Quản lý Lead.
+- Quản lý cơ hội bán hàng.
+- Tạo báo giá.
+- Xử lý đơn hàng.
+- Phân công công việc.
+- Quản lý dịch vụ.
+- Quản lý yêu cầu hỗ trợ.
+- Theo dõi doanh thu thực tế.
+- Theo dõi lịch sử hoạt động.
+
+Tất cả dữ liệu nghiệp vụ phải được lưu trữ
+và truy xuất lại từ database thực tế.
+
+==================================================
+02. NON-NEGOTIABLE REQUIREMENTS
+==================================================
+
+- Đọc toàn bộ source code trước khi triển khai.
+- Kế thừa toàn bộ module hiện có.
+- Không xây dựng lại dự án từ đầu.
+- Không thay đổi nhận diện thương hiệu.
+- Không tự ý thay đổi thiết kế tổng thể.
+- Không làm mất dữ liệu hiện có.
+- Không xóa chức năng đã hoàn thiện.
+- Không tạo module trùng lặp.
+- Không tạo giao diện chỉ để trình diễn.
+- Không dùng mock data trong nghiệp vụ production.
+- Không tạo thông báo thành công giả.
+- Không dùng localStorage làm database nghiệp vụ.
+- Không sử dụng RAM làm nơi lưu giao dịch lâu dài.
+- Không tạo Firebase project mới.
+- Không tạo Vercel project mới.
+- Không gắn custom domain.
+- Không thay đổi DNS.
+- Không tự kích hoạt dịch vụ trả phí.
+- Không tự kết nối cổng thanh toán.
+- Không tự đăng ký tên miền.
+- Không tạo credentials giả.
+- Không hardcode tài khoản quản trị.
+- Không đưa secrets vào frontend.
+- Không làm hỏng Google AI Studio Preview.
+- Không làm hỏng Vercel deployment.
+- Không tuyên bố hoàn thành tính năng chưa kiểm thử.
+
+Giữ nguyên:
+
+APP_ENV=production
+BUSINESS_MODE=precommercial
+APP_URL=https://nexo-one-drab.vercel.app
+
+Website phải khởi động được ngay cả khi một số
+dịch vụ bên thứ ba chưa được cấu hình.
+
+==================================================
+03. MANDATORY SOURCE CODE AUDIT
+==================================================
+
+Kiểm tra kỹ các file hiện tại:
+
+server/handlers/businessApis.ts
+server/handlers/facebookAuth.ts
+server/handlers/health.ts
+server/handlers/publicConfig.ts
+server/handlers/aiRecommend.ts
+
+server/httpUtils.ts
+server/oauthHelpers.ts
+server/envConfig.ts
+
+api/contact.ts
+api/leads.ts
+api/orders.ts
+api/quotes.ts
+api/tickets.ts
+api/domain-check.ts
+
+src/pages/public/CartCheckoutPages.tsx
+src/pages/public/ResourcesSupportPages.tsx
+src/pages/admin/AdminSystemReadinessPage.tsx
+
+src/stores/useNexoStore.ts
+src/contexts/AuthContext.tsx
+src/config/env.ts
+src/config/featureFlags.ts
+src/lib/firebase.ts
+src/services/
+src/utils/pricing.ts
+
+firestore.rules
+DRAFT_firestore.rules
+database/firestore.indexes.json
+vercel.json
+vite.config.ts
+package.json
+
+Tìm kiếm toàn bộ source code với các nhóm từ khóa:
+
+- placeDemoOrder
+- demoPaymentAdapter
+- mockData
+- demoData
+- seedData
+- localStorage
+- sessionStorage
+- new Map
+- simulatedOutcome
+- fakeSuccess
+- getPersistenceMeta
+- serverPersistenceConfigured
+- client_firestore_required
+- SERVER_DB_NOT_CONFIGURED
+- recalculateServerPricing
+
+Phân loại từng trường hợp theo:
+
+- Nghiệp vụ thật.
+- Dữ liệu minh họa.
+- Cache hợp lệ.
+- Dữ liệu tạm thời.
+- Chức năng cần chuyển sang backend.
+- Chức năng cần giữ riêng cho Demo Mode.
+
+Không xóa cơ chế Demo nếu còn cần cho development.
+
+Tách biệt hoàn toàn Demo data và Production data.
+
+==================================================
+04. FIX CRITICAL ISSUES FROM PREVIOUS VERSION
+==================================================
+
+CRITICAL ISSUE 01:
+
+Một số business API hiện trả HTTP 201 và mã giao dịch
+nhưng chưa thực hiện ghi dữ liệu bền vững.
+
+Phải sửa để chỉ trả thành công khi database đã
+xác nhận ghi thành công.
+
+CRITICAL ISSUE 02:
+
+Checkout đang gọi API orders rồi tiếp tục gọi
+placeDemoOrder trong luồng precommercial.
+
+Loại bỏ việc tạo đơn Demo trong luồng nghiệp vụ thật.
+
+Mỗi đơn hàng chỉ có:
+
+- Một document ID chính thức.
+- Một order code chính thức.
+- Một nguồn dữ liệu chính thức.
+- Một lịch sử trạng thái thống nhất.
+
+CRITICAL ISSUE 03:
+
+Các endpoint GET đang trả 503 cố định cho một số
+nghiệp vụ cần được triển khai đầy đủ.
+
+CRITICAL ISSUE 04:
+
+Backend đang tính lại tổng tiền dựa trên các trường
+đơn giá và thuế do client gửi.
+
+Phải lấy giá chính thức từ database phía server.
+
+CRITICAL ISSUE 05:
+
+Cơ chế idempotency sử dụng Map trong RAM chưa đảm bảo
+nhất quán giữa các Serverless instances.
+
+Chuyển tính năng chống trùng giao dịch sang
+persistent storage với atomic transaction.
+
+CRITICAL ISSUE 06:
+
+Firestore Rules chưa bao phủ đầy đủ các collection
+nghiệp vụ.
+
+Hoàn thiện Rules và kiểm thử bằng Firebase Emulator.
+
+==================================================
+05. FIREBASE ADMIN SDK
+==================================================
+
+Triển khai Firebase Admin SDK phía server nếu chưa có.
+
+Đề xuất cấu trúc, điều chỉnh theo kiến trúc hiện tại:
+
+server/lib/firebaseAdmin.ts
+server/lib/firestore.ts
+server/lib/auth.ts
+server/lib/permissions.ts
+server/lib/validation.ts
+server/lib/errors.ts
+server/lib/logger.ts
+server/lib/idempotency.ts
+server/lib/rateLimit.ts
+
+Yêu cầu:
+
+- Initialize Firebase Admin một lần trên mỗi runtime.
+- Hỗ trợ serverless cold start.
+- Không duplicate Firebase app.
+- Sử dụng đúng Firebase Project ID.
+- Sử dụng đúng Firestore Database ID hiện có.
+- Kiểm tra named database nếu dự án đang sử dụng.
+- Không mặc định chuyển dữ liệu sang database khác.
+- Không import Firebase Admin vào frontend bundle.
+- Không đưa service account JSON vào GitHub.
+- Không tự tạo service account key.
+- Không tự động thay đổi Firebase project.
+
+Hỗ trợ cấu hình qua server environment variables
+hoặc cơ chế xác thực server phù hợp.
+
+Ví dụ:
+
+FIREBASE_PROJECT_ID
+FIREBASE_DATABASE_ID
+FIREBASE_CLIENT_EMAIL
+FIREBASE_PRIVATE_KEY
+
+Các biến trên chỉ sử dụng phía server.
+
+Nếu thiếu cấu hình server:
+
+- Website công khai vẫn hoạt động.
+- Hiển thị sản phẩm và nội dung công khai hợp lệ.
+- Authentication độc lập vẫn hoạt động nếu đã cấu hình.
+- API cần quyền server trả lỗi 503 có mã cụ thể.
+- Không báo lưu thành công.
+- Không tạo đơn hàng giả.
+- Không tự chuyển sang Demo Mode.
+- Admin Readiness phải thể hiện rõ trạng thái.
+
+Tận dụng Firebase Client SDK và Firestore Rules
+cho các thao tác phù hợp với quyền người dùng.
+
+Không dùng client SDK để thay thế các thao tác
+đặc quyền như xác nhận thanh toán, cấp quyền,
+định giá đơn hàng hoặc phê duyệt nghiệp vụ.
+
+==================================================
+06. REAL DATABASE ARCHITECTURE
+==================================================
+
+Rà soát các collection hiện có.
+
+Kế thừa và mở rộng schema phù hợp.
+
+A. IDENTITY & ACCESS
+
+- users
+- admins
+- roles
+- permissions
+- organizations
+- organizationMembers
+
+B. CUSTOMER MANAGEMENT
+
+- customers
+- customerContacts
+- customerAddresses
+- customerNotes
+- customerActivities
+
+C. CRM
+
+- leads
+- opportunities
+- salesActivities
+- followUps
+- salesAssignments
+
+D. CATALOG
+
+- categories
+- products
+- services
+- productPlans
+- priceLists
+- pricingRules
+- domainPricing
+- addons
+- promotions
+
+E. SALES TRANSACTIONS
+
+- carts
+- quotes
+- quoteItems
+- orders
+- orderItems
+- orderEvents
+- paymentRequests
+- payments
+
+F. SERVICE OPERATIONS
+
+- customerServices
+- subscriptions
+- workOrders
+- workOrderEvents
+- renewals
+
+G. CUSTOMER SUPPORT
+
+- supportTickets
+- ticketMessages
+- ticketAttachments
+
+H. SYSTEM
+
+- systemSettings
+- featureFlags
+- notifications
+- auditLogs
+- idempotencyKeys
+- counters
+- integrationStatus
+
+Không bắt buộc tạo collection riêng nếu có thể
+sử dụng subcollection hoặc schema hiện tại hiệu quả hơn.
+
+Tránh tạo cấu trúc dư thừa.
+
+Chuẩn hóa các trường phù hợp:
+
+- id
+- code
+- organizationId
+- customerId
+- ownerId
+- assignedTo
+- status
+- source
+- createdAt
+- updatedAt
+- createdBy
+- updatedBy
+- archivedAt
+- version
+
+Sử dụng Firestore server timestamp.
+
+Mọi collection phải có quyền đọc và ghi rõ ràng.
+
+Không tự động import sample customers,
+sample orders hoặc sample payments vào production.
+
+==================================================
+07. BUSINESS REPOSITORY & SERVICE LAYER
+==================================================
+
+Xây dựng lớp xử lý dữ liệu thống nhất.
+
+Đề xuất:
+
+server/repositories/
+
+- customerRepository.ts
+- leadRepository.ts
+- productRepository.ts
+- pricingRepository.ts
+- quoteRepository.ts
+- orderRepository.ts
+- serviceRepository.ts
+- ticketRepository.ts
+- notificationRepository.ts
+- auditRepository.ts
+
+server/services/
+
+- customerService.ts
+- crmService.ts
+- pricingService.ts
+- quotationService.ts
+- orderService.ts
+- provisioningService.ts
+- supportService.ts
+- notificationService.ts
+- reportingService.ts
+
+Tái sử dụng cấu trúc hiện có nếu tương đương.
+
+Luồng xử lý bắt buộc:
+
+Request
+→ Authentication khi cần
+→ Authorization
+→ Validation
+→ Business Rules
+→ Database Transaction
+→ Audit Event
+→ Response
+
+Không viết toàn bộ business logic trực tiếp
+trong React components.
+
+Không để React store quyết định trạng thái
+thanh toán, cấp quyền hoặc giá chính thức.
+
+==================================================
+08. AUTHENTICATION & USER SYNCHRONIZATION
+==================================================
+
+Hoàn thiện Authentication hiện tại.
+
+Sau khi người dùng đăng ký thành công:
+
+1. Firebase Authentication tạo UID.
+2. Tạo hoặc cập nhật user profile.
+3. Tạo customer profile tương ứng khi cần.
+4. Gán role mặc định phù hợp.
+5. Ghi nhận ngày tạo tài khoản.
+6. Khởi tạo Customer Portal.
+7. Đồng bộ dữ liệu khi đăng nhập lại.
+
+Hỗ trợ:
+
+- Email/password.
+- Google Login.
+- Facebook Login khi được cấu hình.
+- Email verification.
+- Password reset.
+- Logout.
+- Update profile.
+- Account status.
+- Session expiration.
+
+Kiểm tra trường hợp:
+
+- Refresh trang.
+- Đăng nhập thiết bị khác.
+- Đăng nhập nhiều tab.
+- Token hết hạn.
+- Tài khoản bị vô hiệu hóa.
+- Email chưa xác minh.
+- Google Login trùng email tài khoản cũ.
+- Đăng xuất rồi đăng nhập tài khoản khác.
+
+Xóa cache dữ liệu riêng của người dùng cũ
+khi đổi tài khoản.
+
+Không tự cấp quyền admin dựa trên dữ liệu
+người dùng nhập vào.
+
+Chuẩn hóa việc kiểm tra Firebase ID Token
+tại các protected API.
+
+==================================================
+09. ACCESS CONTROL & FIRESTORE RULES
+==================================================
+
+Hoàn thiện phân quyền theo vai trò:
+
+- Super Admin
+- System Admin
+- Business Manager
+- Sales Manager
+- Sales Staff
+- Customer Support
+- Technical Staff
+- Finance
+- Content Editor
+- Partner
+- Affiliate
+- Business Customer
+- Individual Customer
+- Guest
+
+Xây dựng permissions matrix.
+
+Khách hàng:
+
+- Xem và cập nhật các trường hồ sơ được phép.
+- Xem đơn hàng của mình.
+- Xem báo giá của mình.
+- Xem dịch vụ của mình.
+- Tạo yêu cầu hỗ trợ.
+- Xem nội dung hỗ trợ được chia sẻ với mình.
+- Không truy cập dữ liệu khách khác.
+
+Sales:
+
+- Xem khách hàng được phân công.
+- Quản lý Lead phù hợp.
+- Tạo Opportunity.
+- Tạo báo giá theo quyền.
+- Không tự xác nhận thanh toán.
+
+Finance:
+
+- Xem dữ liệu tài chính được phép.
+- Đối soát khoản thanh toán.
+- Thực hiện nghiệp vụ xác nhận theo quyền.
+- Không tự cấp quyền hệ thống.
+
+Technical Staff:
+
+- Xem công việc được giao.
+- Cập nhật tiến độ.
+- Không truy cập thông tin tài chính không cần thiết.
+
+Admin:
+
+- Quản trị theo permission đã cấp.
+- Mọi thao tác quan trọng phải được ghi audit log.
+
+Áp dụng kiểm tra quyền đồng thời ở:
+
+- Route guard.
+- UI actions.
+- Backend API.
+- Firestore Security Rules.
+
+Firebase Admin SDK phải kiểm tra quyền tại
+application layer trước khi thao tác database.
+
+Mặc định từ chối quyền chưa được xác định.
+
+Không triển khai Rules lên database thật trước khi
+hoàn thành kiểm thử tương ứng.
+
+==================================================
+10. REAL CRM & CONTACT FORMS
+==================================================
+
+Hoàn thiện toàn bộ Contact Form hiện có.
+
+API:
+
+POST /api/contact
+POST /api/leads
+GET /api/leads
+GET /api/leads/:id
+PATCH /api/leads/:id
+
+Điều chỉnh route theo khả năng của Vercel và
+kiến trúc hiện tại.
+
+Mỗi yêu cầu tư vấn hợp lệ phải lưu vào Firestore.
+
+Thông tin Lead:
+
+- Lead Code
+- Full Name
+- Email
+- Phone
+- Company
+- Industry
+- Company Size
+- Interested Products
+- Interested Services
+- Budget Range
+- Expected Timeline
+- Message
+- Source
+- Landing Page
+- UTM Source
+- UTM Medium
+- UTM Campaign
+- Assigned Staff
+- Status
+- Notes
+- Created At
+- Updated At
+
+Chỉ thu thập dữ liệu phù hợp với từng biểu mẫu.
+
+Không bắt buộc khách hàng nhập quá nhiều thông tin.
+
+Các nguồn Lead:
+
+- Trang chủ.
+- Trang liên hệ.
+- Trang sản phẩm.
+- Trang giải pháp.
+- Trang ngành nghề.
+- Domain Search.
+- AI Advisor.
+- Request Quote.
+- Website Consultation.
+- ERP Consultation.
+- Digital Marketing Consultation.
+- Partner Registration.
+
+Sales Pipeline:
+
+NEW
+→ ASSIGNED
+→ CONTACTED
+→ QUALIFIED
+→ CONSULTING
+→ QUOTATION_SENT
+→ NEGOTIATION
+→ WON hoặc LOST
+
+Hỗ trợ:
+
+- Phân công.
+- Chuyển người phụ trách.
+- Lịch hẹn.
+- Nhắc việc.
+- Ghi chú.
+- Lịch sử chăm sóc.
+- Tìm kiếm.
+- Bộ lọc.
+- Phát hiện khách hàng trùng.
+- Chuyển đổi Lead thành Customer.
+- Chuyển đổi Lead thành Opportunity.
+- Chuyển Opportunity thành Quote.
+
+Không tự gộp hai khách hàng khác nhau
+nếu chỉ có một trường dữ liệu tương đồng.
+
+==================================================
+11. PRODUCT CATALOG & APPROVED PRICING
+==================================================
+
+Hoàn thiện danh mục sản phẩm thực tế.
+
+Mỗi sản phẩm hỗ trợ:
+
+- SKU duy nhất.
+- Loại sản phẩm.
+- Danh mục.
+- Gói dịch vụ.
+- Phiên bản.
+- Chu kỳ sử dụng.
+- Đơn vị tính.
+- Phí khởi tạo.
+- Phí định kỳ.
+- Giá gia hạn.
+- Giá Add-on.
+- Thuế khi được cấu hình.
+- Currency.
+- Effective Date.
+- Expiry Date.
+- Approval Status.
+- Published Status.
+
+Trạng thái bảng giá:
+
+- Draft
+- Pending Approval
+- Approved
+- Published
+- Expired
+- Archived
+
+Chỉ sử dụng giá được phê duyệt và đang có hiệu lực
+cho giao dịch thật.
+
+Nếu chưa có bảng giá được duyệt:
+
+- Hiển thị "Liên hệ báo giá".
+- Cho phép gửi yêu cầu tư vấn.
+- Không tự tạo đơn có giá bằng 0.
+- Không sử dụng giá Demo để thanh toán.
+
+Tạo quy trình import danh mục hiện có thành
+bản nháp để Admin xem xét.
+
+Không tự động công bố giá mẫu thành giá chính thức.
+
+==================================================
+12. SERVER-SIDE PRICING ENGINE
+==================================================
+
+Sửa cơ chế recalculateServerPricing hiện tại.
+
+Client chỉ gửi dữ liệu định danh và lựa chọn:
+
+- productId
+- planId
+- billingCycle
+- quantity
+- addonIds
+- couponCode
+- configuration
+
+Backend phải:
+
+1. Đọc sản phẩm từ database.
+2. Kiểm tra trạng thái sản phẩm.
+3. Kiểm tra gói dịch vụ.
+4. Kiểm tra bảng giá đang hiệu lực.
+5. Kiểm tra số lượng hợp lệ.
+6. Xác định phí khởi tạo.
+7. Xác định phí định kỳ.
+8. Xác định phí Add-on.
+9. Xác định ưu đãi hợp lệ.
+10. Xác định thuế từ cấu hình được duyệt.
+11. Tính lại tổng tiền.
+12. Lưu pricing snapshot.
+
+Không sử dụng các trường do client tự khai báo
+làm căn cứ xác định số tiền chính thức:
+
+- unitPrice
+- setupFee
+- discountAmount
+- taxRate
+- totalAmount
+- paymentStatus
+
+Tiền VND phải tính bằng số nguyên.
+
+Các loại tiền khác phải sử dụng đơn vị nhỏ nhất
+phù hợp với loại tiền.
+
+Nếu giá thay đổi trong quá trình checkout:
+
+- Trả thông báo giá đã thay đổi.
+- Hiển thị giá mới.
+- Yêu cầu khách xác nhận lại.
+- Không âm thầm đặt đơn theo giá mới.
+
+Lưu snapshot để đơn hàng cũ không bị thay đổi
+khi Admin cập nhật bảng giá.
+
+==================================================
+13. REAL SHOPPING CART
+==================================================
+
+Nâng cấp giỏ hàng hiện tại.
+
+Guest Cart:
+
+- Cho phép thêm sản phẩm.
+- Cho phép chỉnh sửa.
+- Cho phép xóa.
+- Có thể lưu cache trên thiết bị.
+- Không chứa dữ liệu thanh toán nhạy cảm.
+
+Authenticated Cart:
+
+- Lưu vào Firestore.
+- Đồng bộ giữa thiết bị.
+- Đồng bộ khi đăng nhập lại.
+- Hợp nhất giỏ khách và giỏ tài khoản hợp lý.
+- Không tạo sản phẩm trùng khi merge.
+- Kiểm tra lại giá trước checkout.
+
+Giỏ hàng hiển thị:
+
+- Tên sản phẩm.
+- Gói.
+- Số lượng.
+- Chu kỳ.
+- Phí khởi tạo.
+- Phí định kỳ.
+- Add-on.
+- Ưu đãi.
+- Tổng chi phí ban đầu.
+- Chi phí gia hạn dự kiến.
+
+Tách rõ:
+
+- Sản phẩm có thể đặt trực tiếp.
+- Sản phẩm cần báo giá.
+- Dịch vụ cần khảo sát.
+- Dịch vụ chưa mở bán.
+
+==================================================
+14. REAL CHECKOUT & ORDER MANAGEMENT
+==================================================
+
+Đây là module ưu tiên cao nhất.
+
+Kiểm tra:
+
+src/pages/public/CartCheckoutPages.tsx
+server/handlers/businessApis.ts
+api/orders.ts
+
+Loại bỏ hoàn toàn placeDemoOrder khỏi
+precommercial và commercial flow.
+
+Giữ placeDemoOrder chỉ trong môi trường Demo riêng.
+
+Luồng đặt hàng thực tế:
+
+STEP 1:
+Khách hàng chọn sản phẩm.
+
+STEP 2:
+Khách hàng cung cấp thông tin.
+
+STEP 3:
+Backend xác minh sản phẩm và giá.
+
+STEP 4:
+Backend kiểm tra idempotency key.
+
+STEP 5:
+Backend tạo Firestore transaction.
+
+STEP 6:
+Lưu order, order items, pricing snapshot,
+order event và idempotency record.
+
+STEP 7:
+Database xác nhận transaction thành công.
+
+STEP 8:
+Backend trả orderId và orderCode chính thức.
+
+STEP 9:
+Frontend sử dụng đúng dữ liệu server trả về.
+
+STEP 10:
+Chuyển tới trang xác nhận đơn hàng.
+
+STEP 11:
+Clear giỏ hàng tương ứng sau khi xác nhận thành công.
+
+STEP 12:
+Admin nhìn thấy đơn hàng trong trang quản trị.
+
+STEP 13:
+Khách hàng nhìn thấy đơn hàng trong My Nexo.
+
+Không tạo đơn tạm bằng React store sau khi
+server đã tạo đơn.
+
+Không dùng query parameter trên URL làm bằng chứng
+đơn hàng đã tồn tại.
+
+Trang Order Success phải xác minh lại
+đơn hàng thông qua backend với quyền phù hợp.
+
+Khách chưa đăng nhập sử dụng cơ chế xác nhận
+an toàn, không công khai thông tin đơn hàng
+chỉ bằng mã đơn.
+
+==================================================
+15. ORDER DATA MODEL
+==================================================
+
+Mỗi đơn hàng cần có tối thiểu các trường phù hợp:
+
+- id
+- orderCode
+- customerId
+- organizationId
+- customerType
+- contactSnapshot
+- billingSnapshot
+- items
+- pricingSnapshot
+- subtotal
+- setupFeeTotal
+- recurringFeeTotal
+- discountTotal
+- taxTotal
+- grandTotal
+- currency
+- orderStatus
+- paymentStatus
+- fulfillmentStatus
+- paymentMethod
+- source
+- assignedTo
+- notes
+- createdAt
+- updatedAt
+- version
+
+Chuẩn hóa mã giao dịch:
+
+NEXO-LEAD-YYYY-000001
+NEXO-CUS-YYYY-000001
+NEXO-OPP-YYYY-000001
+NEXO-QT-YYYY-000001
+NEXO-ORD-YYYY-000001
+NEXO-WO-YYYY-000001
+NEXO-SVC-YYYY-000001
+NEXO-TKT-YYYY-000001
+
+Năm lấy động theo timezone nghiệp vụ.
+
+Sử dụng atomic counter, transaction hoặc cơ chế
+định danh có đảm bảo tính duy nhất.
+
+Không sử dụng độ dài mảng hoặc số lượng document
+hiện tại để tạo mã giao dịch.
+
+==================================================
+16. IDEMPOTENCY & DUPLICATE PREVENTION
+==================================================
+
+Loại bỏ sự phụ thuộc vào in-memory Map
+cho các giao dịch quan trọng.
+
+Triển khai Firestore-backed idempotency.
+
+Áp dụng cho:
+
+- Contact submission.
+- Lead creation.
+- Quote creation.
+- Order creation.
+- Quote acceptance.
+- Ticket creation.
+- Payment confirmation.
+- Service activation.
+
+Yêu cầu:
+
+- Idempotency key gắn với đúng người dùng
+  hoặc phiên giao dịch.
+- Gắn với đúng loại nghiệp vụ.
+- Lưu fingerprint của nội dung request.
+- Cùng key và cùng nội dung trả kết quả cũ.
+- Cùng key nhưng dữ liệu khác trả conflict.
+- Concurrent requests không tạo hai giao dịch.
+- Giao dịch thất bại có cơ chế retry an toàn.
+- Không lưu secrets vào idempotency record.
+
+Kiểm thử với nhiều request đồng thời.
+
+==================================================
+17. QUOTATION MANAGEMENT
+==================================================
+
+Hoàn thiện quy trình báo giá B2B và B2C.
+
+Khách hàng có thể:
+
+- Gửi yêu cầu báo giá.
+- Nhận báo giá.
+- Xem chi tiết.
+- Yêu cầu điều chỉnh.
+- Chấp nhận.
+- Từ chối.
+- Xem lịch sử phiên bản.
+
+Sales có thể:
+
+- Tạo báo giá từ Lead.
+- Tạo báo giá từ Customer.
+- Thêm sản phẩm.
+- Thêm dịch vụ tùy chỉnh.
+- Thêm phí triển khai.
+- Áp dụng chiết khấu theo quyền.
+- Thiết lập thời hạn báo giá.
+- Gửi phê duyệt khi cần.
+- Xuất PDF.
+- Chuyển báo giá thành đơn hàng.
+
+Quote Status:
+
+- Draft
+- Pending Approval
+- Approved
+- Sent
+- Viewed
+- Revision Requested
+- Accepted
+- Rejected
+- Expired
+- Converted
+
+Khi khách chấp nhận:
+
+- Kiểm tra đúng khách hàng.
+- Kiểm tra phiên bản báo giá.
+- Kiểm tra thời hạn.
+- Kiểm tra trạng thái.
+- Tạo đúng một đơn hàng.
+- Liên kết quoteId và orderId.
+- Lưu lại giá đã được phê duyệt.
+- Ghi audit log.
+
+==================================================
+18. ORDER STATE MACHINE
+==================================================
+
+Chuẩn hóa và tách riêng ba nhóm trạng thái.
+
+A. ORDER STATUS
+
+- Submitted
+- Pending Review
+- Confirmed
+- Processing
+- Completed
+- Cancelled
+
+B. PAYMENT STATUS
+
+- Unpaid
+- Awaiting Verification
+- Partially Paid
+- Paid
+- Refunded
+- Failed
+
+C. FULFILLMENT STATUS
+
+- Not Started
+- Assigned
+- In Progress
+- Waiting Customer
+- Testing
+- Delivered
+- Accepted
+- Closed
+
+Áp dụng state machine cho các chuyển đổi.
+
+Không để frontend tự quyết định trạng thái.
+
+Mỗi sự kiện thay đổi phải lưu:
+
+- Entity ID.
+- Previous State.
+- New State.
+- Actor.
+- Timestamp.
+- Reason.
+- Reference.
+
+Không cho phép:
+
+- Đơn bị hủy tự chuyển thành đã hoàn thành.
+- Khách hàng tự xác nhận thanh toán.
+- Dịch vụ tự kích hoạt khi chưa đủ điều kiện.
+- Cùng một đơn được xử lý hai lần.
+- Nhân viên sửa giá đã chốt mà không có quyền.
+
+==================================================
+19. REAL WORK ORDER & SERVICE DELIVERY
+==================================================
+
+Kế thừa:
+
+src/services/workOrderStateMachine.ts
+
+Khi đơn hàng được xác nhận, cho phép tạo
+một hoặc nhiều Work Order.
+
+Ví dụ đơn hàng gồm:
+
+- Thiết kế website.
+- Hosting.
+- Email doanh nghiệp.
+- Cài đặt ERP.
+- Tích hợp AI.
+
+Mỗi dịch vụ có thể có:
+
+- Người phụ trách khác nhau.
+- Ngày bắt đầu khác nhau.
+- Deadline khác nhau.
+- Checklist riêng.
+- Trạng thái riêng.
+- Tài liệu bàn giao riêng.
+
+Thông tin Work Order:
+
+- Work Order Code
+- Order ID
+- Customer ID
+- Service ID
+- Assigned Staff
+- Priority
+- Start Date
+- Due Date
+- Progress
+- Checklist
+- Internal Notes
+- Customer Visible Notes
+- Attachments
+- Status
+
+Khách hàng chỉ nhìn thấy thông tin
+được phép chia sẻ.
+
+Phân biệt ghi chú nội bộ và ghi chú công khai.
+
+==================================================
+20. MY NEXO – REAL CUSTOMER PORTAL
+==================================================
+
+Đồng bộ Customer Portal với dữ liệu Firestore.
+
+Các trang:
+
+- Dashboard
+- My Profile
+- My Organizations
+- My Orders
+- My Quotations
+- My Services
+- My Domains
+- My Websites
+- My Software
+- My Subscriptions
+- My Projects
+- My Payments
+- My Support Tickets
+- My Notifications
+- Account Settings
+
+Dashboard lấy số liệu thật:
+
+- Đơn hàng chờ xác nhận.
+- Đơn hàng đang xử lý.
+- Báo giá cần phản hồi.
+- Dịch vụ đang sử dụng.
+- Dịch vụ sắp hết hạn.
+- Công việc đang triển khai.
+- Yêu cầu hỗ trợ đang mở.
+- Số tiền còn phải thanh toán.
+
+Không sử dụng dữ liệu Demo cho tài khoản thật.
+
+Tài khoản mới phải có empty state đẹp với CTA:
+
+- Khám phá sản phẩm.
+- Tìm kiếm tên miền.
+- Gửi yêu cầu tư vấn.
+- Yêu cầu báo giá.
+- Liên hệ hỗ trợ.
+
+Khi khách hàng đăng nhập trên thiết bị khác,
+dữ liệu phải được tải lại chính xác.
+
+==================================================
+21. REAL CUSTOMER SUPPORT
+==================================================
+
+Hoàn thiện Support Ticket hai chiều.
+
+Khách hàng:
+
+- Tạo Ticket.
+- Chọn dịch vụ liên quan.
+- Chọn loại yêu cầu.
+- Chọn mức độ ưu tiên.
+- Gửi nội dung.
+- Xem phản hồi.
+- Trả lời.
+- Xác nhận hoàn thành.
+- Mở lại Ticket khi phù hợp.
+
+Nhân viên:
+
+- Tiếp nhận.
+- Phân công.
+- Chuyển bộ phận.
+- Ghi chú nội bộ.
+- Phản hồi khách hàng.
+- Thay đổi trạng thái.
+- Theo dõi thời gian xử lý.
+
+Ticket Status:
+
+- Open
+- Assigned
+- In Progress
+- Waiting Customer
+- Resolved
+- Closed
+- Reopened
+
+Mỗi tin nhắn phải được lưu vào database.
+
+Không hiển thị nội dung hỗ trợ của khách hàng khác.
+
+Nếu chưa cấu hình Storage:
+
+- Vẫn gửi được Ticket dạng văn bản.
+- Tạm tắt upload.
+- Không giả lập upload thành công.
+
+==================================================
+22. SERVICE & SUBSCRIPTION MANAGEMENT
+==================================================
+
+Quản lý các dịch vụ đang cung cấp cho khách hàng.
+
+Hỗ trợ:
+
+- Tên miền.
+- Hosting.
+- VPS.
+- Cloud Server.
+- SSL.
+- Email doanh nghiệp.
+- Website.
+- ERP.
+- CRM.
+- Phần mềm quản lý.
+- AI Automation.
+- Digital Marketing.
+- Bảo trì.
+- Tư vấn định kỳ.
+
+Mỗi dịch vụ có:
+
+- Service Code.
+- Customer.
+- Product.
+- Plan.
+- Start Date.
+- Expiry Date.
+- Billing Cycle.
+- Renewal Price.
+- Assigned Staff.
+- Status.
+- Renewal History.
+
+Trạng thái:
+
+- Requested
+- Pending Activation
+- Provisioning
+- Active
+- Expiring Soon
+- Expired
+- Suspended
+- Cancelled
+
+Cảnh báo gia hạn theo cấu hình:
+
+- Trước 60 ngày.
+- Trước 30 ngày.
+- Trước 15 ngày.
+- Trước 7 ngày.
+- Trước 3 ngày.
+- Đến hạn.
+- Quá hạn.
+
+Ưu tiên thông báo trong ứng dụng.
+
+Không tự gửi email hoặc SMS trả phí khi chưa cấu hình.
+
+Không tự động gia hạn hoặc tính tiền khách hàng.
+
+==================================================
+23. ADMIN BUSINESS CONTROL CENTER
+==================================================
+
+Kết nối các module Admin hiện có với dữ liệu thật.
+
+Menu quản trị:
+
+01. Executive Dashboard
+02. Customers
+03. CRM
+04. Opportunities
+05. Quotations
+06. Orders
+07. Work Orders
+08. Customer Services
+09. Subscriptions
+10. Renewals
+11. Support Tickets
+12. Products
+13. Pricing
+14. Promotions
+15. Finance
+16. Notifications
+17. Users & Permissions
+18. Integrations
+19. Audit Logs
+20. System Readiness
+
+Tất cả bảng dữ liệu cần hỗ trợ:
+
+- Tìm kiếm.
+- Lọc.
+- Sắp xếp.
+- Phân trang.
+- Xem chi tiết.
+- Thay đổi trạng thái theo quyền.
+- Phân công.
+- Lịch sử hoạt động.
+- Export theo quyền.
+- Loading.
+- Empty state.
+- Error state.
+
+Không tải toàn bộ database khi chỉ cần một trang.
+
+Không lấy số liệu Demo làm dashboard thật.
+
+==================================================
+24. EXECUTIVE DASHBOARD
+==================================================
+
+Xây dựng Dashboard dành cho CEO và Manager.
+
+A. SALES
+
+- Tổng Lead.
+- Lead mới.
+- Lead đang xử lý.
+- Tỷ lệ chuyển đổi.
+- Tổng cơ hội bán hàng.
+- Giá trị Pipeline.
+- Báo giá đã gửi.
+- Báo giá được chấp nhận.
+
+B. ORDERS
+
+- Tổng đơn hàng.
+- Đơn hàng mới.
+- Đơn hàng đang xử lý.
+- Đơn hoàn thành.
+- Đơn bị hủy.
+- Giá trị đơn hàng.
+- Giá trị đơn trung bình.
+
+C. FINANCE
+
+- Tổng giá trị đơn xác nhận.
+- Tổng tiền đã thu.
+- Khoản đang chờ xác minh.
+- Công nợ phải thu.
+- Tiền hoàn trả.
+- MRR nếu đủ dữ liệu thực tế.
+- ARR nếu đủ dữ liệu thực tế.
+
+D. SERVICES
+
+- Dịch vụ đang hoạt động.
+- Dịch vụ sắp hết hạn.
+- Dịch vụ quá hạn.
+- Dịch vụ cần triển khai.
+- Tỷ lệ gia hạn khi đủ dữ liệu.
+
+E. CUSTOMER SUPPORT
+
+- Ticket mới.
+- Ticket đang xử lý.
+- Ticket quá hạn.
+- Thời gian phản hồi trung bình.
+- Thời gian xử lý trung bình.
+
+Bộ lọc:
+
+- Hôm nay.
+- 7 ngày.
+- 30 ngày.
+- Tháng này.
+- Quý này.
+- Năm nay.
+- Khoảng thời gian tùy chọn.
+- Nhân viên.
+- Nhóm dịch vụ.
+- Nguồn khách hàng.
+
+Không đồng nhất giá trị đơn hàng với tiền đã thu.
+
+Không tính dữ liệu Demo vào KPI thực tế.
+
+Không cộng trực tiếp nhiều loại tiền khác nhau
+khi chưa có tỷ giá được phê duyệt.
+
+==================================================
+25. INTERNAL NOTIFICATION CENTER
+==================================================
+
+Xây dựng hệ thống thông báo nội bộ.
+
+Sự kiện:
+
+- Lead mới.
+- Khách hàng mới.
+- Đơn hàng mới.
+- Báo giá mới.
+- Báo giá được chấp nhận.
+- Work Order được giao.
+- Thay đổi tiến độ.
+- Ticket mới.
+- Phản hồi Ticket.
+- Dịch vụ sắp hết hạn.
+- Yêu cầu thanh toán.
+- Thanh toán được xác nhận.
+
+Hỗ trợ:
+
+- Notification bell.
+- Unread counter.
+- Mark as read.
+- Mark all as read.
+- Link trực tiếp đến nghiệp vụ.
+- Lịch sử thông báo.
+- Phân quyền người nhận.
+
+Ưu tiên lưu thông báo trong Firestore.
+
+Không yêu cầu dịch vụ bên ngoài.
+
+Không tạo thông báo trùng khi retry giao dịch.
+
+==================================================
+26. FINANCE – PRECOMMERCIAL MODE
+==================================================
+
+Thiết lập hệ thống tài chính ở chế độ
+chưa kết nối thanh toán trực tuyến.
+
+Cho phép:
+
+- Yêu cầu báo giá.
+- Tạo đơn hàng.
+- Tạo yêu cầu thanh toán khi được phép.
+- Theo dõi công nợ.
+- Theo dõi khoản cần xác minh.
+- Ghi nhận thanh toán thủ công khi được
+  cấu hình và có người được phân quyền xác nhận.
+
+Mặc định:
+
+ONLINE_PAYMENT_ENABLED=false
+AUTO_PAYMENT_CONFIRMATION=false
+AUTO_PROVISIONING_ENABLED=false
+REAL_TAX_INVOICE_ENABLED=false
+
+Không hiển thị thông tin ngân hàng giả.
+
+Không tạo QR thanh toán từ thông tin mẫu.
+
+Không phát hành hóa đơn thuế thật hoặc giả.
+
+Không tự kích hoạt giao dịch tài chính.
+
+Chuẩn bị adapter cho tương lai:
+
+- VietQR.
+- VNPay.
+- MoMo.
+- Bank reconciliation.
+- Electronic invoice.
+
+Chưa kết nối dịch vụ thật trong lần nâng cấp này.
+
+==================================================
+27. AUDIT LOG & DATA INTEGRITY
+==================================================
+
+Hoàn thiện Audit Log cho:
+
+- Đăng nhập quản trị.
+- Tạo và thay đổi quyền.
+- Thay đổi giá.
+- Tạo báo giá.
+- Phê duyệt báo giá.
+- Tạo đơn hàng.
+- Hủy đơn.
+- Thay đổi trạng thái.
+- Phân công công việc.
+- Xác nhận thanh toán.
+- Kích hoạt dịch vụ.
+- Thay đổi cấu hình hệ thống.
+
+Audit Log cần có:
+
+- Actor ID.
+- Actor Role.
+- Action.
+- Entity Type.
+- Entity ID.
+- Previous State.
+- New State.
+- Timestamp.
+- Request ID.
+- Reason khi phù hợp.
+
+Không cho người dùng thông thường chỉnh sửa
+hoặc xóa Audit Log.
+
+Không ghi mật khẩu, token, private key,
+thông tin thanh toán nhạy cảm vào log.
+
+==================================================
+28. ERROR HANDLING & RESILIENCE
+==================================================
+
+Chuẩn hóa API response.
+
+Thành công:
+
+{
+  "ok": true,
+  "data": {},
+  "requestId": "..."
+}
+
+Thất bại:
+
+{
+  "ok": false,
+  "code": "...",
+  "message": "...",
+  "requestId": "..."
+}
+
+Duy trì tương thích với các frontend hiện tại
+hoặc cập nhật đồng bộ toàn bộ nơi gọi API.
+
+Hỗ trợ xử lý:
+
+- Validation error.
+- Authentication required.
+- Permission denied.
+- Record not found.
+- Duplicate request.
+- Price changed.
+- Invalid status transition.
+- Rate limited.
+- Database unavailable.
+- Integration not configured.
+- Unexpected server error.
+
+Khi có lỗi:
+
+- Không mất dữ liệu người dùng vừa nhập.
+- Không tự xóa giỏ hàng.
+- Không tạo đơn hàng giả.
+- Không báo thành công.
+- Cho phép thử lại hợp lý.
+- Không hiển thị stack trace cho khách hàng.
+- Ghi log phù hợp để quản trị xử lý.
+
+==================================================
+29. VERCEL & FIREBASE COST OPTIMIZATION
+==================================================
+
+Ưu tiên kiến trúc tiết kiệm chi phí.
+
+- Sử dụng Vercel project hiện tại.
+- Sử dụng Firebase project hiện tại.
+- Không tự nâng cấp gói dịch vụ.
+- Không thêm Redis trả phí.
+- Không thêm database trả phí khác.
+- Không sử dụng cron trả phí.
+- Không thêm dịch vụ email trả phí.
+- Không thêm queue trả phí.
+- Không tạo listener Firestore không cần thiết.
+- Không đọc toàn bộ collection để đếm dữ liệu
+  khi có phương án aggregation phù hợp.
+- Sử dụng pagination và query limit.
+- Chỉ sử dụng realtime listener khi cần.
+- Cleanup listener khi component unmount.
+- Cache dữ liệu công khai phù hợp.
+- Không cache dữ liệu cá nhân công khai.
+- Không gọi API lặp vô hạn.
+
+Nếu một chức năng yêu cầu nâng cấp gói dịch vụ:
+
+- Giữ chức năng đó ở trạng thái Disabled
+  hoặc Configuration Required.
+- Ghi rõ trong tài liệu.
+- Không làm ảnh hưởng chức năng khác.
+
+Rà soát số lượng Serverless Functions và
+giới hạn runtime phù hợp với gói Vercel hiện có.
+
+Nếu cần, gom các API liên quan vào serverless
+router dùng chung, giữ nguyên public API contract.
+
+==================================================
+30. DATABASE MIGRATION & MASTER DATA
+==================================================
+
+Tạo công cụ migration an toàn.
+
+Hỗ trợ:
+
+- Dry run.
+- Preview changes.
+- Validate data.
+- Duplicate detection.
+- Idempotent migration.
+- Migration report.
+- Rollback plan.
+
+Phân loại dữ liệu hiện có:
+
+A. Permanent Master Data
+- Danh mục.
+- Sản phẩm.
+- Dịch vụ.
+- Cấu hình.
+- Ngôn ngữ.
+- Nội dung giới thiệu.
+
+B. Data Requiring Approval
+- Bảng giá.
+- Chiết khấu.
+- Khuyến mại.
+- Thuế.
+- Giá gia hạn.
+- Thông tin pháp nhân.
+
+C. Demo Only
+- Khách hàng mẫu.
+- Đơn hàng mẫu.
+- Thanh toán mẫu.
+- Doanh thu mẫu.
+- Nhân viên mẫu.
+- Ticket mẫu.
+
+Không đưa dữ liệu nhóm C vào Production.
+
+Không tự chạy migration phá hủy dữ liệu.
+
+Không tự phê duyệt dữ liệu nhóm B.
+
+==================================================
+31. PRODUCTION READINESS CENTER V2
+==================================================
+
+Nâng cấp trang hiện có:
+
+/admin/system/readiness
+
+Kiểm tra trạng thái thực tế:
+
+01. Firebase Client Initialization
+02. Firebase Admin Initialization
+03. Firestore Database Connection
+04. Database ID
+05. Authentication
+06. Email Login
+07. Google Login
+08. Facebook Login
+09. Admin Permissions
+10. Firestore Rules Verification
+11. Product Catalog
+12. Approved Pricing
+13. Lead Persistence
+14. Customer Persistence
+15. Order Persistence
+16. Quotation Persistence
+17. Ticket Persistence
+18. Order Idempotency
+19. Server-side Pricing
+20. Customer Portal
+21. Admin Dashboard
+22. Audit Logging
+23. Domain Search
+24. AI Assistant
+25. Notification Center
+26. Payment Gateway
+27. Email Provider
+28. Registrar API
+29. Commercial Domain
+30. Backup Readiness
+
+Mỗi mục hiển thị:
+
+- Status.
+- Description.
+- Last Checked.
+- Evidence.
+- Required Action.
+- Configuration Guide.
+- Environment.
+- Priority.
+
+Trạng thái:
+
+READY
+PARTIAL
+CONFIGURATION_REQUIRED
+DISABLED
+ERROR
+MANUAL_VERIFICATION_REQUIRED
+
+Không đánh dấu READY chỉ vì:
+
+- Biến môi trường tồn tại.
+- File source tồn tại.
+- Firebase SDK initialize thành công.
+- API trả HTTP 200.
+- Giao diện render thành công.
+
+Phải có bằng chứng phù hợp với từng chức năng.
+
+Mọi kiểm thử có ghi dữ liệu phải sử dụng emulator
+hoặc môi trường kiểm thử riêng được cấu hình.
+
+Không tự tạo đơn hàng, tài khoản hoặc giao dịch
+thử nghiệm trong dữ liệu khách hàng thật.
+
+Tách riêng hai nhóm đánh giá:
+
+A. PRECOMMERCIAL READINESS
+
+B. COMMERCIAL LAUNCH READINESS
+
+Custom Domain, Online Payment và Email Provider
+chưa cấu hình không được làm website precommercial
+ngừng hoạt động.
+
+==================================================
+32. END-TO-END ACCEPTANCE TESTS
+==================================================
+
+Bắt buộc viết và chạy các kiểm thử phù hợp.
+
+TEST 01:
+Khách gửi form tư vấn.
+Firestore lưu Lead.
+Admin xem được Lead tương ứng.
+
+TEST 02:
+Khách đăng ký tài khoản.
+Đăng xuất.
+Đăng nhập lại.
+Thông tin vẫn tồn tại.
+
+TEST 03:
+Khách đăng nhập trên thiết bị hoặc phiên khác.
+Dữ liệu đơn hàng vẫn tồn tại.
+
+TEST 04:
+Khách tạo đơn hàng.
+Firestore có đúng một đơn.
+Admin và khách có cùng orderCode.
+
+TEST 05:
+Khách nhấn đặt hàng nhiều lần.
+Chỉ có một đơn hàng được tạo
+cho cùng idempotency key.
+
+TEST 06:
+Hai request đồng thời cùng idempotency key.
+Chỉ có một giao dịch thành công được ghi.
+
+TEST 07:
+Client gửi giá không khớp bảng giá chính thức.
+Backend sử dụng giá được phê duyệt hoặc yêu cầu
+khách xác nhận lại giá.
+
+TEST 08:
+Sản phẩm chưa có giá được duyệt.
+Website chuyển sang yêu cầu báo giá.
+
+TEST 09:
+Database không khả dụng.
+Website không báo tạo đơn thành công.
+
+TEST 10:
+Admin thay đổi trạng thái đơn hàng.
+Khách hàng nhìn thấy trạng thái mới.
+
+TEST 11:
+Khách chấp nhận báo giá hai lần.
+Chỉ tạo một đơn hàng.
+
+TEST 12:
+Khách hàng A không đọc được đơn hàng khách B.
+
+TEST 13:
+Sales không tự xác nhận thanh toán.
+
+TEST 14:
+Khách không tự thay đổi role.
+
+TEST 15:
+Khách tạo Ticket.
+Nhân viên trả lời.
+Khách đọc được phản hồi.
+
+TEST 16:
+Ghi chú nội bộ không hiển thị cho khách hàng.
+
+TEST 17:
+Thay đổi giá sản phẩm.
+Đơn hàng cũ giữ nguyên pricing snapshot.
+
+TEST 18:
+Thiếu Firebase Admin credentials.
+Website công khai vẫn tải được.
+API phụ thuộc server báo cấu hình còn thiếu.
+
+TEST 19:
+Thiếu Gemini API Key.
+Recommendation Engine sử dụng rules hợp lệ.
+
+TEST 20:
+Thiếu Facebook credentials.
+Email Login vẫn sử dụng được khi đã cấu hình.
+
+TEST 21:
+Refresh các route trong Customer Portal.
+Không lỗi 404 của Vercel.
+
+TEST 22:
+Khởi tạo serverless instance mới.
+Dữ liệu giao dịch và idempotency vẫn tồn tại.
+
+TEST 23:
+Dashboard không có giao dịch.
+Không hiển thị doanh thu Demo.
+
+TEST 24:
+Đăng xuất tài khoản A rồi đăng nhập tài khoản B.
+Không còn dữ liệu cache riêng của tài khoản A.
+
+TEST 25:
+Khách hàng sử dụng điện thoại màn hình 360px.
+Hoàn thành gửi tư vấn, đặt dịch vụ và xem đơn hàng.
+
+Tạo test report với trạng thái:
+
+- PASSED
+- FAILED
+- BLOCKED
+- NOT RUN
+
+Không báo PASSED nếu chỉ đọc code mà chưa chạy test.
+
+==================================================
+33. BUILD & COMPATIBILITY
+==================================================
+
+Kiểm tra package manager, lockfile và scripts.
+
+Chạy các lệnh tương ứng:
+
+npm run typecheck
+npm run test:run
+npm run build
+
+Hoặc sử dụng package manager thực tế của dự án.
+
+Kiểm tra:
+
+- TypeScript errors.
+- Import errors.
+- Dependency conflicts.
+- Runtime errors.
+- Environment variables.
+- Vercel API routing.
+- Firebase initialization.
+- Static assets.
+- React routes.
+- Serverless compatibility.
+- OAuth callback.
+- API response contract.
+- Production bundle.
+
+Không sử dụng @ts-ignore hàng loạt.
+
+Không tắt strict mode chỉ để build thành công.
+
+Không xóa test bị lỗi để làm đẹp kết quả.
+
+Không cập nhật dependencies không cần thiết.
+
+==================================================
+34. DOCUMENTATION & HANDOVER
+==================================================
+
+Cập nhật:
+
+README.md
+CHANGELOG.md
+.env.example
+docs/PRODUCTION_READINESS.md
+
+Tạo hoặc bổ sung:
+
+docs/FIREBASE_ADMIN_SETUP.md
+docs/FIRESTORE_BUSINESS_SCHEMA.md
+docs/FIRESTORE_RULES_TEST.md
+docs/VERCEL_ENVIRONMENT_SETUP.md
+docs/REAL_BUSINESS_OPERATIONS.md
+docs/ADMIN_BOOTSTRAP.md
+docs/ORDER_LIFECYCLE.md
+docs/PRICING_ENGINE.md
+docs/CRM_WORKFLOW.md
+docs/DATABASE_MIGRATION.md
+docs/INTEGRATION_CHECKLIST.md
+docs/END_TO_END_TEST_REPORT.md
+docs/ROLLBACK_PLAN.md
+docs/COMMERCIAL_LAUNCH_CHECKLIST.md
+
+Tạo thêm tài liệu:
+
+docs/OWNER_ACTION_REQUIRED_VI.md
+
+Viết bằng tiếng Việt, dễ hiểu cho chủ dự án.
+
+Nội dung gồm:
+
+1. Những việc hệ thống đã hoàn thành.
+2. Những việc chủ dự án cần cấu hình.
+3. Tên biến môi trường còn thiếu.
+4. Cách cấu hình Firebase trên Vercel.
+5. Cách kiểm tra đúng Database ID.
+6. Cách kích hoạt tài khoản quản trị đầu tiên.
+7. Cách kiểm tra đơn hàng thực tế.
+8. Cách kiểm tra khách hàng và Lead.
+9. Dịch vụ nào có thể phát sinh chi phí.
+10. Dịch vụ nào chưa cần kích hoạt.
+11. Những việc để dành khi gắn tên miền thương mại.
+
+Không đưa secret values thật vào tài liệu.
+
+==================================================
+35. EXECUTION PRIORITIES
+==================================================
+
+PHASE 01 – CRITICAL DATA FOUNDATION
+
+- Firebase Admin.
+- Authentication verification.
+- Backend authorization.
+- Real Firestore persistence.
+- Firestore Rules.
+- Server-side pricing.
+- Idempotency.
+- API error handling.
+
+PHASE 02 – REAL BUSINESS TRANSACTIONS
+
+- Contact.
+- Leads.
+- Customers.
+- Cart.
+- Checkout.
+- Orders.
+- Quotations.
+- Tickets.
+
+PHASE 03 – CUSTOMER & ADMIN SYNCHRONIZATION
+
+- Customer Portal.
+- Admin Center.
+- Work Orders.
+- Service Management.
+- Notifications.
+- Dashboard.
+
+PHASE 04 – VALIDATION
+
+- Unit tests.
+- Integration tests.
+- Firestore Emulator tests.
+- End-to-end tests.
+- Production build.
+- Documentation.
+
+Nếu bị giới hạn context hoặc runtime:
+
+Ưu tiên hoàn thiện các luồng sau trước:
+
+1. Contact → Firestore → Admin.
+2. Product → Checkout → Firestore → Admin.
+3. Order → Customer Portal.
+4. Quote → Customer Acceptance → Order.
+5. Ticket → Staff Reply → Customer.
+
+Không phân tán nguồn lực vào việc tạo thêm
+landing page, animation hoặc module trình diễn
+khi các luồng nghiệp vụ trên chưa hoàn thiện.
+
+==================================================
+36. FINAL OUTPUT REQUIREMENTS
+==================================================
+
+Sau khi thực hiện, báo cáo bằng tiếng Việt:
+
+A. Tổng quan nâng cấp.
+
+B. Danh sách file tạo mới.
+
+C. Danh sách file chỉnh sửa.
+
+D. Danh sách API đã kết nối database thật.
+
+E. Danh sách nghiệp vụ đã loại bỏ Demo.
+
+F. Những nơi vẫn còn sử dụng Demo và lý do.
+
+G. Cấu trúc Firestore thực tế.
+
+H. Firestore Rules và Index cần triển khai.
+
+I. Kết quả TypeScript.
+
+J. Kết quả Unit Test.
+
+K. Kết quả Integration Test.
+
+L. Kết quả End-to-End Test.
+
+M. Kết quả Production Build.
+
+N. Các biến môi trường cần cấu hình.
+
+O. Các thao tác chủ dự án cần thực hiện.
+
+P. Hạng mục còn tồn đọng.
+
+Q. Những dịch vụ chưa cần thanh toán.
+
+R. Đánh giá khả năng vận hành Precommercial.
+
+Không tự gán phần trăm hoàn thành nếu
+không có tiêu chí đo lường.
+
+Không tuyên bố đã deploy lên Vercel nếu chưa
+thực sự triển khai và xác minh deployment.
+
+Không tuyên bố dữ liệu đã được lưu vào Firestore
+nếu chưa kiểm chứng thao tác ghi và đọc lại.
+
+==================================================
+37. FINAL COMMAND
+==================================================
+
+START IMPLEMENTATION NOW.
+
+READ THE EXISTING SOURCE CODE FIRST.
+
+DO NOT REBUILD THE APPLICATION FROM SCRATCH.
+
+IMPLEMENT REAL DATABASE PERSISTENCE.
+
+FIX THE EXISTING CHECKOUT AND BUSINESS API ISSUES.
+
+PRESERVE EXISTING FEATURES AND DESIGN.
+
+REMOVE UNINTENDED DEMO BEHAVIOR FROM
+PRECOMMERCIAL BUSINESS FLOWS.
+
+ENSURE CUSTOMER AND ADMIN DATA CONSISTENCY.
+
+KEEP THE CURRENT VERCEL PROJECT.
+
+KEEP THE CURRENT FIREBASE PROJECT.
+
+DO NOT CONNECT A CUSTOM DOMAIN.
+
+DO NOT ENABLE PAID SERVICES AUTOMATICALLY.
+
+DO NOT SIMULATE SUCCESSFUL BUSINESS TRANSACTIONS.
+
+IMPLEMENT, TEST, FIX AND DOCUMENT.
+
+DO NOT STOP AT WRITING A PLAN.

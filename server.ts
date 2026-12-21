@@ -45,10 +45,10 @@ app.get('/api/domain-check', domainCheck);
 
 // Business & precommercial workflow endpoints
 app.post('/api/contact', contactHandler);
-app.all('/api/leads', leadsHandler);
-app.all('/api/quotes', quotesHandler);
-app.all('/api/orders', ordersHandler);
-app.all('/api/tickets', ticketsHandler);
+app.all(['/api/leads', '/api/leads/:id'], leadsHandler);
+app.all(['/api/quotes', '/api/quotes/:id'], quotesHandler);
+app.all(['/api/orders', '/api/orders/:id'], ordersHandler);
+app.all(['/api/tickets', '/api/tickets/:id'], ticketsHandler);
 
 // Dual-mode AI advisor proxy (Gemini server-side or rule-based fallback)
 app.post('/api/ai/recommend', aiRecommendHandler);
