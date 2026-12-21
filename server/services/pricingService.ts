@@ -1,5 +1,15 @@
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { AppError } from '../lib/errors.js';
+export {
+  computeGrossMarginSnapshot,
+  resolveWinningPriceRule,
+  type DirectCostBreakdown,
+  type GrossMarginSnapshot,
+  type PriceListRuleCandidate,
+  type PriceListTier,
+} from './pricingV2.js';
+
+export type SupportedBillingCycle = 'one_time' | 'monthly' | 'quarterly' | 'annually' | 'project';
 
 export interface ServerCatalogProduct {
   id: string;
@@ -8,11 +18,14 @@ export interface ServerCatalogProduct {
   status: string; // 'active' | 'published' | 'draft' | 'archived'
   requiresQuote?: boolean;
   priceApproved?: boolean;
+  effectiveFrom?: string;
+  expiresAt?: string;
   unitPrice: number; // integer VND
+  renewalPrice?: number; // integer VND
   setupFee: number; // integer VND
   taxRate: number; // 0..20
-  currency: 'VND';
-  billingCycleMultipliers?: Partial<Record<'one_time' | 'monthly' | 'quarterly' | 'annually' | 'project', number>>;
+  currency: string;
+  billingCycleMultipliers?: Partial<Record<SupportedBillingCycle, number>>;
   addons?: Array<{ id: string; name: string; price: number; status?: string }>;
 }
 
@@ -99,11 +112,35 @@ export function computePricingFromCatalogRecords(params: {
     }
 
     const isPublished = product.status === 'active' || product.status === 'published';
-    if (!isPublished || product.priceApproved === false) {
+    if (!isPublished || product.priceApproved !== true) {
       throw new AppError(
         409,
         'PRICE_NOT_APPROVED',
-        `Sản phẩm "${product.name}" chưa được phê duyệt giá bán chính thức.`
+        `Sản phẩm "${product.name}" chưa được phê duyệt giá bán chính thức (priceApproved phải là true).`
+      );
+    }
+
+    const nowMs = Date.now();
+    if (product.effectiveFrom && Date.parse(product.effectiveFrom) > nowMs) {
+      throw new AppError(
+        409,
+        'PRICE_NOT_APPROVED',
+        `Bảng giá của "${product.name}" chưa đến ngày hiệu lực.`
+      );
+    }
+    if (product.expiresAt && Date.parse(product.expiresAt) < nowMs) {
+      throw new AppError(
+        409,
+        'PRICE_NOT_APPROVED',
+        `Bảng giá của "${product.name}" đã hết hiệu lực. Vui lòng yêu cầu báo giá mới.`
+      );
+    }
+
+    if (product.currency !== 'VND') {
+      throw new AppError(
+        409,
+        'PRICE_NOT_APPROVED',
+        `Loại tiền tệ "${product.currency}" của "${product.name}" chưa được hỗ trợ quy đổi tự động.`
       );
     }
 
@@ -116,11 +153,26 @@ export function computePricingFromCatalogRecords(params: {
     }
 
     const qty = Math.max(1, Math.min(1000, Math.floor(reqItem.quantity)));
-    const cycle = reqItem.billingCycle || 'monthly';
-    const cycleMult =
-      product.billingCycleMultipliers && typeof product.billingCycleMultipliers[cycle] === 'number'
-        ? product.billingCycleMultipliers[cycle]!
-        : 1;
+    const cycle: SupportedBillingCycle = reqItem.billingCycle || 'monthly';
+    const configuredMult = product.billingCycleMultipliers?.[cycle];
+    let cycleMult: number;
+    if (typeof configuredMult === 'number' && Number.isFinite(configuredMult) && configuredMult > 0) {
+      cycleMult = configuredMult;
+    } else if (product.billingCycleMultipliers && Object.keys(product.billingCycleMultipliers).length > 0) {
+      throw new AppError(
+        409,
+        'PRICE_NOT_APPROVED',
+        `Chu kỳ thanh toán "${cycle}" không được hỗ trợ cho sản phẩm "${product.name}".`
+      );
+    } else if (cycle === 'one_time' || cycle === 'project' || cycle === 'monthly') {
+      cycleMult = 1;
+    } else {
+      throw new AppError(
+        409,
+        'PRICE_NOT_APPROVED',
+        `Chưa cấu hình hệ số giá chính thức cho chu kỳ "${cycle}" của "${product.name}".`
+      );
+    }
 
     const unitPrice = Math.max(0, Math.round(product.unitPrice * cycleMult));
     const setupFee = Math.max(0, Math.round(product.setupFee || 0));
@@ -257,11 +309,14 @@ export async function calculateAuthoritativeOrderPricing(
       name: typeof raw.name === 'string' ? raw.name : prodSnap.id,
       status: typeof raw.status === 'string' ? raw.status : 'draft',
       requiresQuote: Boolean(raw.requiresQuote),
-      priceApproved: raw.priceApproved !== false,
+      priceApproved: raw.priceApproved === true,
+      effectiveFrom: typeof raw.effectiveFrom === 'string' ? raw.effectiveFrom : undefined,
+      expiresAt: typeof raw.expiresAt === 'string' ? raw.expiresAt : undefined,
       unitPrice: Number(raw.unitPrice ?? raw.basePrice ?? 0),
+      renewalPrice: typeof raw.renewalPrice === 'number' ? raw.renewalPrice : undefined,
       setupFee: Number(raw.setupFee ?? 0),
       taxRate: Number(raw.taxRate ?? DEFAULT_TAX_RATE),
-      currency: 'VND',
+      currency: typeof raw.currency === 'string' ? raw.currency : 'VND',
       billingCycleMultipliers: raw.billingCycleMultipliers as ServerCatalogProduct['billingCycleMultipliers'],
       addons: Array.isArray(raw.addons) ? (raw.addons as ServerCatalogProduct['addons']) : [],
     });

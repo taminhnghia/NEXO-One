@@ -81,16 +81,18 @@ export async function getAuthBearerHeader(): Promise<Record<string, string>> {
   }
 }
 
-export async function fetchMyFirestoreOrders(uid: string, maxItems = 25): Promise<FirestoreOrderSummary[]> {
+export async function fetchMyFirestoreOrders(
+  uid: string,
+  maxItems = 25,
+  organizationId?: string | null
+): Promise<FirestoreOrderSummary[]> {
   if (!uid) return [];
   const path = 'orders';
   try {
-    const q = query(
-      collection(db, path),
-      where('ownerUid', '==', uid),
-      orderBy('createdAt', 'desc'),
-      limit(Math.min(100, Math.max(1, maxItems)))
-    );
+    const constraints = organizationId
+      ? [where('ownerUid', '==', uid), where('organizationId', '==', organizationId), orderBy('createdAt', 'desc'), limit(Math.min(100, Math.max(1, maxItems)))]
+      : [where('ownerUid', '==', uid), orderBy('createdAt', 'desc'), limit(Math.min(100, Math.max(1, maxItems)))];
+    const q = query(collection(db, path), ...constraints);
     const snap = await getDocs(q);
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FirestoreOrderSummary, 'id'>) }));
   } catch (err) {
@@ -98,16 +100,18 @@ export async function fetchMyFirestoreOrders(uid: string, maxItems = 25): Promis
   }
 }
 
-export async function fetchMyFirestoreQuotes(uid: string, maxItems = 25): Promise<FirestoreQuoteSummary[]> {
+export async function fetchMyFirestoreQuotes(
+  uid: string,
+  maxItems = 25,
+  organizationId?: string | null
+): Promise<FirestoreQuoteSummary[]> {
   if (!uid) return [];
   const path = 'quotes';
   try {
-    const q = query(
-      collection(db, path),
-      where('ownerUid', '==', uid),
-      orderBy('createdAt', 'desc'),
-      limit(Math.min(100, Math.max(1, maxItems)))
-    );
+    const constraints = organizationId
+      ? [where('ownerUid', '==', uid), where('organizationId', '==', organizationId), orderBy('createdAt', 'desc'), limit(Math.min(100, Math.max(1, maxItems)))]
+      : [where('ownerUid', '==', uid), orderBy('createdAt', 'desc'), limit(Math.min(100, Math.max(1, maxItems)))];
+    const q = query(collection(db, path), ...constraints);
     const snap = await getDocs(q);
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FirestoreQuoteSummary, 'id'>) }));
   } catch (err) {
@@ -115,16 +119,18 @@ export async function fetchMyFirestoreQuotes(uid: string, maxItems = 25): Promis
   }
 }
 
-export async function fetchMyFirestoreTickets(uid: string, maxItems = 25): Promise<FirestoreTicketSummary[]> {
+export async function fetchMyFirestoreTickets(
+  uid: string,
+  maxItems = 25,
+  organizationId?: string | null
+): Promise<FirestoreTicketSummary[]> {
   if (!uid) return [];
   const path = 'supportTickets';
   try {
-    const q = query(
-      collection(db, path),
-      where('ownerUid', '==', uid),
-      orderBy('createdAt', 'desc'),
-      limit(Math.min(100, Math.max(1, maxItems)))
-    );
+    const constraints = organizationId
+      ? [where('ownerUid', '==', uid), where('organizationId', '==', organizationId), orderBy('createdAt', 'desc'), limit(Math.min(100, Math.max(1, maxItems)))]
+      : [where('ownerUid', '==', uid), orderBy('createdAt', 'desc'), limit(Math.min(100, Math.max(1, maxItems)))];
+    const q = query(collection(db, path), ...constraints);
     const snap = await getDocs(q);
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FirestoreTicketSummary, 'id'>) }));
   } catch (err) {
@@ -132,16 +138,18 @@ export async function fetchMyFirestoreTickets(uid: string, maxItems = 25): Promi
   }
 }
 
-export async function fetchMyFirestoreServices(uid: string, maxItems = 25): Promise<FirestoreServiceSummary[]> {
+export async function fetchMyFirestoreServices(
+  uid: string,
+  maxItems = 25,
+  organizationId?: string | null
+): Promise<FirestoreServiceSummary[]> {
   if (!uid) return [];
   const path = 'customerServices';
   try {
-    const q = query(
-      collection(db, path),
-      where('ownerUid', '==', uid),
-      orderBy('createdAt', 'desc'),
-      limit(Math.min(100, Math.max(1, maxItems)))
-    );
+    const constraints = organizationId
+      ? [where('ownerUid', '==', uid), where('organizationId', '==', organizationId), orderBy('createdAt', 'desc'), limit(Math.min(100, Math.max(1, maxItems)))]
+      : [where('ownerUid', '==', uid), orderBy('createdAt', 'desc'), limit(Math.min(100, Math.max(1, maxItems)))];
+    const q = query(collection(db, path), ...constraints);
     const snap = await getDocs(q);
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FirestoreServiceSummary, 'id'>) }));
   } catch (err) {
@@ -151,17 +159,16 @@ export async function fetchMyFirestoreServices(uid: string, maxItems = 25): Prom
 
 export async function fetchMyFirestoreNotifications(
   uid: string,
-  maxItems = 20
+  maxItems = 20,
+  organizationId?: string | null
 ): Promise<FirestoreNotificationSummary[]> {
   if (!uid) return [];
   const path = 'notifications';
   try {
-    const q = query(
-      collection(db, path),
-      where('recipientUid', '==', uid),
-      orderBy('createdAt', 'desc'),
-      limit(Math.min(50, Math.max(1, maxItems)))
-    );
+    const constraints = organizationId
+      ? [where('recipientUid', '==', uid), where('organizationId', '==', organizationId), orderBy('createdAt', 'desc'), limit(Math.min(50, Math.max(1, maxItems)))]
+      : [where('recipientUid', '==', uid), orderBy('createdAt', 'desc'), limit(Math.min(50, Math.max(1, maxItems)))];
+    const q = query(collection(db, path), ...constraints);
     const snap = await getDocs(q);
     return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<FirestoreNotificationSummary, 'id'>) }));
   } catch (err) {

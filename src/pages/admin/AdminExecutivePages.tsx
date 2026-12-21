@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Eye, Search } from 'lucide-react';
+import { AlertTriangle, Eye, Search } from 'lucide-react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -14,6 +14,8 @@ import {
 } from 'recharts';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { v11Actions } from '../../stores/useV11Store';
+import { CLIENT_ENV } from '../../config/env';
+import { getAuthBearerHeader } from '../../services/firestoreBusinessService';
 import { formatDate, formatMoney, matchesSearch } from '../../utils/format';
 import { StatusText } from '../../components/common/StatusText';
 import { AdminOrderEditorDrawer } from '../../components/admin/AdminOrderEditorDrawer';
@@ -24,7 +26,79 @@ export const AdminExecutiveDashboard: React.FC = () => {
   const db = useNexoStore((s) => s.db);
   const activeRole = useNexoStore((s) => s.activeRole);
   const canViewCost = ROLE_DEFINITIONS[activeRole].canViewCostPrice;
+  const isDemoMode = CLIENT_ENV.isDemo;
   const [range, setRange] = useState<'all' | 'today' | 'week' | 'month' | 'quarter' | 'year'>('all');
+  const [serverState, setServerState] = useState<{
+    loading: boolean;
+    dbStatus: 'unknown' | 'ready' | 'unconfigured' | 'error';
+    message: string;
+    orderCount: number | null;
+    leadCount: number | null;
+  }>({
+    loading: !isDemoMode,
+    dbStatus: 'unknown',
+    message: '',
+    orderCount: null,
+    leadCount: null,
+  });
+
+  useEffect(() => {
+    if (isDemoMode) return;
+    let cancelled = false;
+    setServerState((s) => ({ ...s, loading: true }));
+    (async () => {
+      try {
+        const headers = await getAuthBearerHeader();
+        const [ordersRes, leadsRes] = await Promise.all([
+          fetch('/api/orders?limit=100', { cache: 'no-store', headers }),
+          fetch('/api/leads?limit=100', { cache: 'no-store', headers }),
+        ]);
+        if (cancelled) return;
+        if (ordersRes.status === 503 || leadsRes.status === 503) {
+          setServerState({
+            loading: false,
+            dbStatus: 'unconfigured',
+            message: 'Cơ sở dữ liệu máy chủ (Firebase Admin SDK) chưa được cấu hình IAM. Không hiển thị số liệu Demo để tránh nhầm lẫn doanh thu thật.',
+            orderCount: null,
+            leadCount: null,
+          });
+          return;
+        }
+        if (!ordersRes.ok || !leadsRes.ok) {
+          setServerState({
+            loading: false,
+            dbStatus: 'error',
+            message: `Không đọc được dữ liệu tổng hợp từ máy chủ (HTTP ${ordersRes.status}/${leadsRes.status}). Không quy lỗi thành doanh thu 0.`,
+            orderCount: null,
+            leadCount: null,
+          });
+          return;
+        }
+        const ordersJson = (await ordersRes.json()) as { data?: { count?: number } };
+        const leadsJson = (await leadsRes.json()) as { data?: { count?: number } };
+        setServerState({
+          loading: false,
+          dbStatus: 'ready',
+          message: '',
+          orderCount: typeof ordersJson.data?.count === 'number' ? ordersJson.data.count : 0,
+          leadCount: typeof leadsJson.data?.count === 'number' ? leadsJson.data.count : 0,
+        });
+      } catch {
+        if (!cancelled) {
+          setServerState({
+            loading: false,
+            dbStatus: 'error',
+            message: 'Mất kết nối tới API máy chủ khi tải Executive Dashboard.',
+            orderCount: null,
+            leadCount: null,
+          });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemoMode]);
 
   const metrics = useMemo(() => {
     const now = Date.now();
@@ -57,7 +131,6 @@ export const AdminExecutiveDashboard: React.FC = () => {
     const pipelineValue = db.leads.filter((l) => l.stage !== 'Won' && l.stage !== 'Lost' && inRange(l.createdAt)).reduce((s, l) => s + l.estimatedValue, 0);
     const commissionPayable = db.commissions.filter((c) => c.commissionStatus === 'Pending' || c.commissionStatus === 'Approved' || c.commissionStatus === 'Available').reduce((s, c) => s + c.commissionAmount, 0);
 
-    // Revenue by Service Type
     const byTypeMap = new Map<string, number>();
     for (const o of paidOrders) {
       for (const it of o.items) {
@@ -69,7 +142,6 @@ export const AdminExecutiveDashboard: React.FC = () => {
       .sort((a, b) => b.revenue - a.revenue)
       .slice(0, 6);
 
-    // Simple bucket trend from orders grouped by month label
     const trendMap = new Map<string, number>();
     for (const o of paidOrders) {
       const m = o.createdAt.slice(0, 7);
@@ -100,14 +172,53 @@ export const AdminExecutiveDashboard: React.FC = () => {
     };
   }, [db, range]);
 
+  if (!isDemoMode) {
+    const dbReady = serverState.dbStatus === 'ready';
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold text-[#081B33] dark:text-white">Executive Dashboard V2 (Real Data Policy)</h1>
+          <p className="text-xs text-[#667085] mt-1">
+            Trong chế độ <strong>Pre-Commercial</strong>, trang quản trị tuyệt đối không dùng số liệu Demo seed cho doanh thu, đơn hàng, leads, thuê bao hay hoa hồng.
+          </p>
+        </div>
+
+        {serverState.message && (
+          <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-xs text-[#92400E] flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{serverState.message}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            { l: 'Đơn hàng thực (Server)', v: serverState.loading ? '...' : dbReady ? String(serverState.orderCount ?? 0) : 'N/A', s: dbReady ? 'Đã xác minh từ Firestore' : 'Chưa kết nối Admin SDK' },
+            { l: 'Leads thực (Server)', v: serverState.loading ? '...' : dbReady ? String(serverState.leadCount ?? 0) : 'N/A', s: dbReady ? 'Đã xác minh từ Firestore' : 'Chưa kết nối Admin SDK' },
+            { l: 'Sales Pipeline', v: 'N/A', s: 'Cần server-side aggregation' },
+            { l: 'Booking Value', v: 'N/A', s: 'Cần đơn hàng xác minh' },
+            { l: 'Cash Collected', v: 'N/A', s: 'Chưa nối cổng thanh toán' },
+            { l: 'Receivables (Phải thu)', v: 'N/A', s: 'Chưa có công nợ thực' },
+            { l: 'MRR / ARR', v: 'N/A', s: 'Chưa có thuê bao commercial' },
+            { l: 'Hoa hồng / Lợi nhuận gộp', v: canViewCost ? 'N/A' : 'Giới hạn RBAC', s: 'REAL_PAYOUT_ENABLED=false' },
+          ].map((k) => (
+            <div key={k.l} className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5">
+              <p className="text-xs text-[#667085]">{k.l}</p>
+              <p className="text-xl font-bold font-mono tabular-nums text-[#081B33] dark:text-white mt-1.5">{k.v}</p>
+              <p className="text-[11px] text-[#667085] mt-1">{k.s}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[#081B33] dark:text-white">Executive Dashboard V2</h1>
+          <h1 className="text-2xl font-bold text-[#081B33] dark:text-white">Executive Dashboard V2 (Demo Mode)</h1>
           <p className="text-xs text-[#667085] mt-1">
             Tách biệt rõ Pipeline / Booking / Cash Collected / Receivables / MRR / ARR từ {metrics.scopedOrderCount} đơn trong kỳ.
-            Hiển thị <strong>N/A</strong> khi thiếu dữ liệu giá vốn hoặc doanh thu cơ sở. (Dữ liệu Demo/Seed — chưa kết nối Firestore Admin SDK live).
           </p>
         </div>
         <select

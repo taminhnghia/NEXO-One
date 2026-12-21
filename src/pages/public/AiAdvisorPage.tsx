@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Cpu, Printer, ShoppingCart, FileText, Trash2, Info } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { formatMoney, genId } from '../../utils/format';
+import { calculateSolutionTco } from '../../services/unifiedPricingClient';
 import { A4DocumentModal, type A4DocumentData } from '../../components/common/A4DocumentModal';
 
 export const AiAdvisorPage: React.FC = () => {
@@ -97,8 +98,58 @@ export const AiAdvisorPage: React.FC = () => {
       }));
   }, [serverIds, goals, scale, employees, budget, freeText, industry, removedIds, db.products]);
 
-  const totalSetup = recommendations.reduce((s, r) => s + r.product.setupFee + (r.product.serviceType === 'PROJECT' ? r.product.basePrice : 0), 0);
+  const tcoLinesFor = (list: typeof recommendations) =>
+    list.map((r) => ({
+      id: r.product.id,
+      name: r.product.name,
+      currency: 'VND',
+      isOneTime: r.product.serviceType === 'PROJECT',
+      setupFee: r.product.setupFee,
+      baseMonthlyOrUnitPrice: r.product.basePrice,
+      renewalMonthlyOrAnnualPrice:
+        r.product.serviceType === 'PROJECT' ? undefined : r.product.renewalPrice || r.product.basePrice,
+      renewalBillingCycle: 'monthly' as const,
+    }));
+
+  const fullTco = useMemo(() => calculateSolutionTco(tcoLinesFor(recommendations)), [recommendations]);
+  const totalSetup = fullTco.yearlyBreakdown[0].setupAndOneTime;
   const totalMonthly = recommendations.reduce((s, r) => s + (r.product.serviceType === 'PROJECT' ? 0 : r.product.basePrice), 0);
+
+  const proposals = useMemo(() => {
+    const essentialList = recommendations.slice(0, Math.min(2, recommendations.length));
+    const growthList = recommendations.slice(0, Math.min(4, recommendations.length));
+    const advancedList = recommendations;
+    return [
+      {
+        tier: 'ESSENTIAL' as const,
+        title: 'Gói ESSENTIAL (Khởi động)',
+        scope: 'Tập trung nền tảng cốt lõi, triển khai nhanh gọn.',
+        unmetNeeds: recommendations.length > essentialList.length
+          ? `Chưa bao gồm ${recommendations.length - essentialList.length} hạng mục mở rộng.`
+          : 'Đáp ứng toàn bộ mục tiêu hiện tại.',
+        items: essentialList,
+        tco: calculateSolutionTco(tcoLinesFor(essentialList)),
+      },
+      {
+        tier: 'GROWTH' as const,
+        title: 'Gói GROWTH (Tăng trưởng)',
+        scope: 'Đồng bộ vận hành & kênh thu hút khách hàng.',
+        unmetNeeds: recommendations.length > growthList.length
+          ? `Chưa bao gồm ${recommendations.length - growthList.length} hạng mục nâng cao.`
+          : 'Đáp ứng đầy đủ mục tiêu đã chọn.',
+        items: growthList,
+        tco: calculateSolutionTco(tcoLinesFor(growthList)),
+      },
+      {
+        tier: 'ADVANCED' as const,
+        title: 'Gói ADVANCED (Toàn diện)',
+        scope: 'Triển khai trọn bộ đề xuất phân kỳ Giai đoạn 1 & 2.',
+        unmetNeeds: 'Cần xác nhận báo giá thương mại & khảo sát SLA.',
+        items: advancedList,
+        tco: fullTco,
+      },
+    ];
+  }, [recommendations, fullTco]);
 
   const handleConvertCart = () => {
     for (const r of recommendations) {
@@ -286,10 +337,33 @@ export const AiAdvisorPage: React.FC = () => {
                   {aiSummary && <p className="text-xs text-[#344054] mt-1.5">{aiSummary}</p>}
                 </div>
                 <div className="text-right">
-                  <p className="text-xs text-[#667085]">Dự toán khởi tạo / dự án</p>
+                  <p className="text-xs text-[#667085]">Dự toán khởi tạo (Year 1 Setup)</p>
                   <p className="text-lg font-bold font-mono tabular-nums text-[#081B33]">{formatMoney(totalSetup, currency, db.currencies)}</p>
-                  <p className="text-xs text-[#155EEF] font-mono tabular-nums">Định kỳ: {formatMoney(totalMonthly, currency, db.currencies)}/tháng</p>
+                  <p className="text-xs text-[#155EEF] font-mono tabular-nums">Định kỳ: {formatMoney(totalMonthly, currency, db.currencies)}/tháng · TCO 12T: {formatMoney(fullTco.tco12MonthsInclTax, currency, db.currencies)}</p>
                 </div>
+              </div>
+
+              {/* V2: 3 Structured Proposals */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {proposals.map((prop) => (
+                  <div
+                    key={prop.tier}
+                    className={`rounded-lg border p-3.5 text-xs space-y-2 ${
+                      prop.tier === 'GROWTH' ? 'border-[#155EEF] bg-[#EFF5FF]/40' : 'border-[#E4E7EC] bg-[#F7F9FC]'
+                    }`}
+                  >
+                    <p className="font-mono font-bold text-[#155EEF]">{prop.tier}</p>
+                    <p className="font-bold text-[#081B33]">{prop.title}</p>
+                    <p className="text-[#344054]">{prop.scope}</p>
+                    <div className="pt-2 border-t border-[#E4E7EC] font-mono tabular-nums space-y-0.5">
+                      <p>Hạng mục: <strong>{prop.items.length}</strong></p>
+                      <p>Setup: <strong>{formatMoney(prop.tco.yearlyBreakdown[0].setupAndOneTime, currency, db.currencies)}</strong></p>
+                      <p>TCO 12 tháng: <strong>{formatMoney(prop.tco.tco12MonthsInclTax, currency, db.currencies)}</strong></p>
+                      <p>TCO 36 tháng: <strong>{formatMoney(prop.tco.tco36MonthsInclTax, currency, db.currencies)}</strong></p>
+                    </div>
+                    <p className="text-[11px] text-[#667085]">{prop.unmetNeeds}</p>
+                  </div>
+                ))}
               </div>
 
               <div className="divide-y divide-[#E4E7EC]">

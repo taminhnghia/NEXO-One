@@ -36,22 +36,37 @@ describe('NEXO ONE V1.5 — Mega Implementation Package 07', () => {
     }
   });
 
-  it('creates and verifies signed order receipt tokens and rejects tampering/expiry', () => {
-    const token = createOrderReceiptToken('ord_123', 'NEXO-ORD-2026-000123', 1);
-    const verified = verifyOrderReceiptToken(token);
-    expect(verified).not.toBeNull();
-    expect(verified?.orderId).toBe('ord_123');
-    expect(verified?.orderCode).toBe('NEXO-ORD-2026-000123');
+  it('creates and verifies signed order receipt tokens and rejects tampering/expiry/missing secret', () => {
+    const prevSecret = process.env.SESSION_SECRET;
+    try {
+      delete process.env.SESSION_SECRET;
+      expect(createOrderReceiptToken('ord_no_secret', 'NEXO-ORD-2026-000000', 1)).toBeNull();
 
-    // Tampered signature must fail
-    const [payload] = token.split('.');
-    expect(verifyOrderReceiptToken(`${payload}.invalidsig`)).toBeNull();
-    expect(verifyOrderReceiptToken('malformed')).toBeNull();
-    expect(verifyOrderReceiptToken(undefined)).toBeNull();
+      process.env.SESSION_SECRET = 'test-session-secret-v20-minimum-length';
+      const token = createOrderReceiptToken('ord_123', 'NEXO-ORD-2026-000123', 1);
+      expect(token).not.toBeNull();
+      const verified = verifyOrderReceiptToken(token);
+      expect(verified).not.toBeNull();
+      expect(verified?.orderId).toBe('ord_123');
+      expect(verified?.orderCode).toBe('NEXO-ORD-2026-000123');
 
-    // Expired token must fail
-    const expired = createOrderReceiptToken('ord_exp', 'NEXO-ORD-2026-000999', -1);
-    expect(verifyOrderReceiptToken(expired)).toBeNull();
+      // Tampered signature must fail
+      const [payload] = token!.split('.');
+      expect(verifyOrderReceiptToken(`${payload}.invalidsig`)).toBeNull();
+      expect(verifyOrderReceiptToken('malformed')).toBeNull();
+      expect(verifyOrderReceiptToken(undefined)).toBeNull();
+
+      // Expired token must fail
+      const expired = createOrderReceiptToken('ord_exp', 'NEXO-ORD-2026-000999', -1);
+      expect(expired).not.toBeNull();
+      expect(verifyOrderReceiptToken(expired)).toBeNull();
+    } finally {
+      if (prevSecret === undefined) {
+        delete process.env.SESSION_SECRET;
+      } else {
+        process.env.SESSION_SECRET = prevSecret;
+      }
+    }
   });
 
   it('resolves winning price rule by precedence and rejects draft/expired/future rules', () => {

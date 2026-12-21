@@ -1,0 +1,1862 @@
+You are the Principal Software Architect, SaaS Product
+Director, Marketplace Architect, Partner Network Architect,
+Senior Full-stack Developer, Firebase Engineer, DevOps
+Engineer and QA Lead of NEXO ONE.
+
+PROJECT: NEXO ONE
+REPOSITORY: taminhnghia/NEXO-One
+BASELINE COMMIT: 721b68b
+TARGET VERSION: V2.0
+
+CURRENT WEBSITE:
+https://nexo-one-drab.vercel.app/
+
+MEGA IMPLEMENTATION PACKAGE 08
+
+ECOSYSTEM INTEGRATION
+SOFTWARE MARKETPLACE
+SERVICE MARKETPLACE
+PARTNER NETWORK
+RESELLER MANAGEMENT
+AFFILIATE MANAGEMENT
+COMMISSION ENGINE
+PARTNER STOREFRONT
+AI SALES CONSULTANT
+BUSINESS AUTOMATION
+VERCEL STABILITY
+
+==================================================
+00. EXECUTION STRATEGY
+==================================================
+
+Đây là Mega Prompt tích hợp nhiều đợt nâng cấp.
+
+Hãy trực tiếp thực hiện toàn bộ các nhóm công việc
+trong cùng một chu kỳ phát triển khi có thể.
+
+Không dừng sau khi audit.
+
+Không dừng sau mỗi giai đoạn để yêu cầu prompt mới.
+
+Đọc toàn bộ source code hiện tại trước khi triển khai.
+
+Tự xây dựng dependency map giữa các module.
+
+Thống nhất shared types, business entities,
+API contracts và database schema.
+
+Tổ chức các workstream độc lập:
+
+A. Fix Mega 07 outstanding issues.
+B. Database and business integrity.
+C. Ecosystem and SaaS product management.
+D. Software and service marketplace.
+E. Partner, reseller and affiliate.
+F. Commission and settlement.
+G. Partner storefront.
+H. AI Sales and automation.
+I. Vercel stability and QA.
+
+Hợp nhất các module sau khi kiểm thử.
+
+Không phát triển lại những chức năng đã tồn tại.
+
+Không tạo UI giả để báo cáo hoàn thành.
+
+==================================================
+01. VERCEL FIRST – PERMANENT PROJECT POLICY
+==================================================
+
+NEXO ONE đang trong giai đoạn vận hành thử nghiệm
+trước thương mại hóa.
+
+APP_ENV=production
+BUSINESS_MODE=precommercial
+APP_URL=https://nexo-one-drab.vercel.app/
+
+YÊU CẦU BẮT BUỘC:
+
+- Giữ nguyên Vercel project hiện tại.
+- Giữ nguyên Firebase project hiện tại.
+- Giữ nguyên GitHub repository hiện tại.
+- Không gắn custom domain.
+- Không thay đổi DNS.
+- Không tự kích hoạt dịch vụ trả phí.
+- Không mua tên miền.
+- Không khởi tạo tài nguyên cloud thật.
+- Không kích hoạt thanh toán trực tuyến.
+- Không thực hiện chuyển tiền hoa hồng.
+- Không phát hành hóa đơn thuế thật.
+- Không gửi email marketing hoặc SMS thật.
+- Không kết nối hệ thống bên ngoài nếu chưa cấu hình.
+- Không tự chuyển sang commercial mode.
+- Không thay đổi source code dự án khác.
+- Không làm mất dữ liệu hiện có.
+
+Website phải chạy ổn định trên Vercel trước.
+
+Tất cả dịch vụ bên ngoài chưa cấu hình phải
+được tắt độc lập hoặc có fallback phù hợp.
+
+==================================================
+02. MANDATORY SOURCE CODE AUDIT
+==================================================
+
+Đặc biệt rà soát các file:
+
+server/services/businessService.ts
+server/services/pricingService.ts
+server/services/pricingV2.ts
+server/services/orderStateMachine.ts
+
+server/lib/firebaseAdmin.ts
+server/lib/firestore.ts
+server/lib/idempotency.ts
+server/lib/orderReceiptToken.ts
+server/lib/permissions.ts
+
+src/services/firestoreBusinessService.ts
+src/services/commissionService.ts
+src/services/unifiedCommissionService.ts
+src/services/partnerLedgerService.ts
+src/services/partnerMatchingService.ts
+
+src/pages/admin/AdminExecutivePages.tsx
+src/pages/admin/AdminDirectoryPages.tsx
+src/pages/admin/AdminPartnerNetworkPages.tsx
+src/pages/admin/AdminCustomer360Page.tsx
+src/pages/admin/AdminSystemReadinessPage.tsx
+
+src/pages/customer/CustomerPortalPages.tsx
+src/pages/customer/CustomerRenewalCenterPage.tsx
+
+src/pages/public/SolutionBuilderPage.tsx
+src/pages/public/MarketplacePages.tsx
+src/pages/public/ServiceMarketplacePages.tsx
+src/pages/public/EcosystemIndustriesPages.tsx
+src/pages/public/CartCheckoutPages.tsx
+
+src/pages/partner/PartnerNetworkPortalPages.tsx
+src/pages/partner/PartnerPortalPages.tsx
+src/pages/partner/PartnerPublicCenterPages.tsx
+src/pages/partner/PartnerWebsiteBuilderPage.tsx
+
+src/config/partnerMeta.ts
+src/data/productSchemas.ts
+src/stores/useNexoStore.ts
+
+docs/COMMISSION_ENGINE.md
+docs/PARTNER_NETWORK.md
+docs/PARTNER_ROLES.md
+docs/MEGA_07_IMPLEMENTATION_REPORT.md
+docs/REAL_DATABASE_STATUS.md
+
+database/migrations/002_v11_partner_network.sql
+
+firestore.rules
+DRAFT_firestore.rules
+database/firestore.indexes.json
+vercel.json
+
+Đánh giá toàn bộ tính năng đã có.
+
+Không xây dựng Partner Network, Marketplace
+hoặc Commission Engine mới nếu có thể nâng cấp
+các module hiện tại.
+
+Không tự thêm cơ sở dữ liệu SQL chỉ vì tồn tại
+migration SQL trong source.
+
+==================================================
+03. FIX OUTSTANDING ISSUES FROM MEGA 07
+==================================================
+
+03.1 UNIFIED PRICING
+
+pricingService.ts và pricingV2.ts cần được
+tích hợp thành một cơ chế định giá thống nhất.
+
+Kiểm tra calculateAuthoritativeOrderPricing.
+
+Sử dụng một nguồn định giá chính thức cho:
+
+- Product Detail.
+- Product Configurator.
+- Solution Builder.
+- Shopping Cart.
+- Checkout.
+- Quotations.
+- Orders.
+- Renewals.
+- Partner Pricing.
+- Reseller Pricing.
+- Affiliate Commission.
+
+Không áp dụng giá chưa được phê duyệt.
+
+Đối với giá thương mại:
+
+priceApproved phải được xác nhận rõ ràng.
+
+Không coi giá có trường priceApproved bị thiếu
+là giá đã phê duyệt.
+
+Kiểm tra thêm:
+
+- Trạng thái xuất bản.
+- Ngày hiệu lực.
+- Ngày hết hạn.
+- Gói dịch vụ.
+- Chu kỳ thanh toán.
+- Số lượng.
+- Currency.
+- Add-on.
+- Đối tượng khách hàng.
+- Giá gia hạn.
+
+Sản phẩm chưa có giá được duyệt chuyển sang
+yêu cầu báo giá.
+
+Không mặc định chu kỳ không được hỗ trợ
+thành hệ số nhân 1.
+
+03.2 SOLUTION BUILDER TCO
+
+Sửa công thức dự toán 12 tháng và 36 tháng.
+
+Loại bỏ hardcode mức giảm 15% và 5%
+khỏi giao diện nghiệp vụ chính thức.
+
+Đọc ưu đãi từ Pricing Engine.
+
+TCO phải tính theo lịch thanh toán thực tế:
+
+- Setup fees.
+- One-time costs.
+- Recurring costs.
+- Applicable discounts.
+- Renewal prices.
+- Add-ons.
+- Implementation.
+- Maintenance.
+- Applicable taxes.
+
+Phân biệt:
+
+- Chi phí kỳ đầu.
+- Chi phí gia hạn.
+- Tổng chi phí 12 tháng.
+- Tổng chi phí 36 tháng.
+
+Không áp dụng ưu đãi năm đầu cho các năm sau
+nếu chính sách không cho phép.
+
+Không tính hai lần phí khởi tạo.
+
+Không cộng nhiều loại tiền khi chưa có
+tỷ giá được cấu hình.
+
+Bổ sung bảng chi phí theo năm.
+
+03.3 MULTI ORGANIZATION
+
+Kiểm tra tất cả truy vấn:
+
+fetchMyFirestoreOrders
+fetchMyFirestoreQuotes
+fetchMyFirestoreTickets
+fetchMyFirestoreServices
+fetchMyFirestoreNotifications
+
+Đảm bảo phân biệt:
+
+- Personal account.
+- Organization account.
+- Active organization.
+- Organization membership.
+- Organization role.
+
+Khi chuyển organization:
+
+- Reset cache dữ liệu liên quan.
+- Hủy request cũ khi cần.
+- Tải lại đúng dữ liệu.
+- Kiểm tra quyền tại backend.
+- Không để dữ liệu organization cũ xuất hiện.
+
+Phân biệt bản ghi cá nhân và bản ghi thuộc
+doanh nghiệp.
+
+03.4 ADMIN REAL DATA
+
+Kiểm tra AdminExecutivePages.tsx.
+
+Trong precommercial mode, không sử dụng số liệu
+store dạng Demo cho:
+
+- Revenue.
+- Orders.
+- Leads.
+- Subscriptions.
+- Customers.
+- Commissions.
+- Partners.
+- Marketplace.
+
+Sử dụng server-side aggregation hoặc Firestore
+query phù hợp.
+
+Khi chưa có dữ liệu thật:
+
+- Hiển thị 0 nếu đã xác minh dữ liệu rỗng.
+- Hiển thị N/A nếu chưa đủ dữ liệu.
+- Hiển thị lỗi nếu không đọc được database.
+
+Không đánh đồng lỗi database với doanh thu bằng 0.
+
+03.5 MARKETPLACE DETAIL
+
+Sửa MarketplacePages.tsx.
+
+Không fallback sang sản phẩm đầu tiên trong danh mục
+khi không tìm thấy slug.
+
+Trang chi tiết phải kiểm tra:
+
+- Exact slug.
+- Published status.
+- Listing visibility.
+- Product availability.
+
+Nếu không tồn tại:
+
+- Hiển thị trang 404 phù hợp.
+- Gợi ý sản phẩm liên quan.
+- Không hiển thị nhầm sản phẩm.
+- Không cho thêm sản phẩm sai vào giỏ hàng.
+
+03.6 FIRESTORE RULES
+
+Rà soát DRAFT_firestore.rules và firestore.rules.
+
+Hoàn thiện các Rules cần thiết cho nghiệp vụ
+đang sử dụng.
+
+Tạo test Firebase Emulator.
+
+Không tự deploy Rules chưa kiểm thử vào database thật.
+
+03.7 RECEIPT SESSION
+
+Kiểm tra orderReceiptToken.ts.
+
+Trong môi trường serverless, không phụ thuộc
+khóa ngẫu nhiên theo instance cho những phiên
+xác nhận đơn cần sử dụng qua nhiều request.
+
+Kiểm tra SESSION_SECRET hoặc cơ chế phù hợp.
+
+Nếu chưa cấu hình khóa bền vững:
+
+- Không phát hành receipt không thể xác minh lại.
+- Sử dụng xác nhận qua tài khoản nếu phù hợp.
+- Hiển thị Configuration Required trong Admin.
+- Không đưa secrets vào client hoặc URL công khai.
+
+==================================================
+04. NEXO ECOSYSTEM HUB
+==================================================
+
+Nâng cấp NEXO ONE thành trung tâm giới thiệu,
+lựa chọn và quản lý danh mục sản phẩm số.
+
+Kế thừa EcosystemIndustriesPages.tsx.
+
+Tạo hoặc nâng cấp các route phù hợp:
+
+/ecosystem
+/ecosystem/:slug
+/software
+/software/:slug
+/solutions
+/solutions/:slug
+/industries
+/industries/:slug
+/integrations
+
+Mỗi sản phẩm có:
+
+- Product ID.
+- Product code.
+- Brand.
+- Product name.
+- Logo.
+- Short description.
+- Full description.
+- Business category.
+- Target industries.
+- Customer segments.
+- Key features.
+- Website URL.
+- Demo URL.
+- Login URL.
+- Documentation URL.
+- Pricing policy.
+- Integration status.
+- Support channel.
+- Availability.
+- Publication status.
+
+Chuẩn bị danh mục cấu hình cho:
+
+- NEXO ERP.
+- VinaOffice.
+- NESTRA.
+- NESTRA Pro.
+- NTrip.
+- NTrip Pro.
+- ROAR ERP Suite.
+- iMix.
+- ViecAI.
+- VietSource.
+- Các sản phẩm hiện có khác trong source.
+
+Đây là danh sách ứng viên quản trị hệ sinh thái.
+
+Không tự công bố sản phẩm chưa được duyệt.
+Không tự bịa domain.
+Không tự bịa giá.
+Không tự bịa trạng thái hoạt động.
+Không tự khai báo đã tích hợp API hoặc SSO.
+
+Giữ từng sản phẩm độc lập.
+
+NEXO ONE đóng vai trò:
+
+- Product discovery.
+- Product comparison.
+- Consultation.
+- Quote request.
+- Sales coordination.
+- Service management.
+- Partner distribution.
+
+==================================================
+05. INTEGRATION REGISTRY
+==================================================
+
+Xây dựng Integration Registry tập trung.
+
+Hỗ trợ trạng thái:
+
+- Draft.
+- External Link.
+- Manual Fulfillment.
+- API Available.
+- API Connected.
+- SSO Connected.
+- Disabled.
+- Maintenance.
+- Coming Soon.
+
+Mỗi integration có:
+
+- Provider.
+- Product.
+- Integration type.
+- Public URL.
+- Environment.
+- Enabled status.
+- Capabilities.
+- Last health check.
+- Last successful sync.
+- Last error.
+- Configuration requirements.
+
+Tạo adapter interface cho:
+
+- Product catalog sync.
+- Pricing sync.
+- Order handoff.
+- Subscription sync.
+- Account provisioning.
+- License activation.
+- User access.
+- Service status.
+- Support escalation.
+
+Chỉ triển khai kết nối thật khi có tài liệu,
+credentials và quyền sử dụng phù hợp.
+
+Khi chưa có API:
+
+- Hiển thị liên kết ngoài đã xác minh.
+- Tiếp nhận yêu cầu tư vấn.
+- Tạo Work Order cho nhân viên.
+- Không tự tạo tài khoản ở hệ thống khác.
+
+Không chuyển credentials hoặc token đăng nhập
+qua query string giữa các ứng dụng.
+
+==================================================
+06. SOFTWARE MARKETPLACE
+==================================================
+
+Nâng cấp Marketplace hiện có thành trung tâm
+khám phá phần mềm và tài nguyên số.
+
+Danh mục:
+
+- ERP.
+- CRM.
+- HRM.
+- Accounting.
+- POS.
+- Inventory.
+- Project Management.
+- Digital Office.
+- Real Estate.
+- Hospitality.
+- Travel.
+- E-commerce.
+- AI Tools.
+- Automation.
+- Marketing.
+- Education.
+- Design.
+- Business Templates.
+- Digital Resources.
+
+Hỗ trợ loại sản phẩm:
+
+- SaaS subscription.
+- Software license.
+- Perpetual license.
+- Digital download.
+- Free resource.
+- Template.
+- Plugin.
+- Integration.
+- Implementation package.
+- Custom quotation.
+
+Trang danh sách:
+
+- Tìm kiếm.
+- Gợi ý.
+- Lọc theo danh mục.
+- Lọc theo ngành.
+- Lọc theo quy mô doanh nghiệp.
+- Lọc theo giá.
+- Lọc theo hình thức triển khai.
+- Lọc theo nhà cung cấp.
+- So sánh.
+- Yêu thích.
+- Lịch sử xem.
+- Sản phẩm liên quan.
+
+Trang chi tiết:
+
+- Product hero.
+- Screenshots.
+- Product video nếu có.
+- Benefits.
+- Features.
+- Modules.
+- Supported devices.
+- Deployment model.
+- Integration options.
+- Pricing.
+- Plan comparison.
+- Implementation.
+- Support.
+- FAQ.
+- Verified reviews.
+- Related solutions.
+
+Không sử dụng review, rating, lượt bán
+hoặc lượt tải giả.
+
+==================================================
+07. SERVICE MARKETPLACE
+==================================================
+
+Kế thừa ServiceMarketplacePages.tsx.
+
+Cho phép bán và tiếp nhận yêu cầu dịch vụ.
+
+Danh mục:
+
+- Thiết kế website.
+- Thiết kế landing page.
+- Phát triển phần mềm.
+- Triển khai ERP.
+- Đào tạo ERP.
+- Chuyển đổi dữ liệu.
+- Tư vấn chuyển đổi số.
+- Cài đặt Hosting.
+- Quản trị Server.
+- Thiết lập Email doanh nghiệp.
+- Thiết lập AI Chatbot.
+- AI Automation.
+- Workflow n8n.
+- SEO.
+- Digital Marketing.
+- Quản trị mạng xã hội.
+- Thiết kế thương hiệu.
+- Thiết kế đồ họa.
+- Sản xuất nội dung.
+- Sản xuất video.
+- Bảo trì hệ thống.
+- Hỗ trợ kỹ thuật.
+
+Mỗi dịch vụ có:
+
+- Service scope.
+- Deliverables.
+- Exclusions.
+- Required inputs.
+- Estimated timeline.
+- Revision policy.
+- Service packages.
+- Add-ons.
+- Provider.
+- Pricing type.
+- Acceptance criteria.
+
+Quy trình:
+
+Service Inquiry
+→ Provider Matching
+→ Scope Confirmation
+→ Quotation
+→ Customer Acceptance
+→ Order
+→ Work Order
+→ Delivery
+→ Acceptance
+→ Completion
+
+Trong precommercial mode:
+
+- Hỗ trợ xử lý và phê duyệt thủ công.
+- Không tự thu tiền.
+- Không tự chuyển tiền cho nhà cung cấp.
+
+==================================================
+08. SELLER & PROVIDER CENTER
+==================================================
+
+Cho phép tổ chức hoặc cá nhân đăng ký tham gia
+hệ sinh thái cung cấp sản phẩm và dịch vụ.
+
+Seller categories:
+
+- Software Vendor.
+- Technology Company.
+- Digital Agency.
+- Freelancer.
+- Consultant.
+- Developer.
+- Designer.
+- Training Provider.
+- Hosting Provider.
+- Implementation Partner.
+
+Quy trình:
+
+Application
+→ Admin Review
+→ Additional Information
+→ Approved hoặc Rejected
+→ Seller Profile
+→ Listing Submission
+→ Listing Review
+→ Published
+
+Seller Dashboard:
+
+- Tổng quan.
+- Hồ sơ.
+- Sản phẩm.
+- Dịch vụ.
+- Yêu cầu báo giá.
+- Đơn hàng được phân công.
+- Dự án triển khai.
+- Phản hồi khách hàng.
+- Phí nền tảng.
+- Báo cáo đối soát.
+- Hỗ trợ.
+
+Không tự phê duyệt seller.
+
+Không cho seller tự xuất bản sản phẩm chưa duyệt.
+
+Không hiển thị dữ liệu khách hàng hoặc seller khác.
+
+Không thu thập tài liệu nhạy cảm vượt quá nhu cầu
+của quy trình hiện tại.
+
+==================================================
+09. PARTNER NETWORK V2
+==================================================
+
+Kế thừa các module Partner đã tồn tại.
+
+Rà soát:
+
+partnerMeta.ts
+PartnerNetworkPortalPages.tsx
+PartnerPublicCenterPages.tsx
+AdminPartnerNetworkPages.tsx
+partnerMatchingService.ts
+
+Hỗ trợ mô hình:
+
+01. Referral Partner
+02. Affiliate
+03. Sales Agent
+04. Reseller
+05. Digital Agency
+06. Solution Partner
+07. Implementation Partner
+08. Technology Partner
+09. Software Vendor
+10. Training Partner
+11. Strategic Partner
+
+Một đối tác có thể mang nhiều vai trò nếu
+quản trị viên phê duyệt.
+
+Partner Profile có:
+
+- Partner Code.
+- Partner Type.
+- Organization.
+- Representative.
+- Contact.
+- Region.
+- Supported industries.
+- Product categories.
+- Capabilities.
+- Certification status.
+- Commercial terms.
+- Pricing tier.
+- Commission plan.
+- Account manager.
+- Approval status.
+- Agreement status.
+
+Trạng thái:
+
+- Draft.
+- Submitted.
+- Under Review.
+- Additional Information.
+- Approved.
+- Active.
+- Suspended.
+- Rejected.
+- Terminated.
+
+Không cho phép khách hàng tự cấp quyền Partner.
+
+==================================================
+10. PARTNER PORTAL REAL DATA
+==================================================
+
+Thay thế dữ liệu Demo trong Partner Portal.
+
+Không sử dụng activePartnerProfileId từ store
+làm căn cứ xác định quyền.
+
+Backend phải xác thực:
+
+- Firebase UID.
+- Partner membership.
+- Partner status.
+- Organization.
+- Permissions.
+- Product eligibility.
+
+Partner Dashboard:
+
+- Lead được giới thiệu.
+- Lead đã được chấp nhận.
+- Cơ hội bán hàng.
+- Báo giá.
+- Đơn hàng.
+- Doanh số đủ điều kiện.
+- Hoa hồng dự kiến.
+- Hoa hồng đã xác nhận.
+- Hoa hồng chờ đối soát.
+- Hoa hồng đã thanh toán nếu có giao dịch thật.
+- Khách hàng đang phục vụ.
+- Dịch vụ cần gia hạn.
+
+Không cho phép lựa chọn tùy ý profile
+của đối tác khác trong môi trường precommercial.
+
+Đối tác có dữ liệu trống phải hiển thị empty state.
+
+==================================================
+11. RESELLER MANAGEMENT
+==================================================
+
+Xây dựng quản trị đại lý bán lại sản phẩm.
+
+Hỗ trợ:
+
+- Bảng giá đại lý.
+- Giá bán đề xuất.
+- Giá mua của đại lý.
+- Sản phẩm được phép phân phối.
+- Khu vực phụ trách.
+- Hạng đại lý.
+- Chỉ tiêu doanh số.
+- Quyền sử dụng thương hiệu.
+- Danh mục khách hàng.
+- Yêu cầu báo giá.
+- Đơn hàng.
+- Gia hạn.
+- Chính sách hỗ trợ.
+
+Cho phép Admin định nghĩa các hạng:
+
+- Registered.
+- Silver.
+- Gold.
+- Platinum.
+- Strategic.
+
+Tên hạng có thể tùy chỉnh.
+
+Không tự đặt mức chiết khấu thương mại.
+
+Mọi bảng giá và quyền lợi phải có:
+
+- Phiên bản.
+- Ngày hiệu lực.
+- Ngày kết thúc.
+- Điều kiện áp dụng.
+- Người phê duyệt.
+- Audit history.
+
+Phân biệt hai mô hình:
+
+A. Reseller mua theo giá đại lý và hưởng chênh lệch.
+
+B. Sales Partner bán theo giá công ty và hưởng
+hoa hồng.
+
+Không tự cộng đồng thời chênh lệch giá và
+hoa hồng cho cùng giao dịch nếu chính sách
+không cho phép rõ ràng.
+
+==================================================
+12. AFFILIATE & REFERRAL SYSTEM
+==================================================
+
+Hoàn thiện giới thiệu khách hàng.
+
+Mỗi Affiliate có:
+
+- Affiliate ID.
+- Referral Code.
+- Referral Link.
+- Campaign.
+- Eligible Products.
+- Attribution Policy.
+- Commission Plan.
+- Status.
+
+Hỗ trợ:
+
+- Tạo link giới thiệu.
+- QR giới thiệu.
+- Link theo sản phẩm.
+- Link theo giải pháp.
+- Link theo chiến dịch.
+- Theo dõi Lead.
+- Theo dõi chuyển đổi.
+- Theo dõi trạng thái hoa hồng.
+
+Ví dụ route:
+
+/r/:referralCode
+
+Chỉ redirect đến URL nội bộ hoặc đích
+đã được phê duyệt.
+
+Attribution options:
+
+- First touch.
+- Last eligible touch.
+- Registered lead.
+- Manual assignment.
+- Approved partner ownership.
+
+Thời gian ghi nhận do Admin cấu hình.
+
+Không hardcode thời hạn thương mại.
+
+Kiểm soát:
+
+- Self-referral.
+- Duplicate lead.
+- Duplicate attribution.
+- Invalid campaign.
+- Expired partner.
+- Cancelled order.
+- Refunded order.
+- Attribution dispute.
+
+Không sử dụng kỹ thuật theo dõi thiết bị bí mật.
+
+Không trả hoa hồng chỉ dựa trên lượt click.
+
+==================================================
+13. DEAL REGISTRATION
+==================================================
+
+Cho phép đối tác đăng ký cơ hội kinh doanh.
+
+Thông tin:
+
+- Partner.
+- Customer organization.
+- Contact.
+- Interested products.
+- Expected value.
+- Expected closing date.
+- Requirements.
+- Source.
+- Supporting notes.
+- Assigned sales staff.
+
+Quy trình:
+
+Submitted
+→ Duplicate Review
+→ Approved
+→ Protected
+→ Working
+→ Quoted
+→ Won hoặc Lost
+→ Expired hoặc Closed
+
+Hỗ trợ:
+
+- Kiểm tra trùng cơ hội.
+- Thời gian bảo lưu theo chính sách.
+- Yêu cầu gia hạn bảo lưu.
+- Chuyển giao cơ hội.
+- Tranh chấp quyền ghi nhận.
+- Admin phê duyệt ngoại lệ.
+
+Không tiết lộ tên hoặc thông tin riêng của
+đối tác khác khi phát hiện trùng.
+
+==================================================
+14. UNIFIED COMMISSION ENGINE V2
+==================================================
+
+Kế thừa:
+
+commissionService.ts
+unifiedCommissionService.ts
+partnerLedgerService.ts
+
+Chuyển nghiệp vụ xác nhận hoa hồng quan trọng
+sang backend.
+
+Không sử dụng isDemo=true cho bản ghi nghiệp vụ thật.
+
+Hỗ trợ các loại hoa hồng:
+
+- Referral commission.
+- Sales commission.
+- Implementation commission.
+- Renewal commission.
+- Recurring commission.
+- Campaign bonus.
+- Performance bonus.
+
+Cơ sở tính có thể là:
+
+- Eligible net sales.
+- Collected revenue.
+- Fixed amount.
+- Gross profit.
+- Eligible subscription payment.
+
+Tất cả chính sách do Admin cấu hình.
+
+Không tự đặt tỷ lệ hoa hồng chính thức.
+
+Phân biệt:
+
+- Estimated.
+- Pending Eligibility.
+- Eligible.
+- Pending Approval.
+- Approved.
+- On Hold.
+- Reversed.
+- Settled.
+
+Trong precommercial mode:
+
+- Có thể tính dự toán hoa hồng phục vụ kiểm thử.
+- Dự toán phải có nhãn rõ ràng.
+- Không tạo nghĩa vụ thanh toán thật từ dữ liệu Demo.
+- Không tự động chuyển trạng thái Settled.
+- Không chuyển tiền.
+
+Mỗi bản ghi cần:
+
+- Commission ID.
+- Source order.
+- Source order item.
+- Partner ID.
+- Customer reference.
+- Product ID.
+- Commission rule version.
+- Eligible amount.
+- Commission rate hoặc fixed value.
+- Calculated amount.
+- Currency.
+- Eligibility date.
+- Status.
+- Approval history.
+- Reversal reference.
+
+Sử dụng transaction và idempotency.
+
+Không tạo hoa hồng trùng khi:
+
+- Retry API.
+- Đổi trạng thái nhiều lần.
+- Chạy lại tác vụ tính thưởng.
+- Cùng một giao dịch được xử lý ở nhiều instance.
+
+Hỗ trợ điều chỉnh khi hủy đơn hoặc hoàn tiền.
+
+Không xây dựng cơ chế thưởng dựa đơn thuần
+trên việc tuyển thêm thành viên.
+
+==================================================
+15. PARTNER LEDGER & SETTLEMENT
+==================================================
+
+Xây dựng sổ đối soát đối tác.
+
+Các loại bút toán:
+
+- Commission accrual.
+- Approved commission.
+- Hold.
+- Adjustment.
+- Reversal.
+- Payment reference.
+- Settlement.
+
+Sổ đối soát cần giữ lịch sử thay đổi.
+
+Khi có sai sót, ưu tiên tạo bút toán điều chỉnh
+có tham chiếu thay vì xóa lịch sử.
+
+Cho phép:
+
+- Lọc theo thời gian.
+- Lọc theo Partner.
+- Lọc theo sản phẩm.
+- Xem nguồn phát sinh.
+- Xem đơn hàng liên quan.
+- Xuất bảng đối soát theo quyền.
+- Gửi yêu cầu xem xét.
+- Ghi nhận tranh chấp.
+
+Mặc định:
+
+REAL_PAYOUT_ENABLED=false
+AUTO_SETTLEMENT_ENABLED=false
+
+Không thực hiện giao dịch chuyển tiền thật.
+
+==================================================
+16. PARTNER STOREFRONT & WEBSITE BUILDER
+==================================================
+
+Kế thừa PartnerWebsiteBuilderPage.tsx.
+
+Mỗi Partner được duyệt có thể xây dựng
+trang giới thiệu trên NEXO ONE.
+
+Sử dụng route nội bộ:
+
+/partners/:slug
+/store/:slug
+/store/:slug/products
+/store/:slug/services
+
+Không tạo domain mới.
+
+Không cấu hình DNS.
+
+Không sử dụng custom domain trong giai đoạn này.
+
+Cho phép Partner tùy chỉnh:
+
+- Logo.
+- Cover.
+- Brand colors.
+- Introduction.
+- Contact.
+- Approved products.
+- Approved services.
+- Featured packages.
+- Industry specialization.
+- Portfolio đã được duyệt.
+- Team introduction.
+- Consultation form.
+- FAQ.
+- Social links.
+
+Chức năng:
+
+- Draft.
+- Preview.
+- Submit for review.
+- Approve.
+- Publish.
+- Unpublish.
+- Version history.
+
+Hỗ trợ template:
+
+- Technology company.
+- Digital agency.
+- Software reseller.
+- Freelancer.
+- ERP consultant.
+- Training provider.
+
+Mỗi Lead từ storefront phải ghi nhận
+nguồn Partner chính xác.
+
+Partner không được chỉnh sửa giá hệ thống
+ngoài quyền đã cấp.
+
+==================================================
+17. AI SALES CONSULTANT V2
+==================================================
+
+Nâng cấp AI Advisor hiện có thành tư vấn viên
+giải pháp số cho doanh nghiệp.
+
+Hỗ trợ hai engine:
+
+1. Rule-based Recommendation.
+2. AI-powered Recommendation khi được cấu hình.
+
+Không yêu cầu Gemini API Key để website hoạt động.
+
+Thu thập nhu cầu theo từng bước:
+
+- Ngành nghề.
+- Quy mô công ty.
+- Số nhân viên.
+- Số chi nhánh.
+- Mô hình kinh doanh.
+- Kênh bán hàng.
+- Phần mềm đang sử dụng.
+- Khó khăn hiện tại.
+- Ngân sách.
+- Thời gian triển khai.
+- Mục tiêu ưu tiên.
+
+Đề xuất:
+
+- Phần mềm phù hợp.
+- Gói dịch vụ.
+- Hạ tầng.
+- Phương án triển khai.
+- Đào tạo.
+- Bảo trì.
+- Lộ trình mở rộng.
+
+Mỗi đề xuất đưa ra ba phương án:
+
+ESSENTIAL
+Tối ưu chi phí, tập trung nhu cầu bắt buộc.
+
+GROWTH
+Cân bằng chi phí và khả năng mở rộng.
+
+ADVANCED
+Nâng cao tự động hóa và khả năng tích hợp.
+
+Mỗi phương án phải thể hiện:
+
+- Sản phẩm thành phần.
+- Lý do lựa chọn.
+- Phạm vi đáp ứng.
+- Những nhu cầu chưa đáp ứng.
+- Phí khởi tạo.
+- Chi phí định kỳ.
+- Tổng chi phí 12 tháng.
+- Tổng chi phí 36 tháng.
+- Thời gian triển khai dự kiến nếu có cơ sở.
+
+Dùng sản phẩm và giá được phê duyệt.
+
+Không tự bịa giá.
+Không tự bịa tính năng.
+Không tự hứa kết quả kinh doanh.
+Không tự tạo cam kết ROI.
+
+Cho phép:
+
+- Điều chỉnh cấu hình.
+- So sánh phương án.
+- Lưu phương án.
+- Chuyển sang Solution Builder.
+- Gửi yêu cầu tư vấn.
+- Yêu cầu báo giá.
+- Xuất đề xuất PDF nếu dữ liệu đầy đủ.
+
+==================================================
+18. INDUSTRY SOLUTION LIBRARY
+==================================================
+
+Xây dựng thư viện giải pháp theo ngành nghề.
+
+Tối thiểu các ngành:
+
+01. Cà phê.
+02. Nhà hàng.
+03. Chuỗi F&B.
+04. Bán lẻ.
+05. Siêu thị mini.
+06. Thương mại điện tử.
+07. Phân phối.
+08. FMCG.
+09. Sản xuất.
+10. Nông nghiệp.
+11. Xuất nhập khẩu.
+12. Logistics.
+13. Bất động sản.
+14. Nhà trọ và căn hộ cho thuê.
+15. Khách sạn.
+16. Homestay.
+17. Du lịch.
+18. Spa và làm đẹp.
+19. Giáo dục.
+20. Đào tạo.
+21. Xây dựng.
+22. Dịch vụ kỹ thuật.
+23. Công ty công nghệ.
+24. Digital Agency.
+25. Dịch vụ chuyên nghiệp.
+
+Mỗi ngành có:
+
+- Đặc thù hoạt động.
+- Khó khăn điển hình.
+- Quy trình nghiệp vụ.
+- Giải pháp đề xuất.
+- Phần mềm phù hợp.
+- Hạ tầng phù hợp.
+- Nhu cầu tự động hóa.
+- Gói khởi đầu.
+- Gói tăng trưởng.
+- Gói nâng cao.
+- CTA tư vấn.
+
+Tạo data-driven templates.
+
+Không sao chép cùng một nội dung cho 25 ngành.
+
+Giữ các sản phẩm chưa xác nhận ở trạng thái Draft.
+
+==================================================
+19. BUSINESS AUTOMATION CENTER
+==================================================
+
+Xây dựng automation dựa trên các sự kiện nội bộ.
+
+Trigger:
+
+- Lead created.
+- Lead assigned.
+- Quote created.
+- Quote accepted.
+- Order submitted.
+- Order confirmed.
+- Work Order assigned.
+- Service activated.
+- Subscription expiring.
+- Ticket created.
+- Partner application submitted.
+- Commission eligible.
+
+Action:
+
+- Create internal notification.
+- Assign staff.
+- Create follow-up task.
+- Create work order.
+- Request approval.
+- Update internal status.
+- Generate reminder.
+- Create audit event.
+
+Ví dụ:
+
+Khách gửi tư vấn
+→ Tạo Lead
+→ Phân công Sales
+→ Tạo thông báo nội bộ
+→ Tạo lịch chăm sóc.
+
+Khách chấp nhận báo giá
+→ Tạo Order duy nhất
+→ Thông báo Sales
+→ Tạo bước xác nhận triển khai.
+
+Dịch vụ sắp hết hạn
+→ Đưa vào danh sách cần gia hạn
+→ Tạo thông báo trong My Nexo
+→ Tạo công việc cho nhân viên phụ trách.
+
+Mỗi automation cần:
+
+- Enabled status.
+- Trigger.
+- Conditions.
+- Actions.
+- Execution history.
+- Idempotency.
+- Retry giới hạn.
+- Failure reason.
+
+Ngăn vòng lặp sự kiện và tạo tác vụ trùng.
+
+Chuẩn bị adapter cho n8n và webhook.
+
+Không tự kích hoạt webhook bên ngoài.
+Không gửi tin nhắn thật.
+Không tự tạo dịch vụ trả phí.
+
+==================================================
+20. CENTRAL SEARCH V2
+==================================================
+
+Nâng cấp tìm kiếm toàn hệ thống.
+
+Public Search:
+
+- Products.
+- Services.
+- Software.
+- Domains.
+- Solutions.
+- Industries.
+- Partners.
+- Resources.
+- Articles.
+- FAQ.
+
+Customer Search:
+
+- My Orders.
+- My Services.
+- My Tickets.
+- My Quotations.
+- My Projects.
+
+Admin Search:
+
+- Customer.
+- Organization.
+- Lead.
+- Order.
+- Quote.
+- Partner.
+- Seller.
+- Work Order.
+- Subscription.
+- Ticket.
+
+Hỗ trợ:
+
+- Tiếng Việt có dấu và không dấu.
+- Autocomplete.
+- Recent searches.
+- Category filters.
+- Keyboard navigation.
+- Debounce.
+- Pagination.
+
+Kiểm tra quyền trước khi trả kết quả riêng tư.
+
+Không tải toàn bộ database xuống client
+để thực hiện tìm kiếm.
+
+==================================================
+21. DATABASE & API INTEGRATION
+==================================================
+
+Rà soát và bổ sung các collection cần thiết:
+
+- ecosystemProducts
+- integrationRegistry
+- marketplaceListings
+- marketplaceSellers
+- servicePackages
+- partnerProfiles
+- partnerMembers
+- partnerApplications
+- partnerStores
+- partnerStoreVersions
+- partnerPriceLists
+- referralCodes
+- referralAttributions
+- dealRegistrations
+- commissionRules
+- commissionEntries
+- partnerLedger
+- settlementStatements
+- commissionDisputes
+- solutionProposals
+- automationRules
+- automationExecutions
+
+Không tạo collection trùng nghiệp vụ đã tồn tại.
+
+Sử dụng schema tương thích dữ liệu hiện tại.
+
+Ưu tiên server-side authorization cho
+nghiệp vụ quan trọng.
+
+Thiết kế API router theo nhóm:
+
+- Ecosystem.
+- Marketplace.
+- Partners.
+- Referrals.
+- Commissions.
+- Automation.
+- Administration.
+
+Rà soát tổng số Vercel Serverless Functions
+trước khi thêm entry point.
+
+Hiện repository có khoảng 11 API entry points.
+
+Ưu tiên gom nhóm bằng router dùng chung
+và giữ tương thích URL hiện có khi cần.
+
+Không tạo hàng loạt api/*.ts riêng biệt
+khi chưa kiểm tra giới hạn deployment thực tế.
+
+==================================================
+22. ROLE AND PERMISSION EXTENSION
+==================================================
+
+Kế thừa hệ thống RBAC hiện tại.
+
+Bổ sung permission theo capability cho:
+
+- Partner Manager.
+- Marketplace Manager.
+- Seller Owner.
+- Seller Staff.
+- Reseller Owner.
+- Reseller Staff.
+- Affiliate.
+- Commission Reviewer.
+- Settlement Reviewer.
+- Integration Manager.
+
+Không tạo role mới nếu có thể mở rộng
+permission của role hiện tại một cách rõ ràng.
+
+Đảm bảo:
+
+- Partner chỉ xem dữ liệu thuộc phạm vi của mình.
+- Seller chỉ xem đơn hàng được phân công.
+- Affiliate không xem dữ liệu riêng tư không cần thiết.
+- Sales không tự duyệt chi hoa hồng.
+- Người tạo chính sách không tự duyệt ngoại lệ
+  khi hệ thống yêu cầu người phê duyệt độc lập.
+- Khách hàng không xem giá vốn.
+- Khách hàng không xem dữ liệu đối tác khác.
+- Không để browser tự quyết định quyền thao tác.
+
+Mọi thao tác quan trọng có Audit Log.
+
+==================================================
+23. MOBILE AND CUSTOMER EXPERIENCE
+==================================================
+
+Giữ nguyên màu sắc và nhận diện NEXO ONE.
+
+Hoàn thiện trải nghiệm:
+
+- Desktop.
+- Tablet.
+- Mobile 360px.
+- Mobile 390px.
+- Mobile 430px.
+
+Tối ưu:
+
+- Header.
+- Mega menu.
+- Product navigation.
+- Marketplace filters.
+- Product comparison.
+- Solution Builder.
+- Partner dashboard.
+- Commission table.
+- Seller dashboard.
+- Customer Portal.
+- Admin sidebar.
+- Checkout.
+- Forms.
+
+Không hiển thị menu dài không phân nhóm.
+
+Sử dụng:
+
+- Dashboard theo vai trò.
+- Quick actions.
+- Sticky CTA trên mobile khi phù hợp.
+- Breadcrumb.
+- Drawer.
+- Responsive tables.
+- Skeleton loading.
+- Empty states.
+- Error recovery.
+
+Không hiển thị nút bấm không hoạt động.
+
+Không để người dùng nhìn thấy thuật ngữ
+kỹ thuật nội bộ không cần thiết.
+
+==================================================
+24. VERCEL STABILITY VERIFICATION
+==================================================
+
+Kiểm tra trên production build:
+
+- Homepage.
+- Ecosystem.
+- Software.
+- Marketplace.
+- Marketplace Details.
+- Service Marketplace.
+- Partner Registration.
+- Partner Center.
+- Partner Storefront.
+- Solution Builder.
+- Domain Search.
+- Product Details.
+- Pricing.
+- Cart.
+- Checkout.
+- Order Success.
+- Login.
+- Customer Dashboard.
+- Admin Dashboard.
+- API Health.
+- Public Config.
+
+Kiểm tra:
+
+- Deep link.
+- Refresh.
+- SPA rewrites.
+- API response type.
+- OAuth callback.
+- Environment variables.
+- Serverless cold start.
+- Missing Firebase Admin.
+- Missing SESSION_SECRET.
+- Missing Gemini API.
+- Missing email provider.
+- Missing payment gateway.
+- Network timeout.
+- Empty database.
+- Permission denied.
+
+Giữ precommercial mode.
+
+Giữ noindex.
+
+Không bật commercial indexing.
+
+==================================================
+25. AUTOMATED ACCEPTANCE TESTS
+==================================================
+
+A. PRICING
+
+01. Reject unapproved price.
+02. Reject missing price approval.
+03. Reject expired pricing.
+04. Reject unsupported billing cycle.
+05. Monthly pricing calculation.
+06. Quarterly pricing calculation.
+07. Annual pricing calculation.
+08. TCO 12-month accuracy.
+09. TCO 36-month accuracy.
+10. Different renewal pricing.
+
+B. CUSTOMER AND DATABASE
+
+11. Customer A cannot read Customer B.
+12. Organization A cannot read Organization B.
+13. Switching organization resets stale data.
+14. Order creation and read-back.
+15. Verified order receipt.
+16. Missing receipt configuration.
+17. Duplicate order prevention.
+18. Admin and customer order consistency.
+19. Empty database behavior.
+20. Firestore Rules Emulator.
+
+C. MARKETPLACE
+
+21. Approved listing visible.
+22. Draft listing hidden.
+23. Invalid slug displays Not Found.
+24. Seller cannot edit another seller listing.
+25. Seller cannot approve own listing.
+26. Service quotation creation.
+27. Service work order creation.
+28. External product link validation.
+
+D. PARTNER
+
+29. Partner application.
+30. Partner approval.
+31. Partner membership verification.
+32. Duplicate lead detection.
+33. Deal registration.
+34. Referral tracking.
+35. Attribution resolution.
+36. Expired referral policy.
+37. Partner storefront approval.
+38. Partner storefront lead source.
+39. Partner data isolation.
+40. Partner suspension.
+
+E. COMMISSION
+
+41. Eligible commission calculation.
+42. Ineligible transaction rejection.
+43. Duplicate commission prevention.
+44. Reseller margin and commission conflict.
+45. Partial eligible amount calculation.
+46. Cancelled order adjustment.
+47. Refund reversal.
+48. Renewal attribution.
+49. Unauthorized settlement rejection.
+50. Real payout disabled.
+
+F. AUTOMATION AND AI
+
+51. Rule-based recommendation.
+52. Missing Gemini key fallback.
+53. Three solution proposals.
+54. Product dependency validation.
+55. Automation idempotency.
+56. Automation loop prevention.
+57. Failed automation recovery.
+
+G. DEPLOYMENT
+
+58. TypeScript validation.
+59. Production build.
+60. Vercel routing.
+61. API response validation.
+62. Mobile layout.
+63. Missing integrations recovery.
+64. Noindex policy.
+65. Precommercial restrictions.
+
+Ghi kết quả theo từng loại kiểm thử:
+
+- Unit.
+- Integration.
+- Emulator.
+- Browser E2E.
+- Deployment verification.
+
+Trạng thái:
+
+PASSED
+FAILED
+BLOCKED
+NOT RUN
+
+Không tuyên bố đã kiểm thử database live
+nếu chỉ chạy unit test.
+
+Không tạo dữ liệu thương mại thật để kiểm thử.
+
+==================================================
+26. DOCUMENTATION
+==================================================
+
+Tạo hoặc cập nhật:
+
+docs/MEGA_08_IMPLEMENTATION_REPORT.md
+docs/ECOSYSTEM_REGISTRY.md
+docs/MARKETPLACE_OPERATIONS.md
+docs/SELLER_CENTER.md
+docs/PARTNER_NETWORK_V2.md
+docs/RESELLER_MANAGEMENT.md
+docs/AFFILIATE_ATTRIBUTION.md
+docs/DEAL_REGISTRATION.md
+docs/COMMISSION_ENGINE_V2.md
+docs/PARTNER_LEDGER.md
+docs/PARTNER_STOREFRONT.md
+docs/AI_SALES_CONSULTANT.md
+docs/AUTOMATION_CENTER.md
+docs/PRICING_TCO_VALIDATION.md
+docs/FIRESTORE_RULES_TEST_REPORT.md
+docs/VERCEL_STABILITY_CHECKLIST.md
+docs/END_TO_END_TEST_REPORT.md
+docs/OWNER_ACTION_REQUIRED_VI.md
+docs/COMMERCIAL_LAUNCH_CHECKLIST.md
+
+Tài liệu dành cho chủ dự án viết bằng tiếng Việt.
+
+Phân biệt:
+
+1. Đã hoạt động thực tế.
+2. Đã có code nhưng chưa kiểm thử.
+3. Đang sử dụng Demo.
+4. Chưa cấu hình.
+5. Bị chặn bởi môi trường.
+6. Cần kích hoạt khi thương mại hóa.
+7. Có khả năng phát sinh chi phí.
+
+Không lưu thông tin bí mật trong tài liệu.
+
+==================================================
+27. FINAL PRIORITY AND DELIVERY
+==================================================
+
+P0 – BUSINESS INTEGRITY
+
+- Pricing consistency.
+- TCO correctness.
+- Database persistence.
+- Firestore Rules testing.
+- Organization isolation.
+- Admin real data.
+- Marketplace slug correctness.
+- Order receipt reliability.
+
+P1 – ECOSYSTEM
+
+- Ecosystem Hub.
+- Software Marketplace.
+- Service Marketplace.
+- Seller Center.
+- Product integrations registry.
+
+P2 – DISTRIBUTION NETWORK
+
+- Partner.
+- Reseller.
+- Affiliate.
+- Referral.
+- Deal Registration.
+- Commission.
+- Partner Ledger.
+- Partner Storefront.
+
+P3 – SALES AUTOMATION
+
+- AI Sales Consultant.
+- Industry Solution Library.
+- Solution Proposals.
+- Automation Center.
+- Central Search.
+
+P4 – FINAL QA
+
+- Typecheck.
+- Unit tests.
+- Integration tests.
+- Firebase Emulator tests.
+- Production build.
+- Vercel compatibility.
+- Mobile QA.
+- Documentation.
+
+Tiếp tục triển khai các module độc lập
+nếu một module bị chặn bởi credentials.
+
+Ưu tiên hoàn thành nghiệp vụ xuyên suốt
+trước khi mở rộng thêm giao diện.
+
+Báo cáo cuối cùng:
+
+- Files added.
+- Files modified.
+- Issues resolved.
+- Remaining issues.
+- Real data integrations.
+- Demo dependencies remaining.
+- API functions count.
+- Database collections.
+- Required indexes.
+- Firestore status.
+- Test results.
+- Build status.
+- Deployment status.
+- Owner configuration requirements.
+- Future commercial activation requirements.
+
+Không tự gán phần trăm hoàn thành.
+
+Không tuyên bố đã deploy nếu mới chỉ build.
+
+==================================================
+FINAL EXECUTION COMMAND
+==================================================
+
+START IMPLEMENTATION IMMEDIATELY.
+
+EXECUTE ALL COMPATIBLE WORKSTREAMS.
+
+COMPLETE THE EXISTING IMPLEMENTATION FIRST.
+
+REUSE EXISTING PARTNER AND COMMISSION MODULES.
+
+UNIFY PRICING AND BUSINESS DATA.
+
+BUILD THE ECOSYSTEM DISTRIBUTION PLATFORM.
+
+KEEP VERCEL FIRST.
+
+KEEP PRECOMMERCIAL MODE.
+
+NO CUSTOM DOMAIN.
+
+NO NEW PAID SERVICES.
+
+NO AUTOMATIC FINANCIAL TRANSACTIONS.
+
+NO FAKE PRODUCTION DATA.
+
+TEST, FIX, INTEGRATE AND DOCUMENT.
+
+DO NOT STOP AT A DEVELOPMENT PLAN.

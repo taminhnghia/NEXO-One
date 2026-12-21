@@ -272,10 +272,13 @@ export const AdminSystemReadinessPage: React.FC = () => {
       id: 'C01',
       group: 'C',
       label: 'Order Success xác minh bằng receiptToken / Auth',
-      status: 'Ready',
-      evidence: 'HMAC-SHA256 receiptToken (24h TTL, timingSafeEqual); không tin URL query string.',
+      status: ints.sessionSigning === 'configured' ? 'Ready' : 'Configuration Required',
+      evidence:
+        ints.sessionSigning === 'configured'
+          ? 'HMAC-SHA256 receiptToken (24h TTL, timingSafeEqual); không dùng fallback tạm thời.'
+          : 'Đã bỏ fallback secret tạm thời (V2.0). Khi thiếu SESSION_SECRET, hệ thống không ký receiptToken.',
       lastChecked: checkedAt,
-      requiredAction: 'Đảm bảo SESSION_SECRET ổn định trên production.',
+      requiredAction: 'Cấu hình SESSION_SECRET (>= 16 ký tự) bền vững trên môi trường production.',
       priority: 'P0',
       owner: 'Security / Eng',
       environment: envLabel,
@@ -479,7 +482,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
             <ShieldCheck className="w-4 h-4" /> Production Readiness Center V3
           </p>
           <h1 className="text-2xl font-bold text-[#081B33] dark:text-white mt-1">
-            Trung tâm Kiểm tra Sẵn sàng V1.5 (6 nhóm A–F)
+            Trung tâm Kiểm tra Sẵn sàng V2.0 (6 nhóm A–F)
           </h1>
           <p className="text-xs text-[#667085] mt-1">
             Hiển thị trung thực bằng chứng, ưu tiên, người phụ trách và hành động bắt buộc. Không lộ secret hay API key.
@@ -515,7 +518,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
           <p className="text-xs text-[#667085]">Phiên bản / Mode</p>
           <p className="text-base font-bold font-mono text-[#081B33] dark:text-white mt-1">
-            {config?.version || 'V1.5'} · {config?.businessMode || 'precommercial'}
+            {config?.version || 'V2.0'} · {config?.businessMode || 'precommercial'}
           </p>
         </div>
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">

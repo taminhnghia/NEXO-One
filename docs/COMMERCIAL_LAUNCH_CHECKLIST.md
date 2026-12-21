@@ -1,18 +1,12 @@
-# NEXO ONE V1.5 — Commercial Launch Checklist
+# Checklist Mở bán Thương mại Chính thức
 
-## P0 Blockers (Must complete before switching `BUSINESS_MODE=commercial`)
-- [ ] Provision/grant IAM credentials for server-side Firebase Admin Firestore persistence (confirm real 201 writes).
-- [ ] Test `/DRAFT_firestore.rules` in Firebase Emulator, then deploy to live Firestore.
-- [ ] Set durable `SESSION_SECRET` (used for OAuth state and order `receiptToken` HMAC signing).
-- [ ] Connect & verify payment gateway webhooks (VNPay / PayOS / Bank Transfer).
-- [ ] Connect E-Invoice (VAT) provider and Domain Registrar API.
-- [ ] Connect transactional email provider (SMTP/Resend with SPF/DKIM).
-- [ ] Replace CMS contact placeholders (hotline & support email).
-- [ ] Complete legal/tax review, custom domain DNS, and then enable SEO indexing (`index, follow`).
+**Trạng thái hiện tại**: `PRE-COMMERCIAL` (chưa mở bán thu tiền thật).
 
-## Already Verified Ready (Pre-Commercial)
-- [x] Vercel Hobby `/api/` function count: **11 / 12**.
-- [x] Honest `503 SERVER_DB_NOT_CONFIGURED` responses (zero fake 201).
-- [x] Signed guest `receiptToken` order verification (no URL query trust).
-- [x] Renewal Center & Hosting/Cloud/Email non-provisioning honesty guardrails.
-- [x] Live `/api/domain-check` RDAP/DoH lookup preserved.
+- [ ] **P0 — Cơ sở dữ liệu server**: Đã cấu hình IAM Firebase Admin SDK, `POST /api/orders` lưu DB thật thay vì `503`.
+- [ ] **P0 — Bảo mật phiên**: Đã cấu hình `SESSION_SECRET` bền vững (>= 16 ký tự).
+- [ ] **P0 — Rules**: Đã vượt qua Firebase Emulator test và deploy `DRAFT_firestore.rules`.
+- [ ] **P0 — Bảng giá**: Toàn bộ SKU mở bán có `priceApproved === true`, hiệu lực rõ ràng, đã duyệt biên lợi nhuận.
+- [ ] **P0 — Thanh toán & Hóa đơn**: Đã kiểm thử webhook VNPay/PayOS và xuất hóa đơn VAT nháp.
+- [ ] **P0 — Cấp phát dịch vụ**: Có Registrar API / quy trình fulfillment SLA rõ ràng.
+- [ ] **P1 — Pháp lý & Liên hệ**: Chính sách hoàn tiền, bảo mật, hotline/email thật trên CMS.
+- [ ] **P1 — SEO**: Chỉ bật `allowSeoIndexing = true` khi gắn tên miền thương mại chính thức.

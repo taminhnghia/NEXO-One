@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Copy, CheckCircle2, Download, ShieldAlert, Briefcase, Wallet, GraduationCap, FileText, Store, Users, QrCode } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { v11Actions } from '../../stores/useV11Store';
+import { CLIENT_ENV } from '../../config/env';
 import { PARTNER_LEVEL_META } from '../../config/partnerMeta';
 import { formatDate, formatMoney } from '../../utils/format';
 import { StatusText } from '../../components/common/StatusText';
@@ -48,7 +49,7 @@ function downloadCsv(filename: string, rows: string[][]) {
 }
 
 export const PartnerOverviewV11Page: React.FC = () => {
-  const { db, profile, accessibleWorkOrders } = useActivePartnerProfile();
+  const { db, profile, accessibleWorkOrders, activeRole } = useActivePartnerProfile();
   const setReferralCode = useNexoStore((s) => s.setReferralCode);
   const addToast = useNexoStore((s) => s.addToast);
   const [viewMode, setViewMode] = useState<'sales' | 'service' | 'agency' | 'reseller'>('sales');
@@ -89,16 +90,18 @@ export const PartnerOverviewV11Page: React.FC = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Chọn hồ sơ đối tác Demo"
-            value={profile.id}
-            onChange={(e) => v11Actions.setActivePartnerProfile(e.target.value)}
-            className="px-3 py-2 text-xs bg-slate-800 border border-slate-600 rounded-md text-white max-w-[220px]"
-          >
-            {db.v11.partnerProfiles.slice(0, 12).map((p) => (
-              <option key={p.id} value={p.id}>{p.code} — {p.displayName}</option>
-            ))}
-          </select>
+          {(CLIENT_ENV.isDemo || activeRole === 'admin' || activeRole === 'super_admin') && (
+            <select
+              aria-label="Chọn hồ sơ đối tác Demo"
+              value={profile.id}
+              onChange={(e) => v11Actions.setActivePartnerProfile(e.target.value)}
+              className="px-3 py-2 text-xs bg-slate-800 border border-slate-600 rounded-md text-white max-w-[220px]"
+            >
+              {db.v11.partnerProfiles.slice(0, 12).map((p) => (
+                <option key={p.id} value={p.id}>{p.code} — {p.displayName}</option>
+              ))}
+            </select>
+          )}
           <button
             onClick={() => {
               setReferralCode(profile.referralCode);

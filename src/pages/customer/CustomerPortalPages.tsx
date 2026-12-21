@@ -48,14 +48,21 @@ export const CustomerDashboardPage: React.FC = () => {
   useEffect(() => {
     if (!isRealMode || !member?.uid) return;
     let cancelled = false;
+    // Reset stale data immediately when switching user or organization
+    setRealOrders([]);
+    setRealQuotes([]);
+    setRealTickets([]);
+    setRealServices([]);
+    setRealNotifications([]);
     setRealLoading(true);
     setRealError(null);
+    const orgScope = activeOrgId || null;
     Promise.allSettled([
-      fetchMyFirestoreOrders(member.uid, 20),
-      fetchMyFirestoreQuotes(member.uid, 20),
-      fetchMyFirestoreTickets(member.uid, 20),
-      fetchMyFirestoreServices(member.uid, 20),
-      fetchMyFirestoreNotifications(member.uid, 10),
+      fetchMyFirestoreOrders(member.uid, 20, orgScope),
+      fetchMyFirestoreQuotes(member.uid, 20, orgScope),
+      fetchMyFirestoreTickets(member.uid, 20, orgScope),
+      fetchMyFirestoreServices(member.uid, 20, orgScope),
+      fetchMyFirestoreNotifications(member.uid, 10, orgScope),
     ])
       .then(([ordersRes, quotesRes, ticketsRes, servicesRes, notifRes]) => {
         if (cancelled) return;
@@ -69,7 +76,7 @@ export const CustomerDashboardPage: React.FC = () => {
         ).length;
         if (rejectedCount > 0) {
           setRealError(
-            'Một số danh mục dữ liệu chưa được cấp quyền đọc trên Firestore live (Draft Rules chưa triển khai) hoặc chưa có index.'
+            'Một số danh mục dữ liệu chưa được cấp quyền đọc trên Firestore live (Draft Rules chưa triển khai) hoặc chưa có composite index.'
           );
         }
       })
@@ -79,7 +86,7 @@ export const CustomerDashboardPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [isRealMode, member?.uid]);
+  }, [isRealMode, member?.uid, activeOrgId]);
 
   if (isRealMode) {
     if (!authReady) {

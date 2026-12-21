@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Check, ChevronLeft, ChevronRight, ShoppingCart, Save, Printer } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
+import { calculateSolutionTco } from '../../services/unifiedPricingClient';
 import { formatMoney, genId } from '../../utils/format';
 import type { BillingCycle } from '../../types';
 import { A4DocumentModal, type A4DocumentData } from '../../components/common/A4DocumentModal';
@@ -77,15 +78,33 @@ export const SolutionBuilderPage: React.FC = () => {
   const selectableProducts = db.products.filter((p) => !p.requiresQuote).slice(0, 36);
   const chosen = selectableProducts.filter((p) => selectedIds.includes(p.id));
 
-  const setupTotal = chosen.reduce((s, p) => s + p.setupFee + (p.serviceType === 'PROJECT' || p.serviceType === 'DIGITAL_DOWNLOAD' ? p.basePrice : 0), 0);
+  const tco = calculateSolutionTco(
+    chosen.map((p) => ({
+      id: p.id,
+      name: p.name,
+      currency: 'VND',
+      isOneTime: p.serviceType === 'PROJECT' || p.serviceType === 'DIGITAL_DOWNLOAD',
+      setupFee: p.setupFee,
+      baseMonthlyOrUnitPrice: p.basePrice,
+      renewalMonthlyOrAnnualPrice: p.renewalPrice > 0 ? p.renewalPrice : undefined,
+      renewalBillingCycle: p.serviceType === 'DOMAIN' ? 'annually' : 'monthly',
+      taxRatePct: db.taxSettings.defaultVatRate,
+      priceApproved: !p.requiresQuote,
+    })),
+    {
+      billingCycle: cycle === 'annually' || cycle === 'quarterly' || cycle === 'monthly' ? cycle : 'annually',
+      defaultTaxRatePct: db.taxSettings.defaultVatRate,
+    }
+  );
+  const setupTotal = tco.yearlyBreakdown[0].setupAndOneTime;
   const recurringMonthly = chosen.reduce((s, p) => s + (p.serviceType === 'PROJECT' || p.serviceType === 'DIGITAL_DOWNLOAD' ? 0 : p.basePrice), 0);
-  const mult = cycle === 'annually' ? 12 * 0.85 : cycle === 'quarterly' ? 3 * 0.95 : 1;
-  const recurringPeriodTotal = Math.round(recurringMonthly * mult);
-  const subtotal = setupTotal + recurringPeriodTotal;
-  const vat = Math.round(subtotal * (db.taxSettings.defaultVatRate / 100));
-  const grandTotal = subtotal + vat;
-  const tco12Months = setupTotal + Math.round(recurringMonthly * 12);
-  const tco36Months = setupTotal + Math.round(recurringMonthly * 36);
+  const periodMonths = cycle === 'annually' ? 12 : cycle === 'quarterly' ? 3 : 1;
+  const recurringPeriodTotal = recurringMonthly * periodMonths;
+  const subtotal = tco.firstPaymentExclTax;
+  const vat = tco.firstPaymentTax;
+  const grandTotal = tco.firstPaymentTotal;
+  const tco12Months = tco.tco12MonthsExclTax;
+  const tco36Months = tco.tco36MonthsExclTax;
   const hasWebOrMail = chosen.some((p) => p.serviceType === 'HOSTING' || p.serviceType === 'EMAIL_LICENSE' || p.serviceType === 'PROJECT');
   const hasDomain = chosen.some((p) => p.serviceType === 'DOMAIN');
 
@@ -120,9 +139,9 @@ export const SolutionBuilderPage: React.FC = () => {
         selectedConfig: {},
         selectedAddonIds: [],
         selectedAddons: [],
-        unitPrice: p.serviceType === 'PROJECT' || p.serviceType === 'DIGITAL_DOWNLOAD' ? p.basePrice : Math.round(p.basePrice * mult),
+        unitPrice: p.serviceType === 'PROJECT' || p.serviceType === 'DIGITAL_DOWNLOAD' ? p.basePrice : p.basePrice * periodMonths,
         setupFee: p.setupFee,
-        recurringUnitPrice: p.serviceType === 'PROJECT' || p.serviceType === 'DIGITAL_DOWNLOAD' ? 0 : Math.round(p.basePrice * mult),
+        recurringUnitPrice: p.serviceType === 'PROJECT' || p.serviceType === 'DIGITAL_DOWNLOAD' ? 0 : p.basePrice * periodMonths,
         renewalPrice: p.renewalPrice,
         requiresQuote: false,
       });
@@ -254,9 +273,9 @@ export const SolutionBuilderPage: React.FC = () => {
                 <h2 className="text-lg font-bold text-[#101828]">Bước 5: Chọn chu kỳ thanh toán</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {([
-                    ['monthly', 'Theo tháng', 'Linh hoạt từng tháng'],
-                    ['quarterly', 'Theo quý', 'Giảm 5% cho dịch vụ định kỳ'],
-                    ['annually', 'Theo năm', 'Giảm 15% cho dịch vụ định kỳ'],
+                    ['monthly', 'Theo tháng', 'Thanh toán theo giá niêm yết từng tháng'],
+                    ['quarterly', 'Theo quý (3 tháng)', 'Không tự động giảm giá nếu chưa duyệt chính sách'],
+                    ['annually', 'Theo năm (12 tháng)', 'Áp dụng ưu đãi từ Pricing Engine khi được duyệt'],
                   ] as const).map(([k, title, sub]) => (
                     <button
                       key={k}
@@ -363,15 +382,31 @@ export const SolutionBuilderPage: React.FC = () => {
             <span className="text-sm font-semibold text-[#101828]">Tổng dự toán kỳ đầu</span>
             <span className="text-xl font-bold font-mono tabular-nums text-[#155EEF]">{formatMoney(grandTotal, currency, db.currencies)}</span>
           </div>
-          <div className="pt-3 border-t border-[#E4E7EC] space-y-1.5 text-[11px] bg-[#F7F9FC] p-3 rounded-md">
-            <p className="font-semibold text-[#081B33]">Ước tính TCO (chưa gồm VAT)</p>
-            <div className="flex justify-between">
+          <div className="pt-3 border-t border-[#E4E7EC] space-y-2 text-[11px] bg-[#F7F9FC] p-3 rounded-md">
+            <p className="font-semibold text-[#081B33]">Ước tính TCO theo năm (chưa gồm VAT)</p>
+            <div className="grid grid-cols-3 gap-1 text-[10px] font-mono text-[#667085] border-b border-[#E4E7EC] pb-1">
+              <span>Năm</span>
+              <span className="text-right">Setup/1 lần</span>
+              <span className="text-right">Tổng năm</span>
+            </div>
+            {tco.yearlyBreakdown.map((yr) => (
+              <div key={yr.year} className="grid grid-cols-3 gap-1 font-mono tabular-nums">
+                <span className="text-[#344054]">Năm {yr.year}</span>
+                <span className="text-right text-[#667085]">{formatMoney(yr.setupAndOneTime + yr.implementation, currency, db.currencies)}</span>
+                <span className="text-right font-semibold text-[#101828]">{formatMoney(yr.subtotalExclTax, currency, db.currencies)}</span>
+              </div>
+            ))}
+            <div className="flex justify-between pt-1.5 border-t border-[#E4E7EC]">
               <span className="text-[#667085]">TCO 12 tháng</span>
               <span className="font-mono font-semibold text-[#101828]">{formatMoney(tco12Months, currency, db.currencies)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-[#667085]">TCO 36 tháng</span>
-              <span className="font-mono font-semibold text-[#101828]">{formatMoney(tco36Months, currency, db.currencies)}</span>
+              <span className="font-mono font-semibold text-[#155EEF]">{formatMoney(tco36Months, currency, db.currencies)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#667085]">Gia hạn dự kiến/năm</span>
+              <span className="font-mono font-semibold text-[#344054]">{formatMoney(tco.renewalYearlyExclTax, currency, db.currencies)}</span>
             </div>
             {hasWebOrMail && !hasDomain && (
               <p className="text-[#D97706] pt-1">

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Search, X, Clock, ArrowRight } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { FREE_TOOLS_CATALOG } from '../../data/seeds/contentSeed';
+import { INDUSTRY_SOLUTIONS_25, INTEGRATION_REGISTRY } from '../../data/ecosystemV2';
 import { formatMoney, matchesSearch } from '../../utils/format';
 
 export const GlobalSearchModal: React.FC = () => {
@@ -12,8 +13,14 @@ export const GlobalSearchModal: React.FC = () => {
   const currency = useNexoStore((s) => s.currency);
   const addSearchHistory = useNexoStore((s) => s.addSearchHistory);
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedQuery(query), 120);
+    return () => window.clearTimeout(t);
+  }, [query]);
 
   useEffect(() => {
     if (open) {
@@ -37,18 +44,25 @@ export const GlobalSearchModal: React.FC = () => {
   }, [open, setOpen]);
 
   const results = useMemo(() => {
-    if (!query.trim()) return null;
+    if (!debouncedQuery.trim()) return null;
+    const q = debouncedQuery;
     const products = db.products
-      .filter((p) => p.isPublished && matchesSearch(`${p.name} ${p.nameEn} ${p.subcategory} ${p.code}`, query))
+      .filter((p) => p.isPublished && matchesSearch(`${p.name} ${p.nameEn} ${p.subcategory} ${p.code}`, q))
       .slice(0, 6);
-    const categories = db.categories.filter((c) => matchesSearch(`${c.name} ${c.nameEn} ${c.description}`, query)).slice(0, 4);
-    const tools = FREE_TOOLS_CATALOG.filter((t) => matchesSearch(`${t.name} ${t.description} ${t.category}`, query)).slice(0, 4);
+    const categories = db.categories.filter((c) => matchesSearch(`${c.name} ${c.nameEn} ${c.description}`, q)).slice(0, 4);
+    const ecosystem = INTEGRATION_REGISTRY.filter((e) =>
+      matchesSearch(`${e.name} ${e.category} ${e.summary} ${e.code}`, q)
+    ).slice(0, 4);
+    const industries = INDUSTRY_SOLUTIONS_25.filter((ind) =>
+      matchesSearch(`${ind.name} ${ind.group} ${ind.summary} ${ind.code}`, q)
+    ).slice(0, 4);
+    const tools = FREE_TOOLS_CATALOG.filter((t) => matchesSearch(`${t.name} ${t.description} ${t.category}`, q)).slice(0, 4);
     const articles = [
-      ...db.knowledgeArticles.filter((k) => matchesSearch(`${k.title} ${k.summary}`, query)).slice(0, 3).map((k) => ({ title: k.title, sub: 'Hướng dẫn', href: `/knowledge-base` })),
-      ...db.blogPosts.filter((b) => matchesSearch(`${b.title} ${b.excerpt}`, query)).slice(0, 3).map((b) => ({ title: b.title, sub: 'Blog', href: `/blog/${b.slug}` })),
+      ...db.knowledgeArticles.filter((k) => matchesSearch(`${k.title} ${k.summary}`, q)).slice(0, 3).map((k) => ({ title: k.title, sub: 'Hướng dẫn', href: `/knowledge-base` })),
+      ...db.blogPosts.filter((b) => matchesSearch(`${b.title} ${b.excerpt}`, q)).slice(0, 3).map((b) => ({ title: b.title, sub: 'Blog', href: `/blog/${b.slug}` })),
     ];
-    return { products, categories, tools, articles };
-  }, [query, db]);
+    return { products, categories, ecosystem, industries, tools, articles };
+  }, [debouncedQuery, db]);
 
   if (!open) return null;
 
@@ -119,9 +133,11 @@ export const GlobalSearchModal: React.FC = () => {
             <>
               {results.products.length === 0 &&
               results.categories.length === 0 &&
+              results.ecosystem.length === 0 &&
+              results.industries.length === 0 &&
               results.tools.length === 0 &&
               results.articles.length === 0 ? (
-                <p className="text-sm text-[#667085] py-8 text-center">Không tìm thấy kết quả cho &ldquo;{query}&rdquo;.</p>
+                <p className="text-sm text-[#667085] py-8 text-center">Không tìm thấy kết quả cho &ldquo;{debouncedQuery}&rdquo;.</p>
               ) : (
                 <>
                   {results.products.length > 0 && (
@@ -146,6 +162,42 @@ export const GlobalSearchModal: React.FC = () => {
                             </button>
                           );
                         })}
+                      </div>
+                    </div>
+                  )}
+
+                  {results.ecosystem.length > 0 && (
+                    <div>
+                      <p className="text-xs font-semibold text-[#667085] mb-2">Hệ sinh thái &amp; Tích hợp</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {results.ecosystem.map((eco) => (
+                          <button
+                            key={eco.id}
+                            onClick={() => go(`/ecosystem/${eco.slug}`)}
+                            className="text-left px-3 py-2 border border-[#E4E7EC] dark:border-slate-700 rounded-md hover:border-[#155EEF]"
+                          >
+                            <p className="text-sm font-medium text-[#101828] dark:text-white">{eco.name}</p>
+                            <p className="text-xs text-[#667085] truncate">{eco.status} · {eco.category}</p>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {results.industries.length > 0 && (
+                    <div>
+                      <p className="text-xs font-semibold text-[#667085] mb-2">Giải pháp theo Ngành (25 mẫu)</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {results.industries.map((ind) => (
+                          <button
+                            key={ind.id}
+                            onClick={() => go(`/industries/${ind.slug}`)}
+                            className="text-left px-3 py-2 border border-[#E4E7EC] dark:border-slate-700 rounded-md hover:border-[#155EEF]"
+                          >
+                            <p className="text-sm font-medium text-[#101828] dark:text-white">{ind.name}</p>
+                            <p className="text-xs text-[#667085] truncate">{ind.group} · {ind.code}</p>
+                          </button>
+                        ))}
                       </div>
                     </div>
                   )}

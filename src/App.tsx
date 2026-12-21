@@ -52,6 +52,8 @@ import {
   IndustryDetailPage,
   SolutionsPage,
 } from './pages/public/EcosystemIndustriesPages';
+import { EcosystemDetailPage, IntegrationRegistryPage } from './pages/public/IntegrationRegistryPage';
+import { ReferralRedirectPage } from './pages/public/ReferralRedirectPage';
 import { AiAdvisorPage } from './pages/public/AiAdvisorPage';
 import { SolutionBuilderPage } from './pages/public/SolutionBuilderPage';
 import { MarketplaceDetailPage, MarketplacePage } from './pages/public/MarketplacePages';
@@ -151,6 +153,7 @@ import {
   AdminMasterDataPage,
 } from './pages/admin/AdminV12MasterDataPages';
 import { AdminSystemReadinessPage } from './pages/admin/AdminSystemReadinessPage';
+import { AdminAutomationCenterPage } from './pages/admin/AdminAutomationCenterPage';
 
 // V1.2.1 Commercial Storefronts, Solutions & Marketplace
 import {
@@ -270,6 +273,7 @@ const ADMIN_NAV: PortalNavItem[] = [
   { label: 'CMS Trang chủ', to: '/admin/cms', icon: LayoutTemplate },
   { label: 'Nội dung & Tri thức', to: '/admin/content', icon: FileText },
   { label: 'Tích hợp API', to: '/admin/integrations', icon: Plug },
+  { label: 'Automation Center', to: '/admin/automation', icon: Activity },
   { label: 'Hệ thống & Demo DB', to: '/admin/system', icon: Activity },
   { label: 'Readiness Center', to: '/admin/system/readiness', icon: Activity },
 ];
@@ -277,6 +281,7 @@ const ADMIN_NAV: PortalNavItem[] = [
 const SUPER_ADMIN_NAV: PortalNavItem[] = [
   { label: 'Hệ thống & Audit Log', to: '/super-admin', icon: Activity, end: true },
   { label: 'Readiness Center', to: '/super-admin/readiness', icon: Activity },
+  { label: 'Automation Center', to: '/super-admin/automation', icon: Activity },
   { label: 'Điều hành tổng quan', to: '/super-admin/executive', icon: LayoutDashboard },
   { label: 'Đơn hàng & Review', to: '/super-admin/orders', icon: ShoppingBag },
   { label: 'Tích hợp & Webhook', to: '/super-admin/integrations', icon: Plug },
@@ -331,6 +336,8 @@ export function App() {
             <Route path="/products" element={<ServicesPage />} />
             <Route path="/products/:slug" element={<ServiceDetailPage />} />
             <Route path="/ecosystem" element={<EcosystemPage />} />
+            <Route path="/ecosystem/:slug" element={<EcosystemDetailPage />} />
+            <Route path="/integrations" element={<IntegrationRegistryPage />} />
             <Route path="/industries" element={<IndustriesPage />} />
             <Route path="/industries/:slug" element={<IndustryDetailPage />} />
             <Route path="/pricing" element={<PricingPage />} />
@@ -429,6 +436,8 @@ export function App() {
             <Route path="/partners/register" element={<PartnerRegisterWizardPage />} />
             <Route path="/partners/directory" element={<ServicePartnerDirectoryPage mode="all" />} />
             <Route path="/p/:partnerSlug" element={<PartnerMiniStorePublicPage />} />
+            <Route path="/store/:partnerSlug" element={<PartnerMiniStorePublicPage />} />
+            <Route path="/r/:referralCode" element={<ReferralRedirectPage />} />
             <Route path="/experts" element={<ServicePartnerDirectoryPage mode="experts" />} />
             <Route path="/experts/:slug" element={<PartnerPublicDetailPage />} />
             <Route path="/agencies" element={<ServicePartnerDirectoryPage mode="agencies" />} />
@@ -604,6 +613,7 @@ export function App() {
             <Route path="cms" element={<AdminCmsBuilderPage />} />
             <Route path="content" element={<AdminContentPage />} />
             <Route path="integrations" element={<AdminIntegrationsPage />} />
+            <Route path="automation" element={<AdminAutomationCenterPage />} />
             <Route path="system" element={<AdminSystemDemoPage />} />
             <Route path="system/readiness" element={<AdminSystemReadinessPage />} />
           </Route>
@@ -621,6 +631,7 @@ export function App() {
           >
             <Route index element={<AdminSystemDemoPage />} />
             <Route path="readiness" element={<AdminSystemReadinessPage />} />
+            <Route path="automation" element={<AdminAutomationCenterPage />} />
             <Route path="executive" element={<AdminExecutiveDashboard />} />
             <Route path="orders" element={<AdminOrdersPage />} />
             <Route path="orders/:orderId" element={<AdminOrdersPage />} />

@@ -88,10 +88,48 @@ export const MarketplaceDetailPage: React.FC = () => {
   const addToCart = useNexoStore((s) => s.addToCart);
   const navigate = useNavigate();
 
-  const item = db.products.find((p) => p.slug === slug && p.categoryId === 'CAT-12') || db.products.find((p) => p.categoryId === 'CAT-12');
-  if (!item) return null;
+  const publishedCatalog = useMemo(
+    () => db.products.filter((p) => p.categoryId === 'CAT-12' && p.isPublished),
+    [db.products]
+  );
+  const item = useMemo(
+    () => (slug ? publishedCatalog.find((p) => p.slug === slug) : undefined),
+    [publishedCatalog, slug]
+  );
+
+  if (!item) {
+    const suggestions = publishedCatalog.slice(0, 3);
+    return (
+      <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-16 space-y-8">
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-8 text-center space-y-3">
+          <p className="text-xs font-mono font-semibold text-[#DC2626]">404 · LISTING NOT FOUND</p>
+          <h1 className="text-2xl font-bold text-[#081B33]">Không tìm thấy sản phẩm số</h1>
+          <p className="text-sm text-[#667085] max-w-lg mx-auto">
+            Đường dẫn <span className="font-mono text-[#081B33]">/marketplace/{slug}</span> không tồn tại hoặc sản phẩm chưa được phê duyệt xuất bản. Hệ thống không tự động chuyển sang sản phẩm khác.
+          </p>
+          <Link to="/marketplace" className="inline-flex px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] rounded-md">
+            Quay lại Digital Marketplace
+          </Link>
+        </div>
+        {suggestions.length > 0 && (
+          <div className="space-y-3">
+            <h2 className="text-sm font-bold text-[#081B33]">Sản phẩm liên quan đang hiển thị</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {suggestions.map((s) => (
+                <Link key={s.id} to={`/marketplace/${s.slug}`} className="bg-white border border-[#E4E7EC] rounded-lg p-4 hover:border-[#155EEF]">
+                  <p className="text-xs text-[#667085]">{s.subcategory}</p>
+                  <p className="text-sm font-semibold text-[#081B33] mt-1">{s.name}</p>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const buyNow = () => {
+    if (!item.isPublished || item.requiresQuote) return;
     addToCart({
       id: genId('CI'),
       productId: item.id,

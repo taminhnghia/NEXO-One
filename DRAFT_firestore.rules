@@ -454,5 +454,110 @@ service cloud.firestore {
         incoming().createdAt == request.time;
       allow update, delete: if false;
     }
+
+    // 18. V2.0 Ecosystem, Marketplace, Partner Network, Commission Ledger & Automation
+    // NOTE: DRAFT ONLY — test in Firebase Emulator before deploying over live firestore.rules.
+
+    match /ecosystemProducts/{ecoId} {
+      allow get: if isValidId(ecoId) && (isAdmin() || existing().isPublic == true);
+      allow list: if isAdmin() || resource.data.isPublic == true;
+      allow create, update, delete: if isValidId(ecoId) && isAdmin();
+    }
+
+    match /integrationRegistry/{intId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if isValidId(intId) && isSuperAdmin();
+    }
+
+    match /marketplaceSellers/{sellerId} {
+      allow get: if isValidId(sellerId) && (isAdmin() || existing().status == 'approved' || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || resource.data.status == 'approved' || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(sellerId) && isVerifiedUser() &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'pending_review';
+      allow update: if isValidId(sellerId) && isAdmin();
+      allow delete: if isValidId(sellerId) && isSuperAdmin();
+    }
+
+    match /marketplaceListings/{listingId} {
+      allow get: if isValidId(listingId) && (
+        isAdmin() ||
+        existing().listingStatus == 'Published' ||
+        (isSignedIn() && existing().sellerUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || resource.data.listingStatus == 'Published' || (isSignedIn() && resource.data.sellerUid == request.auth.uid);
+      allow create: if isValidId(listingId) && isVerifiedUser() &&
+        incoming().sellerUid == request.auth.uid &&
+        incoming().listingStatus in ['Draft', 'Pending Review'];
+      allow update: if isValidId(listingId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().sellerUid == request.auth.uid && incoming().listingStatus in ['Draft', 'Pending Review'])
+      );
+      allow delete: if isValidId(listingId) && isSuperAdmin();
+    }
+
+    match /partnerProfiles/{partnerId} {
+      allow get: if isValidId(partnerId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(partnerId) && isVerifiedUser() &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'pending_review';
+      allow update: if isValidId(partnerId) && isAdmin();
+      allow delete: if isValidId(partnerId) && isSuperAdmin();
+    }
+
+    match /partnerApplications/{appId} {
+      allow get: if isValidId(appId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(appId) && isVerifiedUser() &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'submitted';
+      allow update: if isValidId(appId) && isAdmin();
+      allow delete: if isValidId(appId) && isSuperAdmin();
+    }
+
+    match /dealRegistrations/{dealId} {
+      allow get: if isValidId(dealId) && (isAdmin() || (isSignedIn() && existing().partnerOwnerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.partnerOwnerUid == request.auth.uid);
+      allow create: if isValidId(dealId) && isVerifiedUser() &&
+        incoming().partnerOwnerUid == request.auth.uid &&
+        incoming().status == 'submitted';
+      allow update: if isValidId(dealId) && isAdmin();
+      allow delete: if isValidId(dealId) && isSuperAdmin();
+    }
+
+    // Commission rules & financial ledger are strictly server/admin controlled (clients CANNOT forge balances)
+    match /commissionRules/{ruleId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if isValidId(ruleId) && isSuperAdmin();
+    }
+
+    match /commissionEntries/{entryId} {
+      allow get: if isValidId(entryId) && (isAdmin() || (isSignedIn() && existing().partnerOwnerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.partnerOwnerUid == request.auth.uid);
+      allow create, update, delete: if false; // Server-only immutable calculation
+    }
+
+    match /partnerLedger/{ledgerId} {
+      allow get: if isValidId(ledgerId) && (isAdmin() || (isSignedIn() && existing().partnerOwnerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.partnerOwnerUid == request.auth.uid);
+      allow create, update, delete: if false; // Append-only from trusted backend
+    }
+
+    match /settlementStatements/{stmtId} {
+      allow get: if isValidId(stmtId) && (isAdmin() || (isSignedIn() && existing().partnerOwnerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.partnerOwnerUid == request.auth.uid);
+      allow create, update, delete: if false; // Server-only
+    }
+
+    match /automationRules/{ruleId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if isValidId(ruleId) && isSuperAdmin();
+    }
+
+    match /automationExecutions/{execId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Server-only execution log
+    }
   }
 }

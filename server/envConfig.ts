@@ -142,7 +142,7 @@ export function getPublicRuntimeConfig() {
 
   return {
     appName: 'NEXO ONE',
-    version: 'V1.5',
+    version: 'V2.0',
     appEnv,
     businessMode,
     appUrl: getServerAppUrl(),
@@ -154,7 +154,7 @@ export function getPublicRuntimeConfig() {
       firebaseAdminServer: integrations.firebaseAdminConfigured ? 'configured' : 'not_configured',
       facebookOauth: integrations.facebookOauthConfigured ? 'configured' : 'not_configured',
       geminiAi: integrations.geminiConfigured ? 'configured' : 'not_configured',
-      sessionSigning: integrations.sessionSecretConfigured ? 'configured' : 'ephemeral_fallback',
+      sessionSigning: integrations.sessionSecretConfigured ? 'configured' : 'not_configured',
       vnpay: integrations.vnpayConfigured ? 'configured' : 'not_configured',
       payos: integrations.payosConfigured ? 'configured' : 'not_configured',
       bankTransferManual: integrations.companyBankConfigured ? 'configured' : 'not_configured',
