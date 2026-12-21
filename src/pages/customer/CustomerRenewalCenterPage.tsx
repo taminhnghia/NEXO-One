@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { RefreshCw, AlertTriangle, CheckCircle2, CalendarClock } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { v11Actions } from '../../stores/useV11Store';
+import { CLIENT_ENV } from '../../config/env';
 import { RENEWAL_CYCLES, calculateRenewalQuote, getRenewalReminderMilestone } from '../../services/renewalService';
 import { resolveRenewalAttribution } from '../../services/unifiedCommissionService';
 import { daysUntil, formatDate, formatMoney } from '../../utils/format';
@@ -12,7 +13,9 @@ export const CustomerRenewalCenterPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
   const activeOrgId = useNexoStore((s) => s.activeOrgId);
   const activeRole = useNexoStore((s) => s.activeRole);
+  const addToast = useNexoStore((s) => s.addToast);
   const showInternal = activeRole === 'admin' || activeRole === 'super_admin' || activeRole === 'finance';
+  const isDemoMode = CLIENT_ENV.isDemo;
 
   const subs = useMemo(
     () => (activeOrgId ? db.subscriptions.filter((s) => s.organizationId === activeOrgId) : []),
@@ -93,9 +96,23 @@ export const CustomerRenewalCenterPage: React.FC = () => {
       <div>
         <h1 className="text-2xl font-bold text-[#081B33] dark:text-white tracking-tight">Trung tâm Gia hạn Dịch vụ (Renewal Center)</h1>
         <p className="text-sm text-[#667085] dark:text-slate-400 mt-1">
-          Tạo đơn gia hạn riêng trước khi thanh toán. Thanh toán thất bại sẽ không kéo dài ngày hết hạn. Cảnh báo tự động: 90 / 60 / 30 / 15 / 7 / 3 / 1 ngày.
+          {isDemoMode
+            ? 'Tạo đơn gia hạn riêng trước khi thanh toán. Thanh toán thất bại sẽ không kéo dài ngày hết hạn. Cảnh báo tự động: 90 / 60 / 30 / 15 / 7 / 3 / 1 ngày.'
+            : 'Chế độ Pre-Commercial: Chỉ ghi nhận yêu cầu gia hạn (Renewal Request). Hệ thống TUYỆT ĐỐI không tự động gia hạn ngày hết hạn hoặc giả lập thanh toán thành công khi chưa xác minh giá và thanh toán thực tế.'}
         </p>
       </div>
+
+      {!isDemoMode && (
+        <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-xs text-[#92400E] flex items-start gap-2.5">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-semibold">Thông báo minh bạch — Chưa kết nối cổng thanh toán &amp; API nhà cung cấp</p>
+            <p>
+              Mọi thao tác gửi yêu cầu gia hạn sẽ được đội ngũ NEXO ONE xác minh bảng giá hiện hành, liên hệ xác nhận thanh toán và chỉ cập nhật ngày hết hạn sau khi hoàn tất gia hạn thực tế với nhà cung cấp.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Reminders strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -121,7 +138,7 @@ export const CustomerRenewalCenterPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5 space-y-4">
             <h2 className="text-sm font-bold text-[#101828] dark:text-white flex items-center gap-2">
-              <RefreshCw className="w-4 h-4 text-[#155EEF]" /> Tạo đơn gia hạn mới (Demo Payment)
+              <RefreshCw className="w-4 h-4 text-[#155EEF]" /> {isDemoMode ? 'Tạo đơn gia hạn mới (Demo Payment)' : 'Gửi yêu cầu gia hạn (Renewal Request)'}
             </h2>
             <div className="space-y-3 text-sm">
               <div>
@@ -163,19 +180,21 @@ export const CustomerRenewalCenterPage: React.FC = () => {
                   />
                 </div>
               </div>
-              <div>
-                <label className="block text-xs font-medium text-[#344054] dark:text-slate-300 mb-1">Kịch bản thanh toán Demo</label>
-                <div className="flex gap-3 text-xs">
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                    <input type="radio" checked={simOutcome === 'paid'} onChange={() => setSimOutcome('paid')} className="accent-[#155EEF]" />
-                    Thành công (gia hạn ngay)
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                    <input type="radio" checked={simOutcome === 'failed'} onChange={() => setSimOutcome('failed')} className="accent-[#DC2626]" />
-                    Thất bại (giữ nguyên hạn cũ — Flow 14)
-                  </label>
+              {isDemoMode && (
+                <div>
+                  <label className="block text-xs font-medium text-[#344054] dark:text-slate-300 mb-1">Kịch bản thanh toán Demo</label>
+                  <div className="flex gap-3 text-xs">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input type="radio" checked={simOutcome === 'paid'} onChange={() => setSimOutcome('paid')} className="accent-[#155EEF]" />
+                      Thành công (gia hạn ngay)
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input type="radio" checked={simOutcome === 'failed'} onChange={() => setSimOutcome('failed')} className="accent-[#DC2626]" />
+                      Thất bại (giữ nguyên hạn cũ — Flow 14)
+                    </label>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {preview && (
@@ -201,21 +220,36 @@ export const CustomerRenewalCenterPage: React.FC = () => {
               </div>
             )}
 
-            <button
-              onClick={() =>
-                v11Actions.createAndProcessRenewal({
-                  subscriptionId: selectedSub.id,
-                  months: cycle.months,
-                  cycleLabel: cycle.label,
-                  discountPct: cycle.discountPct,
-                  couponCode,
-                  simulatedOutcome: simOutcome,
-                })
-              }
-              className="w-full py-2.5 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md"
-            >
-              Xác nhận tạo đơn gia hạn &amp; Thanh toán Demo
-            </button>
+            {isDemoMode ? (
+              <button
+                onClick={() =>
+                  v11Actions.createAndProcessRenewal({
+                    subscriptionId: selectedSub.id,
+                    months: cycle.months,
+                    cycleLabel: cycle.label,
+                    discountPct: cycle.discountPct,
+                    couponCode,
+                    simulatedOutcome: simOutcome,
+                  })
+                }
+                className="w-full py-2.5 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md"
+              >
+                Xác nhận tạo đơn gia hạn &amp; Thanh toán Demo
+              </button>
+            ) : (
+              <button
+                onClick={() =>
+                  addToast({
+                    type: 'info',
+                    title: 'Yêu cầu gia hạn cần xác minh backend',
+                    message: `Dịch vụ "${selectedSub.productName}" (${cycle.label}) chưa được tự động gia hạn ngày hết hạn. Vui lòng gửi yêu cầu qua trang Liên hệ / Ticket để được xác minh giá và thanh toán thực tế.`,
+                  })
+                }
+                className="w-full py-2.5 text-sm font-semibold text-white bg-[#081B33] hover:bg-[#155EEF] rounded-md"
+              >
+                Gửi yêu cầu xác minh gia hạn (Không tự động đổi hạn)
+              </button>
+            )}
           </div>
 
           <div className="lg:col-span-5 bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5 space-y-3">

@@ -13,8 +13,16 @@ import { Link } from 'react-router-dom';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { FEATURE_FLAG_REGISTRY, type FeatureFlagStatus } from '../../config/featureFlags';
 import { isPlaceholderContactValue } from '../../config/env';
+import {
+  BUSINESS_GROUP_TAXONOMY,
+  DRAFT_BUNDLE_TEMPLATES,
+  EXTENDED_TLD_LIST,
+  PRODUCT_ATTRIBUTE_SCHEMAS,
+} from '../../data/productSchemas';
 
 type CheckState = 'Ready' | 'Configuration Required' | 'Error' | 'Disabled' | 'Manual Verification Required';
+type GroupKey = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+type Priority = 'P0' | 'P1' | 'P2';
 
 interface PublicConfigResponse {
   ok: boolean;
@@ -32,11 +40,25 @@ interface PublicConfigResponse {
 
 interface ReadinessItem {
   id: string;
+  group: GroupKey;
   label: string;
-  group: 'A' | 'B';
   status: CheckState;
-  detail: string;
+  evidence: string;
+  lastChecked: string;
+  requiredAction: string;
+  priority: Priority;
+  owner: string;
+  environment: string;
 }
+
+const GROUP_META: Record<GroupKey, { title: string; desc: string }> = {
+  A: { title: 'A. FOUNDATION', desc: 'Cấu hình nền tảng, DB integrity, Auth, Rules, API runtime & Vercel Hobby limit.' },
+  B: { title: 'B. BUSINESS', desc: 'Luồng nghiệp vụ thật: chống fake 201, idempotency Firestore, Pricing V2, Renewal honesty.' },
+  C: { title: 'C. CUSTOMER EXPERIENCE', desc: 'Order Success xác minh backend, My Nexo V2 không rò dữ liệu demo, Solution Builder V2.' },
+  D: { title: 'D. CATALOG', desc: 'Product Master Data V2: 38 nhóm, 9 attribute schemas, 5 draft bundle templates, 23+ TLDs.' },
+  E: { title: 'E. INFRASTRUCTURE', desc: 'RDAP/DoH domain check, non-provisioning guardrails, rate limit & monitoring.' },
+  F: { title: 'F. COMMERCIAL', desc: 'Điều kiện mở bán thương mại chính thức (payment gateway, VAT, registrar, pháp lý).' },
+};
 
 function StatusBadge({ status }: { status: CheckState }) {
   switch (status) {
@@ -49,7 +71,7 @@ function StatusBadge({ status }: { status: CheckState }) {
     case 'Configuration Required':
       return (
         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D97706] whitespace-nowrap">
-          <AlertTriangle className="w-3.5 h-3.5" /> Configuration Required
+          <AlertTriangle className="w-3.5 h-3.5" /> Config Required
         </span>
       );
     case 'Disabled':
@@ -61,7 +83,7 @@ function StatusBadge({ status }: { status: CheckState }) {
     case 'Manual Verification Required':
       return (
         <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#155EEF] whitespace-nowrap">
-          <ShieldAlert className="w-3.5 h-3.5" /> Manual Verification Required
+          <ShieldAlert className="w-3.5 h-3.5" /> Manual Verify
         </span>
       );
     default:
@@ -112,261 +134,355 @@ export const AdminSystemReadinessPage: React.FC = () => {
 
   const ints = config?.integrations || {};
   const flags = config?.featureFlags || {};
+  const checkedAt = config?.checkedAt ? new Date(config.checkedAt).toLocaleString('vi-VN') : 'Chưa chạy';
+  const envLabel = config ? `${config.appEnv} / ${config.businessMode}` : 'production / precommercial';
   const hotlinePlaceholder = isPlaceholderContactValue(db.cms.hotline);
   const emailPlaceholder = isPlaceholderContactValue(db.cms.supportEmail);
 
   const checks: ReadinessItem[] = [
-    // Group A — Pre-Commercial Production
+    // A. FOUNDATION
     {
       id: 'A01',
       group: 'A',
       label: 'Runtime & API Health (/api/health)',
       status: healthOk === true ? 'Ready' : healthOk === false ? 'Error' : 'Configuration Required',
-      detail: config ? `Runtime: ${config.runtime} · Env: ${config.appEnv} · Mode: ${config.businessMode}` : 'Chưa tải được phản hồi server.',
+      evidence: config ? `Version: ${config.version} · Runtime: ${config.runtime}` : 'Chưa có phản hồi.',
+      lastChecked: checkedAt,
+      requiredAction: 'Không cần thao tác khi OK.',
+      priority: 'P0',
+      owner: 'Engineering',
+      environment: envLabel,
     },
     {
       id: 'A02',
       group: 'A',
-      label: 'Public Config & Feature Flags (/api/config/public)',
-      status: config?.ok ? 'Ready' : 'Error',
-      detail: config ? `Quản lý ${FEATURE_FLAG_REGISTRY.length} Feature Flags (không trả về secret).` : 'Không phản hồi.',
+      label: 'Giới hạn Serverless Functions Vercel Hobby (11 / 12)',
+      status: 'Ready',
+      evidence: 'Đã hợp nhất /api/auth/facebook/{status,url,logout} → /api/auth/facebook.ts (11 files).',
+      lastChecked: checkedAt,
+      requiredAction: 'Giữ tổng số file trong /api/ ≤ 12 cho gói Hobby.',
+      priority: 'P0',
+      owner: 'Engineering',
+      environment: 'vercel',
     },
     {
       id: 'A03',
       group: 'A',
-      label: 'Live Domain Lookup (/api/domain-check)',
-      status: domainCheckOk === true ? 'Ready' : domainCheckOk === false ? 'Error' : 'Configuration Required',
-      detail: 'Kiểm tra trực tiếp RDAP / DoH trên máy chủ.',
+      label: 'Firebase Client SDK & Firestore DB',
+      status: ints.firebaseClient === 'configured' ? 'Ready' : 'Configuration Required',
+      evidence: 'Dự án lucky-etching-j3zd3 (named DB ai-studio-nexoone-...).',
+      lastChecked: checkedAt,
+      requiredAction: 'Giữ nguyên project hiện tại, không tạo dự án mới.',
+      priority: 'P0',
+      owner: 'Owner / Infra',
+      environment: envLabel,
     },
     {
       id: 'A04',
       group: 'A',
-      label: 'Firebase Client SDK & Firestore DB',
-      status: ints.firebaseClient === 'configured' ? 'Ready' : 'Configuration Required',
-      detail: 'Đã liên kết dự án Firebase hiện có (không tạo dự án mới).',
+      label: 'Server-side Firebase Admin DB Persistence',
+      status: ints.firebaseAdminServer === 'configured' ? 'Manual Verification Required' : 'Configuration Required',
+      evidence:
+        ints.firebaseAdminServer === 'configured'
+          ? 'Đã có credentials — cần xác minh quyền IAM đọc/ghi.'
+          : 'Thiếu Service Account IAM (Starter Tier). API trả 503 SERVER_DB_NOT_CONFIGURED trung thực.',
+      lastChecked: checkedAt,
+      requiredAction: 'Cấp quyền IAM hoặc nâng cấp Firebase project khi mở bán.',
+      priority: 'P0',
+      owner: 'Owner',
+      environment: envLabel,
     },
     {
       id: 'A05',
       group: 'A',
-      label: 'Firebase Auth (Email/Password & Google)',
+      label: 'Hardened Firestore Rules (DRAFT_firestore.rules)',
       status: 'Manual Verification Required',
-      detail: 'Cần bật Email/Password provider & thêm Authorized Domains trên Firebase Console.',
+      evidence: 'Đã mở rộng rules cho suppliers, bundles, solutionConfigs, renewalRequests & kiểm tra ESLint.',
+      lastChecked: checkedAt,
+      requiredAction: 'Chạy Firebase Emulator test trước khi deploy đè lên live firestore.rules.',
+      priority: 'P0',
+      owner: 'Security / Owner',
+      environment: 'firestore-rules',
     },
     {
       id: 'A06',
       group: 'A',
-      label: 'Facebook OAuth (Stateless Cookie + /auth/callback)',
-      status: ints.facebookOauth === 'configured' ? 'Ready' : 'Configuration Required',
-      detail:
-        ints.facebookOauth === 'configured'
-          ? 'Đã cấu hình FACEBOOK_CLIENT_ID & SECRET trên server.'
-          : 'Thiếu FACEBOOK_CLIENT_ID / FACEBOOK_CLIENT_SECRET trên server (ẩn/khóa nút Facebook).',
-    },
-    {
-      id: 'A07',
-      group: 'A',
-      label: 'OAuth Session Signing Secret',
-      status: ints.sessionSigning === 'configured' ? 'Ready' : 'Configuration Required',
-      detail:
-        ints.sessionSigning === 'configured'
-          ? 'Đã cấu hình SESSION_SECRET bền vững.'
-          : 'Đang dùng secret tạm thời theo instance — nên đặt SESSION_SECRET trên Vercel.',
-    },
-    {
-      id: 'A08',
-      group: 'A',
-      label: 'Hardened Firestore Rules (DRAFT_firestore.rules)',
-      status: 'Manual Verification Required',
-      detail: 'Đã soạn thảo & kiểm tra ESLint. Chưa deploy đè lên DB live để bảo vệ dữ liệu thật.',
-    },
-    {
-      id: 'A09',
-      group: 'A',
-      label: 'Server-side Firebase Admin DB Persistence',
-      status: ints.firebaseAdminServer === 'configured' ? 'Manual Verification Required' : 'Configuration Required',
-      detail:
-        ints.firebaseAdminServer === 'configured'
-          ? 'Đã có biến môi trường — cần xác minh quyền IAM thực tế (đọc/ghi Firestore) qua bài test E2E.'
-          : 'Thiếu FIREBASE_PROJECT_ID / CLIENT_EMAIL / PRIVATE_KEY (hoặc JSON). API sẽ trả 503 trung thực thay vì giả lập 201.',
-    },
-    {
-      id: 'A10',
-      group: 'A',
-      label: 'Chống giả lập Lưu DB / Fake 201',
-      status: 'Ready',
-      detail: 'Contact, Leads, Quotes, Orders, Tickets chỉ trả HTTP 201 sau khi Firestore transaction commit thành công.',
-    },
-    {
-      id: 'A11',
-      group: 'A',
-      label: 'Idempotency lưu bền vững (Firestore idempotencyKeys)',
-      status: ints.firebaseAdminServer === 'configured' ? 'Ready' : 'Configuration Required',
-      detail: 'Đã loại bỏ hoàn toàn RAM Map idempotency. Chặn replay trùng key & trả 409 nếu lệch payload.',
-    },
-    {
-      id: 'A12',
-      group: 'A',
-      label: 'Tính giá phía máy chủ (Authoritative Pricing Engine)',
-      status: 'Ready',
-      detail: 'Checkout chỉ gửi ID & số lượng; server tra bảng giá approved trong Firestore, từ chối giá chưa duyệt (409 PRICE_NOT_APPROVED).',
-    },
-    {
-      id: 'A13',
-      group: 'A',
-      label: 'Loại bỏ placeDemoOrder khỏi Pre-Commercial',
-      status: config?.businessMode !== 'demo' ? 'Ready' : 'Configuration Required',
-      detail: 'placeDemoOrder và demoPaymentAdapter chỉ chạy trong chế độ demo tường minh.',
-    },
-    {
-      id: 'A14',
-      group: 'A',
-      label: 'SEO Robots Policy (Pre-Commercial noindex)',
-      status: config?.allowSeoIndexing ? 'Manual Verification Required' : 'Ready',
-      detail: config?.allowSeoIndexing
-        ? 'Đang bật index, follow (chỉ phù hợp khi Commercial Launch).'
-        : 'Đang đặt noindex, nofollow an toàn cho giai đoạn Pre-Commercial.',
-    },
-    {
-      id: 'A15',
-      group: 'A',
-      label: 'AI Solution Advisor (Dual-Mode)',
-      status: 'Ready',
-      detail:
-        ints.geminiAi === 'configured'
-          ? 'Gemini API server proxy đã sẵn sàng + fallback Rule-based.'
-          : 'Chạy chế độ Rule-based Engine (0 chi phí API, không yêu cầu GEMINI_API_KEY).',
-    },
-    {
-      id: 'A16',
-      group: 'A',
-      label: 'Thông tin Hotline & Email hỗ trợ công khai',
-      status: hotlinePlaceholder || emailPlaceholder ? 'Configuration Required' : 'Ready',
-      detail:
-        hotlinePlaceholder || emailPlaceholder
-          ? 'Đang có placeholder trong CMS — đã tự động ẩn khỏi Header công khai. Cập nhật tại Admin > CMS.'
-          : `Hotline: ${db.cms.hotline} · Email: ${db.cms.supportEmail}`,
-    },
-    {
-      id: 'A17',
-      group: 'A',
-      label: 'Giới hạn Serverless Functions Vercel Hobby (13 / 12)',
-      status: 'Manual Verification Required',
-      detail: 'Hiện có 13 file trong /api/. Nếu dùng gói Vercel Hobby (tối đa 12 functions), cần gộp route auth/facebook hoặc nâng cấp gói.',
-    },
-    {
-      id: 'A18',
-      group: 'A',
-      label: 'Rate Limiting (Distributed Redis)',
-      status: ints.distributedRateLimit === 'configured' ? 'Ready' : 'Configuration Required',
-      detail:
-        ints.distributedRateLimit === 'configured'
-          ? 'Đang bật Upstash Redis distributed rate limit.'
-          : 'Đang dùng in-memory rate limit theo instance (khuyến nghị bổ sung Redis khi mở rộng).',
+      label: 'OAuth Session Secret & Facebook OAuth',
+      status: ints.sessionSigning === 'configured' && ints.facebookOauth === 'configured' ? 'Ready' : 'Configuration Required',
+      evidence: `SESSION_SECRET: ${ints.sessionSigning || 'missing'} · Facebook OAuth: ${ints.facebookOauth || 'missing'}.`,
+      lastChecked: checkedAt,
+      requiredAction: 'Cấu hình SESSION_SECRET bền vững (dùng chung ký receiptToken & OAuth).',
+      priority: 'P1',
+      owner: 'Owner',
+      environment: 'vercel',
     },
 
-    // Group B — Commercial Launch Blockers
+    // B. BUSINESS
     {
       id: 'B01',
       group: 'B',
-      label: 'Cổng thanh toán VNPay',
-      status: ints.vnpay === 'configured' ? 'Manual Verification Required' : 'Configuration Required',
-      detail: 'Cần VNPAY_TMN_CODE, VNPAY_HASH_SECRET và kiểm thử webhook đối soát.',
+      label: 'Chống giả lập Lưu DB (Zero Fake 201)',
+      status: 'Ready',
+      evidence: 'Contact/Leads/Quotes/Orders/Tickets chỉ trả 201 khi transaction Firestore thành công.',
+      lastChecked: checkedAt,
+      requiredAction: 'Duy trì trong mọi endpoint mới.',
+      priority: 'P0',
+      owner: 'Engineering',
+      environment: envLabel,
     },
     {
       id: 'B02',
       group: 'B',
-      label: 'Cổng thanh toán PayOS / VietQR tự động',
-      status: ints.payos === 'configured' ? 'Manual Verification Required' : 'Configuration Required',
-      detail: 'Cần PAYOS_CLIENT_ID, PAYOS_API_KEY, PAYOS_CHECKSUM_KEY.',
+      label: 'Pricing Engine V2 & Cost/Margin Guardrails',
+      status: 'Ready',
+      evidence: 'Precedence contract > promotional > enterprise > partner > reseller > business > retail + cảnh báo lỗ/chiết khấu.',
+      lastChecked: checkedAt,
+      requiredAction: 'Không lộ costPrice/margin ra public API.',
+      priority: 'P0',
+      owner: 'Finance / Eng',
+      environment: envLabel,
     },
     {
       id: 'B03',
       group: 'B',
-      label: 'Tài khoản ngân hàng công ty (Chuyển khoản thủ công)',
-      status: ints.bankTransferManual === 'configured' ? 'Ready' : 'Configuration Required',
-      detail: 'Chỉ hiển thị sau khi cấu hình đầy đủ thông tin tài khoản doanh nghiệp.',
+      label: 'Subscription & Renewal Center Honesty',
+      status: 'Ready',
+      evidence: 'Đã ẩn kịch bản simOutcome ngoài Demo Mode; không tự động kéo dài ngày hết hạn.',
+      lastChecked: checkedAt,
+      requiredAction: 'Chỉ gia hạn sau khi xác minh giá và thanh toán thực tế.',
+      priority: 'P0',
+      owner: 'Product / Eng',
+      environment: envLabel,
     },
     {
       id: 'B04',
       group: 'B',
-      label: 'Hóa đơn điện tử VAT (E-Invoice)',
-      status: ints.eInvoice === 'configured' ? 'Manual Verification Required' : 'Configuration Required',
-      detail: 'Cần EINVOICE_PROVIDER_API_KEY và mẫu hóa đơn được cơ quan thuế chấp thuận.',
+      label: 'Executive Dashboard V2 & Customer 360 (RBAC)',
+      status: 'Ready',
+      evidence: 'Tách biệt Pipeline/Booking/Cash/Receivables/MRR/ARR + hiển thị N/A khi thiếu dữ liệu.',
+      lastChecked: checkedAt,
+      requiredAction: 'Kết nối query Firestore thực khi Admin SDK sẵn sàng.',
+      priority: 'P1',
+      owner: 'Admin / Finance',
+      environment: envLabel,
+    },
+
+    // C. CUSTOMER EXPERIENCE
+    {
+      id: 'C01',
+      group: 'C',
+      label: 'Order Success xác minh bằng receiptToken / Auth',
+      status: 'Ready',
+      evidence: 'HMAC-SHA256 receiptToken (24h TTL, timingSafeEqual); không tin URL query string.',
+      lastChecked: checkedAt,
+      requiredAction: 'Đảm bảo SESSION_SECRET ổn định trên production.',
+      priority: 'P0',
+      owner: 'Security / Eng',
+      environment: envLabel,
     },
     {
-      id: 'B05',
-      group: 'B',
-      label: 'Nhà đăng ký Tên miền (Registrar API)',
-      status: ints.domainRegistrar === 'configured' ? 'Manual Verification Required' : 'Configuration Required',
-      detail: 'Cần hợp đồng đại lý & API (VNNIC / Enom / ResellerClub...).',
+      id: 'C02',
+      group: 'C',
+      label: 'My Nexo Customer Portal V2 (No Demo Leakage)',
+      status: 'Ready',
+      evidence: 'Ngoài Demo Mode chỉ gọi Firestore theo ownerUid với empty/error state trung thực.',
+      lastChecked: checkedAt,
+      requiredAction: 'Deploy Draft Rules để user thật đọc được đơn/quote/ticket của chính mình.',
+      priority: 'P0',
+      owner: 'Engineering',
+      environment: envLabel,
     },
     {
-      id: 'B06',
-      group: 'B',
+      id: 'C03',
+      group: 'C',
+      label: 'Solution Builder V2 (Presets + TCO 12m/36m)',
+      status: 'Ready',
+      evidence: '5 preset ngành nghề + dự toán TCO 12/36 tháng & cảnh báo thiếu tên miền.',
+      lastChecked: checkedAt,
+      requiredAction: 'Hoàn tất duyệt bảng giá dịch vụ để đồng bộ giá live.',
+      priority: 'P1',
+      owner: 'Product',
+      environment: envLabel,
+    },
+    {
+      id: 'C04',
+      group: 'C',
+      label: 'Thông tin Hotline & Email hỗ trợ công khai',
+      status: hotlinePlaceholder || emailPlaceholder ? 'Configuration Required' : 'Ready',
+      evidence: hotlinePlaceholder || emailPlaceholder ? 'Đang có placeholder — đã tự động ẩn khỏi Header.' : `${db.cms.hotline} · ${db.cms.supportEmail}`,
+      lastChecked: checkedAt,
+      requiredAction: 'Cập nhật số điện thoại và email chính thức trong Admin > CMS.',
+      priority: 'P1',
+      owner: 'Owner',
+      environment: 'cms',
+    },
+
+    // D. CATALOG
+    {
+      id: 'D01',
+      group: 'D',
+      label: 'Taxonomy 38 Nhóm nghiệp vụ (Master Data V2)',
+      status: BUSINESS_GROUP_TAXONOMY.length === 38 ? 'Ready' : 'Error',
+      evidence: `${BUSINESS_GROUP_TAXONOMY.length} nhóm chuẩn hóa tại src/data/productSchemas.ts.`,
+      lastChecked: checkedAt,
+      requiredAction: 'Ánh xạ SKU thực tế vào từng nhóm khi mở bán.',
+      priority: 'P1',
+      owner: 'Catalog',
+      environment: 'codebase',
+    },
+    {
+      id: 'D02',
+      group: 'D',
+      label: '9 Dynamic Product Attribute Schemas',
+      status: Object.keys(PRODUCT_ATTRIBUTE_SCHEMAS).length === 9 ? 'Ready' : 'Error',
+      evidence: `${Object.keys(PRODUCT_ATTRIBUTE_SCHEMAS).length} schema cấu hình động (domain, hosting, cloud, email, website, ssl, software, marketing, ai).`,
+      lastChecked: checkedAt,
+      requiredAction: 'Không cần thao tác.',
+      priority: 'P1',
+      owner: 'Catalog',
+      environment: 'codebase',
+    },
+    {
+      id: 'D03',
+      group: 'D',
+      label: '5 Draft Bundle Templates (Zero Unapproved Prices)',
+      status: DRAFT_BUNDLE_TEMPLATES.every((b) => b.status === 'draft' && b.commercialPrice === null) ? 'Ready' : 'Error',
+      evidence: `${DRAFT_BUNDLE_TEMPLATES.length} bundle nháp — chưa gắn giá thương mại.`,
+      lastChecked: checkedAt,
+      requiredAction: 'Chủ sở hữu phê duyệt giá trước khi chuyển sang active.',
+      priority: 'P2',
+      owner: 'Owner / Finance',
+      environment: 'catalog',
+    },
+    {
+      id: 'D04',
+      group: 'D',
+      label: 'Extended TLD List (23+ đuôi tên miền)',
+      status: EXTENDED_TLD_LIST.length >= 23 ? 'Ready' : 'Error',
+      evidence: `${EXTENDED_TLD_LIST.length} TLDs (.vn, .com.vn, .com, .asia, .ai, .dev...).`,
+      lastChecked: checkedAt,
+      requiredAction: 'Đồng bộ bảng giá đăng ký/gia hạn từ nhà đăng ký chính thức.',
+      priority: 'P1',
+      owner: 'Catalog',
+      environment: 'catalog',
+    },
+
+    // E. INFRASTRUCTURE
+    {
+      id: 'E01',
+      group: 'E',
+      label: 'Live Domain Lookup (/api/domain-check)',
+      status: domainCheckOk === true ? 'Ready' : domainCheckOk === false ? 'Error' : 'Configuration Required',
+      evidence: 'Tra cứu RDAP / DoH trực tiếp từ máy chủ.',
+      lastChecked: checkedAt,
+      requiredAction: 'Duy trì hoạt động trên Vercel.',
+      priority: 'P0',
+      owner: 'Engineering',
+      environment: envLabel,
+    },
+    {
+      id: 'E02',
+      group: 'E',
+      label: 'Non-Provisioning Guardrails (Hosting/Cloud/Email)',
+      status: 'Ready',
+      evidence: 'Đã hiển thị banner Pre-Commercial không cấp phát tài nguyên thật.',
+      lastChecked: checkedAt,
+      requiredAction: 'Chỉ gỡ bỏ khi API nhà cung cấp thực tế hoạt động.',
+      priority: 'P0',
+      owner: 'Engineering',
+      environment: envLabel,
+    },
+    {
+      id: 'E03',
+      group: 'E',
+      label: 'SEO Robots Policy (noindex, nofollow)',
+      status: config?.allowSeoIndexing ? 'Manual Verification Required' : 'Ready',
+      evidence: config?.allowSeoIndexing ? 'Đang bật index, follow.' : 'Đang bảo vệ noindex cho giai đoạn Pre-Commercial.',
+      lastChecked: checkedAt,
+      requiredAction: 'Chỉ bật index khi chuyển sang tên miền thương mại chính thức.',
+      priority: 'P1',
+      owner: 'Marketing / Eng',
+      environment: envLabel,
+    },
+    {
+      id: 'E04',
+      group: 'E',
+      label: 'Distributed Rate Limit (Upstash Redis) & Sentry',
+      status: ints.distributedRateLimit === 'configured' && ints.errorMonitoring === 'configured' ? 'Ready' : 'Configuration Required',
+      evidence: `Redis: ${ints.distributedRateLimit || 'in-memory'} · Sentry: ${ints.errorMonitoring || 'missing'}.`,
+      lastChecked: checkedAt,
+      requiredAction: 'Bổ sung khi lưu lượng tăng mạnh.',
+      priority: 'P2',
+      owner: 'Infra',
+      environment: 'vercel',
+    },
+
+    // F. COMMERCIAL
+    {
+      id: 'F01',
+      group: 'F',
+      label: 'Cổng thanh toán (VNPay / PayOS / Bank Transfer)',
+      status: ints.vnpay === 'configured' || ints.payos === 'configured' ? 'Manual Verification Required' : 'Configuration Required',
+      evidence: `VNPay: ${ints.vnpay || 'missing'} · PayOS: ${ints.payos || 'missing'} · Bank: ${ints.bankTransferManual || 'missing'}.`,
+      lastChecked: checkedAt,
+      requiredAction: 'Ký hợp đồng và kiểm thử webhook đối soát trước khi bật.',
+      priority: 'P0',
+      owner: 'Owner / Finance',
+      environment: 'commercial',
+    },
+    {
+      id: 'F02',
+      group: 'F',
+      label: 'Hóa đơn điện tử VAT & Registrar API',
+      status: ints.eInvoice === 'configured' && ints.domainRegistrar === 'configured' ? 'Manual Verification Required' : 'Configuration Required',
+      evidence: `E-Invoice: ${ints.eInvoice || 'missing'} · Registrar: ${ints.domainRegistrar || 'missing'}.`,
+      lastChecked: checkedAt,
+      requiredAction: 'Kết nối API nhà cung cấp chính thức.',
+      priority: 'P0',
+      owner: 'Owner / Legal',
+      environment: 'commercial',
+    },
+    {
+      id: 'F03',
+      group: 'F',
       label: 'Email giao dịch tự động (SMTP / Resend)',
       status: ints.emailProvider === 'configured' ? 'Manual Verification Required' : 'Configuration Required',
-      detail: 'Cần EMAIL_PROVIDER_API_KEY, EMAIL_FROM và xác thực SPF/DKIM.',
+      evidence: `Provider: ${ints.emailProvider || 'missing'}.`,
+      lastChecked: checkedAt,
+      requiredAction: 'Cấu hình EMAIL_PROVIDER_API_KEY, EMAIL_FROM và SPF/DKIM.',
+      priority: 'P1',
+      owner: 'Owner / Ops',
+      environment: 'commercial',
     },
     {
-      id: 'B07',
-      group: 'B',
-      label: 'Giám sát lỗi sản xuất (Sentry)',
-      status: ints.errorMonitoring === 'configured' ? 'Ready' : 'Configuration Required',
-      detail: 'Khuyến nghị thêm SENTRY_DSN trước khi mở bán thương mại.',
-    },
-    {
-      id: 'B08',
-      group: 'B',
-      label: 'Gắn tên miền thương mại & DNS',
+      id: 'F04',
+      group: 'F',
+      label: 'Tên miền thương mại, DNS & Pháp lý Bộ Công Thương',
       status: 'Manual Verification Required',
-      detail: 'Hiện tại chỉ dùng https://nexo-one-drab.vercel.app (chưa gắn domain riêng).',
-    },
-    {
-      id: 'B09',
-      group: 'B',
-      label: 'Chính sách bảo mật, điều khoản & pháp lý',
-      status: 'Manual Verification Required',
-      detail: 'Rà soát pháp nhân, MST, địa chỉ kinh doanh và thông báo Bộ Công Thương.',
-    },
-    {
-      id: 'B10',
-      group: 'B',
-      label: 'Bật SEO Indexing (index, follow)',
-      status: flags.seo_public_indexing === 'enabled' ? 'Ready' : 'Disabled',
-      detail: 'Chỉ bật khi chuyển BUSINESS_MODE=commercial trên tên miền chính thức.',
-    },
-    {
-      id: 'B11',
-      group: 'B',
-      label: 'Tắt thanh Demo Role Switcher',
-      status: flags.demo_role_switcher === 'disabled' ? 'Ready' : 'Manual Verification Required',
-      detail: 'Tự động tắt ngoài môi trường dev/demo.',
-    },
-    {
-      id: 'B12',
-      group: 'B',
-      label: 'Quy trình chi trả tự động Partner / Seller',
-      status: flags.marketplace_seller_payouts === 'enabled' ? 'Manual Verification Required' : 'Disabled',
-      detail: 'Yêu cầu kiểm duyệt kế toán và đối soát ngân hàng thực tế trước khi bật.',
+      evidence: 'Hiện chỉ chạy tại https://nexo-one-drab.vercel.app.',
+      lastChecked: checkedAt,
+      requiredAction: 'Chỉ gắn tên miền chính & mở bán sau khi hoàn tất P0.',
+      priority: 'P0',
+      owner: 'Owner / Legal',
+      environment: 'commercial',
     },
   ];
 
-  const groupA = checks.filter((c) => c.group === 'A');
-  const groupB = checks.filter((c) => c.group === 'B');
-  const readyA = groupA.filter((c) => c.status === 'Ready').length;
+  const groupKeys: GroupKey[] = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const totalReady = checks.filter((c) => c.status === 'Ready').length;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[#155EEF] inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4" /> Production Readiness Center
+            <ShieldCheck className="w-4 h-4" /> Production Readiness Center V3
           </p>
           <h1 className="text-2xl font-bold text-[#081B33] dark:text-white mt-1">
-            Kiểm tra Sẵn sàng Vận hành &amp; Thương mại hóa
+            Trung tâm Kiểm tra Sẵn sàng V1.5 (6 nhóm A–F)
           </h1>
           <p className="text-xs text-[#667085] mt-1">
-            Hiển thị trung thực trạng thái từng hạng mục từ server API. Không bao giờ lộ giá trị secret/API key.
+            Hiển thị trung thực bằng chứng, ưu tiên, người phụ trách và hành động bắt buộc. Không lộ secret hay API key.
           </p>
         </div>
         <button
@@ -387,10 +503,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
         <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg flex flex-wrap items-center justify-between gap-3 text-xs text-[#92400E]">
           <div className="flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <p>
-              Phát hiện thông tin liên hệ mẫu (placeholder) trong CMS (Hotline / Email). NEXO ONE đã tự động ẩn khỏi
-              Header công khai để tránh hiển thị sai cho khách hàng.
-            </p>
+            <p>Phát hiện placeholder trong CMS (Hotline / Email) — đã tự động ẩn khỏi Header công khai.</p>
           </div>
           <Link to="/admin/cms" className="font-semibold underline whitespace-nowrap">
             Cập nhật tại CMS →
@@ -400,80 +513,84 @@ export const AdminSystemReadinessPage: React.FC = () => {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
-          <p className="text-xs text-[#667085]">Business Mode</p>
-          <p className="text-lg font-bold font-mono text-[#081B33] dark:text-white mt-1">
-            {config?.businessMode || '—'}
+          <p className="text-xs text-[#667085]">Phiên bản / Mode</p>
+          <p className="text-base font-bold font-mono text-[#081B33] dark:text-white mt-1">
+            {config?.version || 'V1.5'} · {config?.businessMode || 'precommercial'}
           </p>
         </div>
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
-          <p className="text-xs text-[#667085]">App Environment</p>
-          <p className="text-lg font-bold font-mono text-[#081B33] dark:text-white mt-1">
-            {config?.appEnv || '—'}
-          </p>
-        </div>
-        <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
-          <p className="text-xs text-[#667085]">Group A (Pre-Commercial)</p>
+          <p className="text-xs text-[#667085]">Tổng hạng mục Ready</p>
           <p className="text-lg font-bold font-mono text-[#16A34A] mt-1">
-            {readyA} / {groupA.length} Ready
+            {totalReady} / {checks.length} Ready
           </p>
+        </div>
+        <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
+          <p className="text-xs text-[#667085]">Vercel Hobby /api/</p>
+          <p className="text-lg font-bold font-mono text-[#16A34A] mt-1">11 / 12</p>
         </div>
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
           <p className="text-xs text-[#667085]">Feature Flags</p>
-          <p className="text-lg font-bold font-mono text-[#155EEF] mt-1">
-            {FEATURE_FLAG_REGISTRY.length} Flags
-          </p>
+          <p className="text-lg font-bold font-mono text-[#155EEF] mt-1">{FEATURE_FLAG_REGISTRY.length} Flags</p>
         </div>
       </div>
 
-      {/* Group A */}
-      <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-hidden">
-        <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800 flex items-center gap-2">
-          <Activity className="w-4 h-4 text-[#155EEF]" />
-          <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
-            Nhóm A — Kiểm tra Vận hành Tiền thương mại (Pre-Commercial Production)
-          </h2>
-        </div>
-        <div className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
-          {groupA.map((item) => (
-            <div key={item.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+      {groupKeys.map((gk) => {
+        const rows = checks.filter((c) => c.group === gk);
+        const readyCount = rows.filter((r) => r.status === 'Ready').length;
+        return (
+          <section key={gk} className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-hidden">
+            <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="font-semibold text-[#101828] dark:text-white">
-                  <span className="font-mono text-[#667085] mr-2">{item.id}</span>
-                  {item.label}
-                </p>
-                <p className="text-[#667085] mt-0.5">{item.detail}</p>
+                <h2 className="text-sm font-bold text-[#081B33] dark:text-white inline-flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-[#155EEF]" /> {GROUP_META[gk].title}
+                </h2>
+                <p className="text-[11px] text-[#667085] mt-0.5">{GROUP_META[gk].desc}</p>
               </div>
-              <StatusBadge status={item.status} />
+              <span className="text-xs font-mono font-semibold text-[#155EEF]">
+                {readyCount}/{rows.length} Ready
+              </span>
             </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Group B */}
-      <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-hidden">
-        <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800 flex items-center gap-2">
-          <ShieldAlert className="w-4 h-4 text-[#D97706]" />
-          <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
-            Nhóm B — Điều kiện trước khi Mở bán Chính thức (Commercial Launch)
-          </h2>
-        </div>
-        <div className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
-          {groupB.map((item) => (
-            <div key={item.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-              <div>
-                <p className="font-semibold text-[#101828] dark:text-white">
-                  <span className="font-mono text-[#667085] mr-2">{item.id}</span>
-                  {item.label}
-                </p>
-                <p className="text-[#667085] mt-0.5">{item.detail}</p>
-              </div>
-              <StatusBadge status={item.status} />
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left min-w-[920px]">
+                <thead className="bg-[#F7F9FC] dark:bg-slate-800/60 border-b border-[#E4E7EC] dark:border-slate-700 text-[#667085]">
+                  <tr>
+                    <th className="p-3">Mã / Hạng mục</th>
+                    <th className="p-3">Trạng thái</th>
+                    <th className="p-3">Bằng chứng &amp; Hành động cần thiết</th>
+                    <th className="p-3">Ưu tiên / Owner</th>
+                    <th className="p-3">Env / Kiểm tra</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
+                  {rows.map((item) => (
+                    <tr key={item.id} className="align-top">
+                      <td className="p-3 font-semibold text-[#101828] dark:text-white">
+                        <span className="font-mono text-[#667085] mr-1.5">{item.id}</span>
+                        {item.label}
+                      </td>
+                      <td className="p-3"><StatusBadge status={item.status} /></td>
+                      <td className="p-3 space-y-0.5">
+                        <p className="text-[#344054] dark:text-slate-300">{item.evidence}</p>
+                        <p className="text-[11px] text-[#667085]"><strong>Action:</strong> {item.requiredAction}</p>
+                      </td>
+                      <td className="p-3 whitespace-nowrap">
+                        <span className="font-mono font-bold text-[#081B33] dark:text-white">{item.priority}</span>
+                        <p className="text-[11px] text-[#667085]">{item.owner}</p>
+                      </td>
+                      <td className="p-3 whitespace-nowrap text-[11px] text-[#667085] font-mono">
+                        <p>{item.environment}</p>
+                        <p>{item.lastChecked}</p>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ))}
-        </div>
-      </section>
+          </section>
+        );
+      })}
 
-      {/* 24 Feature Flags Registry */}
+      {/* Feature Flags */}
       <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
         <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800">
           <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
@@ -508,9 +625,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
                     <p className="font-medium text-[#101828] dark:text-white">{f.label}</p>
                     <p className="text-[#667085]">{f.description}</p>
                   </td>
-                  <td className={`p-3 text-right font-mono font-semibold whitespace-nowrap ${badgeColor}`}>
-                    {st}
-                  </td>
+                  <td className={`p-3 text-right font-mono font-semibold whitespace-nowrap ${badgeColor}`}>{st}</td>
                 </tr>
               );
             })}

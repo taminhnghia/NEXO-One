@@ -83,6 +83,9 @@ export const HostingStorePage: React.FC = () => {
       </section>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+        <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-md text-xs text-[#92400E]">
+          <strong>Lưu ý Pre-Commercial:</strong> Bảng gói Hosting mang tính tham khảo và tiếp nhận yêu cầu cấu hình. Hệ thống chưa tự động cấp phát máy chủ/hosting/SSL thật trước khi kết nối API nhà cung cấp và xác nhận thanh toán.
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1.5">
             {[
@@ -346,6 +349,9 @@ export const CloudStorePage: React.FC<{ filterTier?: 'vps' | 'server' | 'storage
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+        <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-md text-xs text-[#92400E]">
+          <strong>Lưu ý Pre-Commercial:</strong> Cấu hình Cloud/VPS chỉ phục vụ lập dự toán và gửi yêu cầu tư vấn. NEXO ONE chưa tự động khởi tạo máy chủ ảo hoặc IP thật.
+        </div>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-[#081B33] flex items-center gap-2">
@@ -593,6 +599,9 @@ export const EmailStorePage: React.FC<{ providerFilter?: string; mode?: 'migrati
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+        <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-md text-xs text-[#92400E]">
+          <strong>Lưu ý Pre-Commercial:</strong> Gói Email doanh nghiệp / Workspace chưa tự động kích hoạt license hoặc DNS MX thật cho đến khi hợp đồng đại lý và thanh toán được xác nhận.
+        </div>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-[#081B33] flex items-center gap-2">

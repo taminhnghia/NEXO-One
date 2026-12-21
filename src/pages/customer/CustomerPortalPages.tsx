@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ResponsiveContainer,
@@ -9,8 +9,22 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts';
-import { Download, Printer, Plus, Trash2, RefreshCw } from 'lucide-react';
+import { Download, Printer, Plus, Trash2, RefreshCw, AlertCircle, Bell } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
+import { useAuth } from '../../contexts/AuthContext';
+import { CLIENT_ENV } from '../../config/env';
+import {
+  fetchMyFirestoreNotifications,
+  fetchMyFirestoreOrders,
+  fetchMyFirestoreQuotes,
+  fetchMyFirestoreServices,
+  fetchMyFirestoreTickets,
+  type FirestoreNotificationSummary,
+  type FirestoreOrderSummary,
+  type FirestoreQuoteSummary,
+  type FirestoreServiceSummary,
+  type FirestoreTicketSummary,
+} from '../../services/firestoreBusinessService';
 import { daysUntil, formatDate, formatMoney } from '../../utils/format';
 import { calculateProration } from '../../utils/pricing';
 import { StatusText } from '../../components/common/StatusText';
@@ -18,8 +32,169 @@ import { A4DocumentModal, type A4DocumentData } from '../../components/common/A4
 import type { DigitalAssetType } from '../../types';
 
 export const CustomerDashboardPage: React.FC = () => {
+  const { member, authReady } = useAuth();
   const db = useNexoStore((s) => s.db);
   const activeOrgId = useNexoStore((s) => s.activeOrgId);
+  const isRealMode = !CLIENT_ENV.isDemo;
+
+  const [realOrders, setRealOrders] = useState<FirestoreOrderSummary[]>([]);
+  const [realQuotes, setRealQuotes] = useState<FirestoreQuoteSummary[]>([]);
+  const [realTickets, setRealTickets] = useState<FirestoreTicketSummary[]>([]);
+  const [realServices, setRealServices] = useState<FirestoreServiceSummary[]>([]);
+  const [realNotifications, setRealNotifications] = useState<FirestoreNotificationSummary[]>([]);
+  const [realLoading, setRealLoading] = useState(false);
+  const [realError, setRealError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isRealMode || !member?.uid) return;
+    let cancelled = false;
+    setRealLoading(true);
+    setRealError(null);
+    Promise.allSettled([
+      fetchMyFirestoreOrders(member.uid, 20),
+      fetchMyFirestoreQuotes(member.uid, 20),
+      fetchMyFirestoreTickets(member.uid, 20),
+      fetchMyFirestoreServices(member.uid, 20),
+      fetchMyFirestoreNotifications(member.uid, 10),
+    ])
+      .then(([ordersRes, quotesRes, ticketsRes, servicesRes, notifRes]) => {
+        if (cancelled) return;
+        setRealOrders(ordersRes.status === 'fulfilled' ? ordersRes.value : []);
+        setRealQuotes(quotesRes.status === 'fulfilled' ? quotesRes.value : []);
+        setRealTickets(ticketsRes.status === 'fulfilled' ? ticketsRes.value : []);
+        setRealServices(servicesRes.status === 'fulfilled' ? servicesRes.value : []);
+        setRealNotifications(notifRes.status === 'fulfilled' ? notifRes.value : []);
+        const rejectedCount = [ordersRes, quotesRes, ticketsRes, servicesRes, notifRes].filter(
+          (r) => r.status === 'rejected'
+        ).length;
+        if (rejectedCount > 0) {
+          setRealError(
+            'Một số danh mục dữ liệu chưa được cấp quyền đọc trên Firestore live (Draft Rules chưa triển khai) hoặc chưa có index.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setRealLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isRealMode, member?.uid]);
+
+  if (isRealMode) {
+    if (!authReady) {
+      return <div className="p-8 text-sm text-[#667085]">Đang kiểm tra phiên đăng nhập...</div>;
+    }
+    if (!member) {
+      return (
+        <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-8 text-center space-y-4">
+          <h1 className="text-xl font-bold text-[#081B33] dark:text-white">My Nexo — Khách hàng</h1>
+          <p className="text-sm text-[#667085]">
+            Vui lòng đăng nhập tài khoản để xem đơn hàng, báo giá, dịch vụ đang dùng và yêu cầu hỗ trợ của bạn. Hệ thống không hiển thị dữ liệu mẫu của người khác.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2.5">
+            <Link to="/auth/login" className="px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] rounded-md">Đăng nhập</Link>
+            <Link to="/domains" className="px-4 py-2 text-xs font-semibold border border-[#E4E7EC] rounded-md">Tìm tên miền</Link>
+            <Link to="/services" className="px-4 py-2 text-xs font-semibold border border-[#E4E7EC] rounded-md">Khám phá dịch vụ</Link>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-[#081B33] dark:text-white">
+              Xin chào, {member.displayName || member.email}
+            </h1>
+            <p className="text-xs text-[#667085] dark:text-slate-400 mt-1">
+              Không gian khách hàng thực (My Nexo V2 · Pre-Commercial). Chỉ hiển thị dữ liệu thuộc tài khoản {member.email}.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/domains" className="px-3.5 py-2 text-xs font-semibold text-white bg-[#155EEF] rounded-md">Tìm tên miền</Link>
+            <Link to="/solution-builder" className="px-3.5 py-2 text-xs font-semibold border border-[#E4E7EC] dark:border-slate-700 rounded-md">Solution Builder</Link>
+            <Link to="/contact?topic=quote" className="px-3.5 py-2 text-xs font-semibold border border-[#E4E7EC] dark:border-slate-700 rounded-md">Yêu cầu báo giá</Link>
+          </div>
+        </div>
+
+        {realError && (
+          <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-xs text-[#92400E] flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>{realError}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            { label: 'Đơn hàng của tôi', val: realLoading ? '...' : realOrders.length, sub: 'Từ Firestore live' },
+            { label: 'Báo giá / Yêu cầu', val: realLoading ? '...' : realQuotes.length, sub: 'Chờ duyệt / Đã phản hồi' },
+            { label: 'Dịch vụ đang quản lý', val: realLoading ? '...' : realServices.length, sub: 'Chưa cấp phát hạ tầng thật' },
+            { label: 'Ticket hỗ trợ', val: realLoading ? '...' : realTickets.length, sub: 'Trao đổi với đội ngũ' },
+          ].map((k) => (
+            <div key={k.label} className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5">
+              <p className="text-xs text-[#667085]">{k.label}</p>
+              <p className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#081B33] dark:text-white mt-1.5">{k.val}</p>
+              <p className="text-[11px] text-[#667085] mt-1">{k.sub}</p>
+            </div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-7 bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#101828] dark:text-white">Đơn hàng gần đây</h2>
+              <Link to="/account/orders" className="text-xs font-semibold text-[#155EEF] hover:underline">Xem tất cả →</Link>
+            </div>
+            {realLoading ? (
+              <p className="text-xs text-[#667085] py-6 text-center">Đang tải dữ liệu...</p>
+            ) : realOrders.length === 0 ? (
+              <div className="py-8 text-center space-y-3">
+                <p className="text-xs text-[#667085]">Bạn chưa có đơn hàng thực nào trên hệ thống.</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Link to="/services" className="px-3 py-1.5 text-xs font-semibold text-white bg-[#155EEF] rounded-md">Khám phá dịch vụ</Link>
+                  <Link to="/account/tickets" className="px-3 py-1.5 text-xs font-semibold border border-[#E4E7EC] rounded-md">Tạo ticket hỗ trợ</Link>
+                </div>
+              </div>
+            ) : (
+              <div className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
+                {realOrders.slice(0, 5).map((o) => (
+                  <div key={o.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <p className="font-mono font-semibold text-[#155EEF]">{o.code || o.id}</p>
+                      <p className="text-[#667085]">{o.orderStatus} · {o.paymentStatus}</p>
+                    </div>
+                    <span className="font-mono font-semibold">{formatMoney(o.totalFirstPayment || 0)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-5 bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5 space-y-3">
+            <h2 className="text-sm font-bold text-[#101828] dark:text-white inline-flex items-center gap-1.5">
+              <Bell className="w-4 h-4 text-[#00B8A9]" /> Thông báo tài khoản
+            </h2>
+            {realLoading ? (
+              <p className="text-xs text-[#667085] py-4">Đang tải...</p>
+            ) : realNotifications.length === 0 ? (
+              <p className="text-xs text-[#667085] py-4">Chưa có thông báo mới nào.</p>
+            ) : (
+              <div className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
+                {realNotifications.slice(0, 5).map((n) => (
+                  <div key={n.id} className="py-2.5 text-xs">
+                    <p className="font-semibold text-[#101828] dark:text-white">{n.title}</p>
+                    <p className="text-[#667085] mt-0.5">{n.message}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const org = db.organizations.find((o) => o.id === activeOrgId) || db.organizations[0];
 
   const orgSubs = db.subscriptions.filter((s) => s.organizationId === activeOrgId);
@@ -368,9 +543,101 @@ export const CustomerAssetsPage: React.FC = () => {
 };
 
 export const CustomerOrdersPage: React.FC = () => {
+  const { member, authReady } = useAuth();
   const db = useNexoStore((s) => s.db);
   const activeOrgId = useNexoStore((s) => s.activeOrgId);
   const [doc, setDoc] = useState<A4DocumentData | null>(null);
+  const [realOrders, setRealOrders] = useState<FirestoreOrderSummary[]>([]);
+  const [realLoading, setRealLoading] = useState(false);
+  const [realError, setRealError] = useState<string | null>(null);
+  const isRealMode = !CLIENT_ENV.isDemo;
+
+  useEffect(() => {
+    if (!isRealMode || !member?.uid) return;
+    let cancelled = false;
+    setRealLoading(true);
+    setRealError(null);
+    fetchMyFirestoreOrders(member.uid, 50)
+      .then((rows) => {
+        if (!cancelled) setRealOrders(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setRealError('Không thể đọc danh sách đơn hàng từ Firestore (kiểm tra quyền truy cập/Draft Rules).');
+      })
+      .finally(() => {
+        if (!cancelled) setRealLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isRealMode, member?.uid]);
+
+  if (isRealMode) {
+    if (!authReady) {
+      return <div className="p-8 text-sm text-[#667085]">Đang kiểm tra phiên đăng nhập...</div>;
+    }
+    if (!member) {
+      return (
+        <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] rounded-lg p-8 text-center space-y-3">
+          <h1 className="text-xl font-bold text-[#081B33]">Đơn hàng của tôi</h1>
+          <p className="text-xs text-[#667085]">Vui lòng đăng nhập để xem lịch sử đơn hàng thuộc tài khoản của bạn.</p>
+          <Link to="/auth/login" className="inline-flex px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] rounded-md">Đăng nhập</Link>
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-[#081B33] dark:text-white">Đơn hàng của tôi ({realOrders.length})</h1>
+            <p className="text-xs text-[#667085] mt-1">Chỉ hiển thị đơn hàng thực được xác minh cho {member.email}.</p>
+          </div>
+          <Link to="/services" className="px-3.5 py-2 text-xs font-semibold text-white bg-[#155EEF] rounded-md">Khám phá dịch vụ</Link>
+        </div>
+        {realError && (
+          <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg text-xs text-[#92400E]">{realError}</div>
+        )}
+        <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
+          <table className="w-full text-xs border-collapse min-w-[660px]">
+            <thead>
+              <tr className="bg-[#F7F9FC] dark:bg-slate-800/60 border-b border-[#E4E7EC] dark:border-slate-700 text-left">
+                <th className="p-3 font-semibold">Mã đơn</th>
+                <th className="p-3 font-semibold">Trạng thái đơn</th>
+                <th className="p-3 font-semibold">Thanh toán</th>
+                <th className="p-3 font-semibold text-right">Tổng tiền</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
+              {realLoading ? (
+                <tr><td colSpan={4} className="p-8 text-center text-[#667085]">Đang tải đơn hàng...</td></tr>
+              ) : realOrders.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="p-8 text-center text-[#667085] space-y-2">
+                    <p>Chưa có đơn hàng nào được ghi nhận cho tài khoản này.</p>
+                    <div className="flex justify-center gap-2 pt-1">
+                      <Link to="/domains" className="text-[#155EEF] font-semibold hover:underline">Tìm tên miền</Link>
+                      <span>·</span>
+                      <Link to="/contact?topic=quote" className="text-[#155EEF] font-semibold hover:underline">Yêu cầu báo giá</Link>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                realOrders.map((o) => (
+                  <tr key={o.id}>
+                    <td className="p-3 font-mono font-semibold text-[#155EEF]">{o.code || o.id}</td>
+                    <td className="p-3"><StatusText status={o.orderStatus} /></td>
+                    <td className="p-3"><StatusText status={o.paymentStatus} /></td>
+                    <td className="p-3 text-right font-mono tabular-nums font-semibold">{formatMoney(o.totalFirstPayment || 0)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
   const orders = db.orders.filter((o) => o.organizationId === activeOrgId);
 
   return (

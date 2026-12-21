@@ -39,7 +39,7 @@ export function getClientEnvConfig(): ClientEnvConfig {
     appEnv,
     businessMode,
     appUrl: appUrl.replace(/\/+$/, ''),
-    version: 'V1.1-real-ops',
+    version: 'V1.5',
     releaseChannel: businessMode === 'commercial' ? 'Commercial Production' : businessMode === 'precommercial' ? 'Pre-Commercial Production' : 'Demo Mode',
     isDemo: businessMode === 'demo',
     isPrecommercial: businessMode === 'precommercial',

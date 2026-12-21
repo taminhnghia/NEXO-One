@@ -8,7 +8,11 @@ import { formatMoney, genId } from '../../utils/format';
 import { checkoutSchema } from '../../utils/validators';
 import { demoPaymentAdapter, type PaymentOutcome } from '../../repositories/adapters';
 import { CLIENT_ENV } from '../../config/env';
-import { getAuthBearerHeader } from '../../services/firestoreBusinessService';
+import {
+  fetchVerifiedOrderReceipt,
+  getAuthBearerHeader,
+  type VerifiedOrderReceiptResult,
+} from '../../services/firestoreBusinessService';
 
 export const CartPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -295,7 +299,8 @@ export const CheckoutPage: React.FC = () => {
           ok?: boolean;
           orderCode?: string;
           persisted?: boolean;
-          data?: { orderCode?: string; persisted?: boolean };
+          receiptToken?: string;
+          data?: { orderCode?: string; persisted?: boolean; receiptToken?: string };
           message?: string;
           error?: string;
           code?: string;
@@ -303,6 +308,7 @@ export const CheckoutPage: React.FC = () => {
 
         const confirmedCode = payload.data?.orderCode || payload.orderCode;
         const confirmedPersisted = payload.data?.persisted === true || payload.persisted === true;
+        const receiptToken = payload.data?.receiptToken || payload.receiptToken;
 
         if (!resp.ok || !payload.ok || !confirmedCode || !confirmedPersisted) {
           setErrorMsg(
@@ -313,12 +319,20 @@ export const CheckoutPage: React.FC = () => {
           return;
         }
 
+        if (receiptToken) {
+          try {
+            sessionStorage.setItem(`nexo_receipt_${confirmedCode}`, receiptToken);
+          } catch {
+            // ignore storage quota errors
+          }
+        }
+
         clearCart();
         addToast({
           type: 'success',
           title: `Đã lưu đơn hàng ${confirmedCode} (Chờ xác nhận thanh toán)`,
         });
-        navigate(`/order-success?order=${encodeURIComponent(confirmedCode)}&status=pending`);
+        navigate(`/order-success?order=${encodeURIComponent(confirmedCode)}`);
         return;
       } catch {
         setErrorMsg(
@@ -514,37 +528,138 @@ export const CheckoutPage: React.FC = () => {
 
 export const OrderSuccessPage: React.FC = () => {
   const [params] = useSearchParams();
-  const orderCode = params.get('order') || '';
-  const status = params.get('status') || (CLIENT_ENV.isDemo ? 'success' : 'pending');
+  const orderCode = (params.get('order') || '').trim();
+  const demoStatus = params.get('status') || 'success';
 
-  const Icon = status === 'success' ? CheckCircle2 : status === 'pending' ? Clock : XCircle;
-  const color = status === 'success' ? 'text-[#16A34A]' : status === 'pending' ? 'text-[#F59E0B]' : 'text-[#DC2626]';
-  const title =
-    status === 'success'
-      ? CLIENT_ENV.isDemo
-        ? 'Đặt hàng & Thanh toán Demo thành công'
-        : 'Đặt hàng thành công'
-      : status === 'pending'
-      ? 'Đã ghi nhận đơn hàng — Chờ xác nhận'
-      : 'Giao dịch chưa hoàn tất';
+  const [loading, setLoading] = useState(!CLIENT_ENV.isDemo);
+  const [result, setResult] = useState<VerifiedOrderReceiptResult | null>(null);
+
+  React.useEffect(() => {
+    if (CLIENT_ENV.isDemo) {
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    let receiptToken: string | null = null;
+    try {
+      receiptToken = orderCode ? sessionStorage.getItem(`nexo_receipt_${orderCode}`) : null;
+    } catch {
+      receiptToken = null;
+    }
+    fetchVerifiedOrderReceipt(orderCode, receiptToken)
+      .then((res) => {
+        if (!cancelled) setResult(res);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [orderCode]);
+
+  if (loading) {
+    return (
+      <div className="max-w-lg mx-auto px-4 py-16">
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-8 text-center space-y-3">
+          <Clock className="w-10 h-10 mx-auto text-[#155EEF] animate-pulse" />
+          <h1 className="text-lg font-bold text-[#081B33]">Đang xác minh đơn hàng từ máy chủ...</h1>
+          <p className="text-xs text-[#667085]">Hệ thống đang kiểm tra trạng thái thực tế trong cơ sở dữ liệu.</p>
+        </div>
+      </div>
+    );
+  }
+
+  const effectiveState: VerifiedOrderReceiptResult['state'] = CLIENT_ENV.isDemo
+    ? demoStatus === 'success'
+      ? 'verified'
+      : demoStatus === 'pending'
+      ? 'pending_review'
+      : 'cancelled'
+    : result?.state || 'not_found';
+
+  const viewMap: Record<
+    VerifiedOrderReceiptResult['state'],
+    { title: string; color: string; desc: string; icon: 'ok' | 'pending' | 'err' }
+  > = {
+    verified: {
+      title: CLIENT_ENV.isDemo ? 'Đặt hàng & Thanh toán Demo thành công' : 'Đơn hàng đã được xác minh',
+      color: 'text-[#16A34A]',
+      desc: 'Đơn hàng đã hoàn tất xác nhận từ máy chủ.',
+      icon: 'ok',
+    },
+    pending_review: {
+      title: 'Đã ghi nhận đơn hàng — Chờ xác nhận',
+      color: 'text-[#D97706]',
+      desc: 'Đơn hàng chưa ghi nhận thanh toán trực tuyến và chưa xuất hóa đơn VAT. Nhân sự NEXO ONE sẽ xác minh và phản hồi.',
+      icon: 'pending',
+    },
+    awaiting_payment: {
+      title: 'Đơn hàng đang chờ xác minh thanh toán',
+      color: 'text-[#D97706]',
+      desc: 'Vui lòng theo dõi hướng dẫn thanh toán từ nhân sự phụ trách.',
+      icon: 'pending',
+    },
+    processing: {
+      title: 'Đơn hàng đang được xử lý triển khai',
+      color: 'text-[#155EEF]',
+      desc: 'Đội ngũ vận hành đã tiếp nhận và đang triển khai đơn hàng của bạn.',
+      icon: 'pending',
+    },
+    cancelled: {
+      title: 'Đơn hàng đã hủy hoặc chưa hoàn tất',
+      color: 'text-[#DC2626]',
+      desc: 'Giao dịch chưa hoàn tất. Bạn có thể liên hệ hỗ trợ hoặc đặt lại.',
+      icon: 'err',
+    },
+    unauthorized: {
+      title: 'Cần xác thực quyền xem đơn hàng',
+      color: 'text-[#D97706]',
+      desc: result?.message || 'Không thể hiển thị thông tin đơn hàng chỉ từ đường dẫn công khai.',
+      icon: 'err',
+    },
+    not_found: {
+      title: 'Không tìm thấy đơn hàng',
+      color: 'text-[#DC2626]',
+      desc: result?.message || 'Mã đơn hàng không tồn tại hoặc đã hết hạn xác minh.',
+      icon: 'err',
+    },
+    db_unavailable: {
+      title: 'Chưa thể xác minh từ cơ sở dữ liệu',
+      color: 'text-[#DC2626]',
+      desc: result?.message || 'Hệ thống cơ sở dữ liệu máy chủ tạm thời chưa khả dụng.',
+      icon: 'err',
+    },
+  };
+
+  const view = viewMap[effectiveState];
+  const Icon = view.icon === 'ok' ? CheckCircle2 : view.icon === 'pending' ? Clock : XCircle;
 
   return (
     <div className="max-w-lg mx-auto px-4 py-16">
       <div className="bg-white border border-[#E4E7EC] rounded-lg p-8 text-center space-y-4">
-        <Icon className={`w-12 h-12 mx-auto ${color}`} />
-        <h1 className="text-xl font-bold text-[#081B33]">{title}</h1>
+        <Icon className={`w-12 h-12 mx-auto ${view.color}`} />
+        <h1 className="text-xl font-bold text-[#081B33]">{view.title}</h1>
         {orderCode && <p className="text-sm font-mono text-[#155EEF]">Mã đơn: {orderCode}</p>}
-        <p className="text-xs text-[#667085]">
-          {status === 'pending'
-            ? 'Đơn hàng chưa ghi nhận thanh toán trực tuyến và chưa xuất hóa đơn VAT. Đội ngũ NEXO ONE sẽ xác minh và phản hồi trong thời gian sớm nhất.'
-            : 'Bạn có thể kiểm tra lại trạng thái đơn trong mục Orders tại Customer Portal.'}
-        </p>
-        <div className="pt-4 flex flex-wrap justify-center gap-3">
-          <Link to="/account/orders" className="px-4 py-2.5 text-sm font-semibold text-white bg-[#155EEF] rounded-md">
-            Xem trong Customer Portal
+        {typeof result?.totalFirstPayment === 'number' && result.totalFirstPayment > 0 && (
+          <p className="text-xs font-mono text-[#344054]">
+            Tổng dự kiến: {result.totalFirstPayment.toLocaleString('vi-VN')} {result.currency || 'VND'}
+          </p>
+        )}
+        <p className="text-xs text-[#667085]">{view.desc}</p>
+        <div className="pt-4 flex flex-wrap justify-center gap-2.5 text-xs">
+          <Link to="/account/orders" className="px-4 py-2.5 font-semibold text-white bg-[#155EEF] rounded-md">
+            Xem trong My Nexo
           </Link>
-          <Link to="/services" className="px-4 py-2.5 text-sm font-medium border border-[#E4E7EC] rounded-md">
+          <Link to="/services" className="px-4 py-2.5 font-medium border border-[#E4E7EC] rounded-md">
             Tiếp tục khám phá
+          </Link>
+          <Link to="/support" className="px-4 py-2.5 font-medium border border-[#E4E7EC] rounded-md">
+            Liên hệ hỗ trợ
+          </Link>
+          <Link to="/" className="px-4 py-2.5 font-medium text-[#667085] hover:text-[#101828]">
+            Trang chủ
           </Link>
         </div>
       </div>

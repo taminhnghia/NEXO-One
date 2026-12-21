@@ -29,6 +29,7 @@ import {
   createTicketRecord,
   getLeadRecordById,
   getOrderRecordById,
+  getOrderRecordByReceiptToken,
   listLeadRecords,
   listOrderRecords,
   listQuoteRecords,
@@ -262,6 +263,12 @@ export async function ordersHandler(req: Request, res: Response): Promise<void> 
     const id = resolveResourceId(req);
 
     if (req.method === 'GET') {
+      const receiptToken = typeof req.query?.receipt === 'string' ? req.query.receipt : undefined;
+      if (id && receiptToken) {
+        const order = await getOrderRecordByReceiptToken(id, receiptToken);
+        sendSuccess(res, 200, order, requestId);
+        return;
+      }
       const actor = await requireAuth(req);
       if (id) {
         const order = await getOrderRecordById(actor, id);

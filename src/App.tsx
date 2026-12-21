@@ -37,6 +37,7 @@ import { PublicLayout } from './layouts/PublicLayout';
 import { PortalLayout, type PortalNavItem } from './layouts/PortalLayout';
 import { useNexoStore } from './stores/useNexoStore';
 import { applySeoRobotsPolicy, CLIENT_ENV } from './config/env';
+import { AdminCustomer360Page } from './pages/admin/AdminCustomer360Page';
 
 // Public Pages
 import { HomePage } from './pages/public/HomePage';
@@ -585,6 +586,7 @@ export function App() {
             <Route path="orders" element={<AdminOrdersPage />} />
             <Route path="orders/:orderId" element={<AdminOrdersPage />} />
             <Route path="customers" element={<AdminCustomersPage />} />
+            <Route path="customers/:customerId" element={<AdminCustomer360Page />} />
             <Route path="catalog" element={<AdminCatalogPage />} />
             <Route path="coupons" element={<AdminCouponsPage />} />
             <Route path="partner-dashboard" element={<AdminPartnerDashboardPage />} />

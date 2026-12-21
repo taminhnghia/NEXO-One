@@ -15,6 +15,49 @@ const STEPS = [
   'Xem dự toán',
 ];
 
+const SOLUTION_PRESETS = [
+  {
+    id: 'startup',
+    label: 'Khởi nghiệp',
+    desc: 'Website + Domain + Email cơ bản',
+    scale: 'Startup (1–10 nhân sự)',
+    goals: ['Xây dựng thương hiệu số'],
+    productIds: ['PRD-005', 'PRD-021'],
+  },
+  {
+    id: 'sme',
+    label: 'SME',
+    desc: 'Vận hành & tăng trưởng số toàn diện',
+    scale: 'SME (10–50 nhân sự)',
+    goals: ['Tối ưu vận hành', 'Tăng trưởng doanh thu'],
+    productIds: ['PRD-005', 'PRD-021', 'PRD-031'],
+  },
+  {
+    id: 'retail_chain',
+    label: 'Chuỗi cửa hàng',
+    desc: 'Đa chi nhánh, nhận diện & marketing',
+    scale: 'Doanh nghiệp vừa (50–200 nhân sự)',
+    goals: ['Xây dựng thương hiệu số', 'Tối ưu vận hành', 'Tăng trưởng doanh thu'],
+    productIds: ['PRD-005', 'PRD-021', 'PRD-031'],
+  },
+  {
+    id: 'ecommerce',
+    label: 'Thương mại điện tử',
+    desc: 'Kênh bán hàng online & chuyển đổi số',
+    scale: 'SME (10–50 nhân sự)',
+    goals: ['Bán hàng online & sàn TMĐT', 'Tăng trưởng doanh thu'],
+    productIds: ['PRD-005', 'PRD-021', 'PRD-031'],
+  },
+  {
+    id: 'ai_business',
+    label: 'AI Business',
+    desc: 'Tự động hóa quy trình AI & n8n',
+    scale: 'SME (10–50 nhân sự)',
+    goals: ['Tự động hóa AI & n8n', 'Tối ưu vận hành'],
+    productIds: ['PRD-005', 'PRD-031'],
+  },
+];
+
 export const SolutionBuilderPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
   const currency = useNexoStore((s) => s.currency);
@@ -41,6 +84,10 @@ export const SolutionBuilderPage: React.FC = () => {
   const subtotal = setupTotal + recurringPeriodTotal;
   const vat = Math.round(subtotal * (db.taxSettings.defaultVatRate / 100));
   const grandTotal = subtotal + vat;
+  const tco12Months = setupTotal + Math.round(recurringMonthly * 12);
+  const tco36Months = setupTotal + Math.round(recurringMonthly * 36);
+  const hasWebOrMail = chosen.some((p) => p.serviceType === 'HOSTING' || p.serviceType === 'EMAIL_LICENSE' || p.serviceType === 'PROJECT');
+  const hasDomain = chosen.some((p) => p.serviceType === 'DOMAIN');
 
   const toggleProduct = (id: string) =>
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -85,8 +132,29 @@ export const SolutionBuilderPage: React.FC = () => {
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10">
-      <h1 className="text-3xl font-bold text-[#081B33]">Solution Builder — Tự cấu hình giải pháp</h1>
-      <p className="text-sm text-[#667085] mt-1.5">Xây dựng cấu hình nhiều dịch vụ, xem dự toán theo thời gian thực và chuyển thành giỏ hàng hoặc PDF A4.</p>
+      <h1 className="text-3xl font-bold text-[#081B33]">Solution Builder V2 — Tự cấu hình giải pháp</h1>
+      <p className="text-sm text-[#667085] mt-1.5">Xây dựng cấu hình nhiều dịch vụ, xem dự toán TCO 12/36 tháng theo thời gian thực và chuyển thành giỏ hàng hoặc PDF A4.</p>
+
+      {/* Industry / Scenario Presets */}
+      <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        {SOLUTION_PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            onClick={() => {
+              setScale(preset.scale);
+              setGoals(preset.goals);
+              const validIds = preset.productIds.filter((id) => selectableProducts.some((p) => p.id === id));
+              if (validIds.length > 0) setSelectedIds(validIds);
+              setPlanName(`Gói đề xuất ${preset.label}`);
+            }}
+            className="text-left p-3 rounded-md border border-[#E4E7EC] bg-white hover:border-[#155EEF] transition-colors"
+          >
+            <p className="text-xs font-bold text-[#081B33]">{preset.label}</p>
+            <p className="text-[11px] text-[#667085] mt-0.5 line-clamp-2">{preset.desc}</p>
+          </button>
+        ))}
+      </div>
 
       {/* Stepper */}
       <div className="mt-6 flex flex-wrap gap-2">
@@ -294,6 +362,22 @@ export const SolutionBuilderPage: React.FC = () => {
           <div className="pt-3 border-t border-[#E4E7EC] flex justify-between items-baseline">
             <span className="text-sm font-semibold text-[#101828]">Tổng dự toán kỳ đầu</span>
             <span className="text-xl font-bold font-mono tabular-nums text-[#155EEF]">{formatMoney(grandTotal, currency, db.currencies)}</span>
+          </div>
+          <div className="pt-3 border-t border-[#E4E7EC] space-y-1.5 text-[11px] bg-[#F7F9FC] p-3 rounded-md">
+            <p className="font-semibold text-[#081B33]">Ước tính TCO (chưa gồm VAT)</p>
+            <div className="flex justify-between">
+              <span className="text-[#667085]">TCO 12 tháng</span>
+              <span className="font-mono font-semibold text-[#101828]">{formatMoney(tco12Months, currency, db.currencies)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#667085]">TCO 36 tháng</span>
+              <span className="font-mono font-semibold text-[#101828]">{formatMoney(tco36Months, currency, db.currencies)}</span>
+            </div>
+            {hasWebOrMail && !hasDomain && (
+              <p className="text-[#D97706] pt-1">
+                Lưu ý phụ thuộc: Cấu hình có Website/Hosting/Email nhưng chưa kèm Tên miền riêng.
+              </p>
+            )}
           </div>
           {db.savedSolutions.length > 0 && (
             <div className="pt-4 border-t border-[#E4E7EC]">

@@ -1,0 +1,2277 @@
+You are the Principal Software Architect, Lead Full-stack
+Engineer, SaaS Product Director, Firebase Architect,
+Cloud Infrastructure Architect, E-commerce Architect,
+DevOps Engineer and QA Lead of NEXO ONE.
+
+PROJECT: NEXO ONE
+REPOSITORY: taminhnghia/NEXO-One
+BASELINE COMMIT: 8feea08
+TARGET VERSION: V1.5
+CURRENT WEBSITE: https://nexo-one-drab.vercel.app/
+
+MEGA IMPLEMENTATION PACKAGE 07
+
+REAL BUSINESS OPERATIONS
+CUSTOMER EXPERIENCE
+ADMIN OPERATIONS
+MASTER DATA
+PRICING ENGINE
+PRODUCT CONFIGURATOR
+DOMAIN BUSINESS
+HOSTING AND CLOUD SERVICES
+SUBSCRIPTIONS AND RENEWALS
+
+==================================================
+00. EXECUTION STRATEGY
+==================================================
+
+Đây là một Mega Prompt tích hợp nhiều đợt nâng cấp.
+
+Hãy trực tiếp triển khai tất cả các nhóm công việc
+trong cùng một chu kỳ phát triển.
+
+Không dừng sau khi hoàn thành một module.
+Không yêu cầu người dùng gửi prompt tiếp theo
+giữa các giai đoạn nội bộ.
+
+Tự xây dựng kế hoạch triển khai, kiểm tra dependencies
+và thực hiện các module độc lập song song khi có thể.
+
+Chia thành các workstream:
+
+A. Database, Firestore and Backend Integrity.
+B. Customer Portal and Account Experience.
+C. Admin Business Operations.
+D. Product and Service Master Data.
+E. Pricing and Product Configuration.
+F. Domain and Digital Infrastructure.
+G. Subscription and Renewal Management.
+H. Testing, Performance and Deployment.
+
+Thống nhất shared types, API contracts và database
+schema trước khi triển khai các module phụ thuộc.
+
+Chạy kiểm thử sau từng workstream.
+
+Sau cùng tích hợp và chạy lại toàn bộ hệ thống.
+
+Nếu giới hạn tài nguyên môi trường ngăn một module
+hoạt động, ghi nhận BLOCKED và tiếp tục các module
+độc lập khác.
+
+==================================================
+01. PROJECT PRINCIPLES
+==================================================
+
+Đọc source code hiện tại trước khi sửa.
+
+Bảo toàn toàn bộ chức năng đã có.
+
+Giữ nguyên nhận diện NEXO ONE.
+
+Không viết lại dự án từ đầu.
+
+Không tạo các module trùng chức năng hiện tại.
+
+Không xóa dữ liệu hiện có.
+
+Không tự tạo Firebase project mới.
+
+Không tự tạo Vercel project mới.
+
+Không thay đổi DNS.
+
+Không gắn tên miền thương mại.
+
+Không tự kích hoạt dịch vụ trả phí.
+
+Không tự đăng ký tên miền.
+
+Không tự kích hoạt hosting, VPS hoặc cloud thật.
+
+Không tự kết nối cổng thanh toán.
+
+Không tạo thông tin pháp nhân giả.
+
+Không sử dụng dữ liệu giả trong tài khoản thật.
+
+Không hiển thị thành công nếu chưa lưu dữ liệu.
+
+Không lưu secrets vào GitHub.
+
+Không yêu cầu người dùng công khai credentials.
+
+Giữ nguyên môi trường:
+
+APP_ENV=production
+BUSINESS_MODE=precommercial
+APP_URL=https://nexo-one-drab.vercel.app
+
+Giữ website hoạt động trên Vercel với các dịch vụ
+chưa cấu hình được tắt độc lập.
+
+==================================================
+02. AUDIT CURRENT IMPLEMENTATION
+==================================================
+
+Đọc kỹ các file vừa được cập nhật:
+
+server/lib/firebaseAdmin.ts
+server/lib/firestore.ts
+server/lib/auth.ts
+server/lib/permissions.ts
+server/lib/idempotency.ts
+server/lib/migrationPlanner.ts
+server/lib/validation.ts
+server/lib/errors.ts
+server/lib/logger.ts
+
+server/services/businessService.ts
+server/services/pricingService.ts
+server/services/orderStateMachine.ts
+
+server/handlers/businessApis.ts
+server/httpUtils.ts
+server/envConfig.ts
+
+src/services/firestoreBusinessService.ts
+src/stores/useNexoStore.ts
+src/contexts/AuthContext.tsx
+
+src/pages/customer/CustomerPortalPages.tsx
+src/pages/customer/CustomerOpsPages.tsx
+src/pages/customer/CustomerRenewalCenterPage.tsx
+
+src/pages/admin/AdminCatalogCmsPages.tsx
+src/pages/admin/AdminDirectoryPages.tsx
+src/pages/admin/AdminExecutivePages.tsx
+src/pages/admin/AdminV12MasterDataPages.tsx
+src/pages/admin/AdminSystemReadinessPage.tsx
+
+src/pages/public/CartCheckoutPages.tsx
+src/pages/public/CloudHostingEmailPages.tsx
+src/pages/public/DomainCenterPages.tsx
+src/pages/public/DomainSearchPage.tsx
+src/pages/public/PricingComparePage.tsx
+src/pages/public/ResourcesSupportPages.tsx
+
+firestore.rules
+DRAFT_firestore.rules
+database/firestore.indexes.json
+
+docs/END_TO_END_TEST_REPORT.md
+docs/OWNER_ACTION_REQUIRED_VI.md
+docs/FIREBASE_ADMIN_SETUP.md
+docs/VERCEL_ENVIRONMENT_SETUP.md
+
+Kiểm tra những module đã có nhưng chưa kết nối
+với dữ liệu Firestore.
+
+Lập danh sách các nguồn dữ liệu:
+
+- Real Firestore.
+- Firebase Authentication.
+- Server API.
+- React Store.
+- Local Storage.
+- Static Content.
+- Demo Data.
+- External Integration.
+
+Không giả định một module đã hoàn thành
+chỉ vì file source hoặc giao diện tồn tại.
+
+==================================================
+03. FINISH PROMPT 06 – DATABASE INTEGRITY
+==================================================
+
+Hoàn thiện các nghiệp vụ còn dang dở.
+
+03.1 FIREBASE ADMIN
+
+Kiểm tra:
+
+- Firebase project ID.
+- Firestore database ID.
+- Named database support.
+- Admin SDK initialization.
+- Server environment configuration.
+- Serverless cold start.
+- Credential validation.
+- Error handling.
+- Project mismatch detection.
+
+Không tự chuyển sang database khác.
+
+Không sử dụng Admin SDK phía client.
+
+Nếu server credentials chưa được cấu hình:
+
+- Public website vẫn hoạt động.
+- Dữ liệu công khai hợp lệ vẫn hiển thị.
+- Các API cần server database trả lỗi rõ ràng.
+- Không tạo giao dịch giả.
+- Không tự động chuyển production sang demo.
+- Hiển thị hướng dẫn cấu hình trong Admin.
+
+03.2 FIRESTORE RULES
+
+Rà soát sự khác nhau giữa:
+
+firestore.rules
+DRAFT_firestore.rules
+
+Xây dựng bản Rules hoàn chỉnh cho các collection
+thực sự được sử dụng.
+
+Chuẩn hóa source of truth của Firestore Rules.
+
+Kiểm thử bằng Firebase Emulator trước khi đề xuất
+áp dụng Rules vào môi trường thật.
+
+Không tự deploy Rules chưa kiểm thử lên database live.
+
+03.3 DATABASE REPOSITORY
+
+Kết nối các nghiệp vụ hiện có:
+
+- Customers.
+- Leads.
+- Opportunities.
+- Quotes.
+- Orders.
+- Order items.
+- Work orders.
+- Tickets.
+- Ticket messages.
+- Subscriptions.
+- Customer services.
+- Products.
+- Pricing.
+- Notifications.
+- Audit logs.
+
+Tái sử dụng server/services/businessService.ts.
+
+Tái sử dụng Firebase Admin và idempotency hiện có.
+
+Không tạo lớp service thứ hai trùng chức năng.
+
+03.4 DATA CONSISTENCY
+
+Thống nhất:
+
+- Document ID.
+- Business code.
+- User UID.
+- Customer ID.
+- Organization ID.
+- Product ID.
+- Plan ID.
+- Subscription ID.
+- Order ID.
+- Status enum.
+- Currency.
+- Timestamp.
+
+Triển khai adapter cho dữ liệu cũ khi cần.
+
+Có migration dry-run và báo cáo mapping.
+
+Không tự thực hiện migration phá hủy dữ liệu.
+
+==================================================
+04. FIX REAL CHECKOUT AND ORDER SUCCESS
+==================================================
+
+Kiểm tra lại CartCheckoutPages.tsx.
+
+Trong môi trường precommercial và commercial:
+
+- Không gọi placeDemoOrder.
+- Không gọi demoPaymentAdapter.
+- Không tạo đơn hàng giả từ browser.
+- Không dùng query string làm bằng chứng thành công.
+- Không dùng localStorage để xác nhận đơn hàng.
+- Không dùng dữ liệu store mẫu để xác nhận trạng thái.
+
+Sau khi POST /api/orders:
+
+1. Xác nhận API thành công.
+2. Xác nhận persisted=true khi contract yêu cầu.
+3. Nhận orderId và orderCode chính thức.
+4. Lấy lại thông tin đơn từ backend có kiểm soát quyền.
+5. Hiển thị trạng thái thực tế.
+6. Clear đúng các sản phẩm đã đặt thành công.
+7. Đồng bộ My Nexo và Admin Orders.
+
+Trang Order Success cần hỗ trợ:
+
+- Loading.
+- Verified order.
+- Pending review.
+- Awaiting payment.
+- Processing.
+- Cancelled.
+- Unauthorized.
+- Not found.
+- Database unavailable.
+
+Khách chưa đăng nhập sử dụng xác nhận giới hạn
+quyền truy cập phù hợp với phiên đặt hàng.
+
+Không hiển thị thông tin cá nhân chỉ dựa trên
+orderCode công khai.
+
+Thêm các CTA phù hợp:
+
+- Xem chi tiết đơn hàng.
+- Theo dõi tiến độ.
+- Quay về trang chủ.
+- Tiếp tục mua dịch vụ.
+- Liên hệ hỗ trợ.
+
+==================================================
+05. MY NEXO – CUSTOMER PORTAL V2
+==================================================
+
+Nâng cấp Customer Portal thành không gian
+quản lý dịch vụ số của khách hàng.
+
+Kế thừa các trang Customer hiện có.
+
+Kết nối dữ liệu thật từ Firestore hoặc API.
+
+React Store chỉ đóng vai trò cache và UI state
+khi chạy precommercial.
+
+Không tiếp tục sử dụng dữ liệu db.orders,
+db.tickets, db.quotes hoặc db.services dạng mẫu
+làm nguồn nghiệp vụ chính.
+
+MENU MY NEXO
+
+A. TỔNG QUAN
+
+- Dashboard.
+- Việc cần thực hiện.
+- Hoạt động gần đây.
+- Thông báo.
+
+B. DỊCH VỤ CỦA TÔI
+
+- Tên miền.
+- Hosting.
+- VPS.
+- Cloud.
+- Email doanh nghiệp.
+- SSL.
+- Website.
+- Phần mềm.
+- ERP.
+- AI Automation.
+- Digital Marketing.
+- Các dịch vụ khác.
+
+C. GIAO DỊCH
+
+- Giỏ hàng.
+- Yêu cầu tư vấn.
+- Báo giá.
+- Đơn hàng.
+- Hợp đồng.
+- Hóa đơn.
+- Thanh toán.
+- Lịch sử giao dịch.
+
+D. TRIỂN KHAI
+
+- Dự án.
+- Công việc.
+- Tiến độ.
+- Yêu cầu bổ sung thông tin.
+- Tài liệu bàn giao.
+- Xác nhận nghiệm thu.
+
+E. GIA HẠN
+
+- Dịch vụ sắp hết hạn.
+- Chi phí dự kiến.
+- Yêu cầu gia hạn.
+- Lịch sử gia hạn.
+- Nâng cấp gói.
+
+F. HỖ TRỢ
+
+- Tạo yêu cầu hỗ trợ.
+- Ticket đang xử lý.
+- Ticket đã đóng.
+- Trung tâm hướng dẫn.
+- Tài liệu sản phẩm.
+
+G. TÀI KHOẢN
+
+- Hồ sơ cá nhân.
+- Thông tin doanh nghiệp.
+- Địa chỉ liên hệ.
+- Thông tin xuất hóa đơn.
+- Thành viên doanh nghiệp.
+- Bảo mật.
+- Thiết lập thông báo.
+- Ngôn ngữ và tiền tệ.
+
+Chỉ hiển thị module và CTA có chức năng thực tế.
+
+Các dịch vụ chưa triển khai phải được nhận diện
+rõ ràng và có hướng dẫn phù hợp.
+
+==================================================
+06. CUSTOMER DASHBOARD
+==================================================
+
+Dashboard cần tập trung vào những việc khách hàng
+cần thực hiện.
+
+Khu vực đầu trang:
+
+- Lời chào cá nhân.
+- Doanh nghiệp đang sử dụng.
+- Thanh tìm kiếm dịch vụ.
+- Quick Actions.
+
+Quick Actions:
+
+- Tìm tên miền.
+- Đăng ký dịch vụ.
+- Yêu cầu báo giá.
+- Gia hạn.
+- Tạo Ticket.
+- Liên hệ tư vấn.
+
+Các KPI:
+
+- Tổng dịch vụ đang hoạt động.
+- Dịch vụ sắp hết hạn.
+- Đơn hàng đang xử lý.
+- Báo giá chờ phản hồi.
+- Khoản cần thanh toán.
+- Ticket đang mở.
+
+Khu vực ưu tiên:
+
+- Cần bổ sung thông tin.
+- Cần xác nhận báo giá.
+- Cần nghiệm thu.
+- Dịch vụ sắp hết hạn.
+- Yêu cầu hỗ trợ mới được phản hồi.
+
+Hiển thị timeline hoạt động gần đây.
+
+Mỗi card phải mở được danh sách và chi tiết
+tương ứng.
+
+Tài khoản mới có empty state với hướng dẫn
+bắt đầu sử dụng.
+
+==================================================
+07. MULTI-ORGANIZATION CUSTOMER ACCOUNT
+==================================================
+
+Cho phép một người dùng quản lý nhiều doanh nghiệp.
+
+Ví dụ:
+
+Một người dùng có tài khoản cá nhân và đồng thời
+quản lý nhiều công ty, thương hiệu hoặc cửa hàng.
+
+Mỗi organization có:
+
+- Hồ sơ doanh nghiệp.
+- Danh sách thành viên.
+- Dịch vụ.
+- Đơn hàng.
+- Báo giá.
+- Hóa đơn.
+- Dự án.
+- Ticket hỗ trợ.
+- Lịch sử hoạt động.
+
+Vai trò trong organization:
+
+- Owner.
+- Administrator.
+- Billing Manager.
+- Technical Manager.
+- Member.
+- Viewer.
+
+Hỗ trợ:
+
+- Chuyển doanh nghiệp đang sử dụng.
+- Mời thành viên khi có cơ chế gửi lời mời phù hợp.
+- Phân quyền.
+- Thu hồi quyền.
+- Chuyển đổi người phụ trách.
+- Theo dõi lịch sử thao tác.
+
+Kiểm tra membership phía server.
+
+Không tin organizationId do browser cung cấp
+nếu chưa xác minh quyền.
+
+Không hiển thị dữ liệu chéo doanh nghiệp.
+
+==================================================
+08. ADMIN BUSINESS CONTROL CENTER V2
+==================================================
+
+Hoàn thiện trang Admin thành trung tâm điều hành
+kinh doanh của NEXO ONE.
+
+Sử dụng dữ liệu thật và quyền truy cập thật.
+
+MENU:
+
+01. Executive Dashboard
+02. Sales Dashboard
+03. CRM & Leads
+04. Customers
+05. Organizations
+06. Opportunities
+07. Quotations
+08. Orders
+09. Payments
+10. Work Orders
+11. Customer Services
+12. Subscriptions
+13. Renewals
+14. Support Tickets
+15. Product Catalog
+16. Master Data
+17. Pricing
+18. Promotions
+19. Suppliers
+20. Domain Operations
+21. Hosting Operations
+22. Cloud Operations
+23. Content Management
+24. Notifications
+25. Reports
+26. Users & Roles
+27. Audit Logs
+28. System Settings
+29. Integrations
+30. Production Readiness
+
+Không xây dựng 30 trang rỗng.
+
+Tái sử dụng module hiện tại và triển khai
+các nghiệp vụ có thể hoạt động thực tế.
+
+Tất cả danh sách nghiệp vụ cần:
+
+- Tìm kiếm.
+- Phân trang.
+- Bộ lọc.
+- Sắp xếp.
+- Xem chi tiết.
+- Gán nhân viên.
+- Cập nhật trạng thái.
+- Lịch sử thay đổi.
+- Xuất dữ liệu theo quyền.
+- Empty state.
+- Loading state.
+- Error state.
+
+==================================================
+09. ADMIN 360-DEGREE CUSTOMER VIEW
+==================================================
+
+Xây dựng trang Customer 360.
+
+Khi mở một khách hàng, Admin có thể xem:
+
+- Thông tin cá nhân.
+- Thông tin doanh nghiệp.
+- Người liên hệ.
+- Nguồn khách hàng.
+- Nhân viên phụ trách.
+- Lead history.
+- Opportunities.
+- Báo giá.
+- Đơn hàng.
+- Giá trị giao dịch.
+- Số tiền đã thu.
+- Khoản phải thu.
+- Dịch vụ đang sử dụng.
+- Dịch vụ cần gia hạn.
+- Ticket.
+- Công việc triển khai.
+- Lịch sử liên hệ.
+- Ghi chú nội bộ.
+- Audit timeline theo quyền.
+
+Quick Actions:
+
+- Tạo báo giá.
+- Tạo yêu cầu dịch vụ.
+- Tạo đơn hàng.
+- Phân công tư vấn.
+- Tạo Work Order.
+- Tạo Ticket.
+- Ghi chú.
+- Lên lịch chăm sóc.
+
+Không hiển thị dữ liệu tài chính, ghi chú nội bộ
+hoặc dữ liệu riêng cho vai trò không có quyền.
+
+==================================================
+10. EXECUTIVE DASHBOARD V2
+==================================================
+
+Phát triển Dashboard CEO sử dụng dữ liệu thật.
+
+KPI kinh doanh:
+
+- Lead mới.
+- Khách hàng mới.
+- Tỷ lệ chuyển đổi.
+- Giá trị Pipeline.
+- Tổng báo giá.
+- Tỷ lệ chấp nhận báo giá.
+- Đơn hàng mới.
+- Giá trị đơn hàng xác nhận.
+- Giá trị trung bình đơn hàng.
+
+KPI tài chính:
+
+- Tiền thực thu.
+- Khoản chờ xác minh.
+- Công nợ phải thu.
+- Chi phí trực tiếp khi có dữ liệu.
+- Lợi nhuận gộp khi đủ dữ liệu.
+- MRR.
+- ARR.
+- Doanh thu theo nhóm sản phẩm.
+
+KPI vận hành:
+
+- Work Order đang thực hiện.
+- Công việc quá hạn.
+- Dịch vụ đang hoạt động.
+- Dịch vụ sắp hết hạn.
+- Tỷ lệ gia hạn.
+- Ticket chưa xử lý.
+- Thời gian phản hồi.
+
+Bộ lọc:
+
+- Hôm nay.
+- Hôm qua.
+- Tuần này.
+- Tháng này.
+- Quý này.
+- Năm nay.
+- Khoảng thời gian tùy chọn.
+- Nhân viên.
+- Nhóm sản phẩm.
+- Nguồn khách hàng.
+- Nhóm khách hàng.
+
+Phân biệt rõ:
+
+- Pipeline.
+- Booking value.
+- Cash collected.
+- Receivables.
+- Recurring revenue.
+
+Không đưa số giả vào Dashboard khi thiếu dữ liệu.
+
+Hiển thị N/A khi không đủ cơ sở tính KPI.
+
+==================================================
+11. PRODUCT MASTER DATA V2
+==================================================
+
+Xây dựng hệ thống quản trị danh mục sản phẩm
+và dịch vụ đa ngành cho NEXO ONE.
+
+Phân cấp:
+
+Business Group
+→ Category
+→ Subcategory
+→ Product
+→ Plan
+→ Variant
+→ Add-on
+→ Pricing Rule
+
+Các nhóm kinh doanh:
+
+01. Domain.
+02. Web Hosting.
+03. WordPress Hosting.
+04. Cloud Hosting.
+05. VPS.
+06. Cloud Server.
+07. Dedicated Server.
+08. SSL Certificate.
+09. Business Email.
+10. Cloud Storage.
+11. Backup Services.
+12. Website Design.
+13. E-commerce Website.
+14. Landing Page.
+15. ERP.
+16. CRM.
+17. HRM.
+18. Accounting.
+19. POS.
+20. Inventory Management.
+21. Digital Office.
+22. AI Assistant.
+23. AI Automation.
+24. Chatbot.
+25. Digital Marketing.
+26. SEO.
+27. Social Media.
+28. Branding.
+29. Graphic Design.
+30. Video Production.
+31. Software Development.
+32. API Integration.
+33. Marketplace.
+34. Digital Resources.
+35. Consulting.
+36. Training.
+37. Maintenance.
+38. Technical Support.
+
+Đây là cấu trúc danh mục đề xuất.
+
+Giữ các danh mục đang có giá trị.
+
+Không tự công bố dịch vụ chưa thực sự cung cấp.
+
+Cho phép Admin:
+
+- Tạo.
+- Chỉnh sửa.
+- Nhân bản.
+- Sắp xếp.
+- Lưu nháp.
+- Gửi duyệt.
+- Phê duyệt.
+- Xuất bản.
+- Ngừng kinh doanh.
+- Lưu trữ.
+
+==================================================
+12. PRODUCT DATA STRUCTURE
+==================================================
+
+Mỗi sản phẩm có thể cấu hình:
+
+- Product ID.
+- SKU.
+- Product Name.
+- Slug.
+- Business Group.
+- Category.
+- Subcategory.
+- Product Type.
+- Short Description.
+- Full Description.
+- Features.
+- Technical Specifications.
+- Benefits.
+- Target Audience.
+- Industry.
+- Use Cases.
+- Images.
+- Video URL.
+- Brochure.
+- Documentation.
+- FAQ.
+- Supplier.
+- Internal Cost.
+- Setup Fee.
+- Selling Price.
+- Renewal Price.
+- Billing Cycle.
+- Currency.
+- Tax Configuration.
+- Commission Configuration.
+- Minimum Quantity.
+- Maximum Quantity.
+- Trial Availability.
+- Deployment Time.
+- Service Level.
+- Related Products.
+- Cross-sell Products.
+- Up-sell Products.
+- SEO Metadata.
+- Publish Status.
+- Commercial Availability.
+
+Phân tách các trường nội bộ:
+
+- Cost.
+- Margin.
+- Supplier contract.
+- Internal notes.
+- Commission rules.
+
+Không đưa dữ liệu chi phí và điều kiện nội bộ
+vào public API hoặc frontend công khai.
+
+==================================================
+13. PRODUCT TYPE & DYNAMIC ATTRIBUTES
+==================================================
+
+Không sử dụng một bộ thuộc tính cố định
+cho mọi sản phẩm.
+
+Tạo Dynamic Attribute Schema theo từng loại.
+
+DOMAIN:
+
+- TLD.
+- Registration term.
+- Renewal term.
+- Transfer support.
+- IDN support.
+- Privacy availability.
+
+HOSTING:
+
+- Disk.
+- Storage type.
+- Bandwidth.
+- CPU.
+- RAM.
+- Websites.
+- Databases.
+- Email accounts.
+- Backup frequency.
+- Control panel.
+- Server location.
+
+VPS / CLOUD:
+
+- CPU cores.
+- RAM.
+- SSD/NVMe.
+- Operating system.
+- Region.
+- Bandwidth.
+- Public IP.
+- Snapshot.
+- Backup.
+- Managed support.
+
+EMAIL:
+
+- Mailboxes.
+- Storage per mailbox.
+- Domain count.
+- Anti-spam.
+- Calendar.
+- Mobile support.
+- Migration service.
+
+SSL:
+
+- Certificate type.
+- Validation type.
+- Wildcard.
+- Domain count.
+- Validity and renewal terms.
+- Installation service.
+
+SOFTWARE:
+
+- User count.
+- Company count.
+- Branch count.
+- Module count.
+- Storage.
+- API quota.
+- Support level.
+- Implementation fee.
+
+WEBSITE DESIGN:
+
+- Website type.
+- Number of pages.
+- Language count.
+- Design level.
+- CMS.
+- E-commerce.
+- Payment integration.
+- SEO setup.
+- Maintenance.
+- Delivery time.
+
+AI AUTOMATION:
+
+- Workflow count.
+- Execution volume.
+- Connected applications.
+- AI provider.
+- Monthly usage.
+- Human approval.
+- Maintenance.
+
+DIGITAL MARKETING:
+
+- Channel.
+- Campaign duration.
+- Content volume.
+- Creative assets.
+- Management fee.
+- Advertising budget.
+- Reporting frequency.
+
+Mỗi loại sản phẩm có thể định nghĩa:
+
+- Text.
+- Number.
+- Boolean.
+- Select.
+- Multi-select.
+- Range.
+- Unit.
+- Required.
+- Dependency.
+- Validation.
+
+Tạo form quản trị và trang hiển thị phù hợp
+theo schema của từng loại dịch vụ.
+
+==================================================
+14. PRICING ENGINE V2
+==================================================
+
+Kế thừa pricingService.ts hiện tại.
+
+Hỗ trợ:
+
+- One-time payment.
+- Monthly.
+- Quarterly.
+- Semiannual.
+- Annual.
+- Multi-year.
+- Per user.
+- Per branch.
+- Per mailbox.
+- Per domain.
+- Per resource.
+- Usage-based.
+- Setup fee.
+- Maintenance fee.
+- Renewal fee.
+- Custom quotation.
+
+Quản lý nhiều bảng giá:
+
+- Standard Retail.
+- Business.
+- Enterprise.
+- Partner.
+- Reseller.
+- Promotional.
+- Contract-specific.
+
+Mỗi bảng giá có:
+
+- Version.
+- Currency.
+- Effective date.
+- Expiration date.
+- Customer segment.
+- Approval status.
+- Approved by.
+- Published by.
+- Change history.
+
+Hỗ trợ:
+
+- Giá theo số lượng.
+- Giá theo chu kỳ.
+- Giá theo cấu hình.
+- Giá mua mới.
+- Giá gia hạn.
+- Giá nâng cấp.
+- Giá chuyển đổi gói.
+- Giá theo hợp đồng.
+- Chiết khấu theo quyền.
+- Mã ưu đãi.
+- Bundle discount.
+
+Định nghĩa rõ thứ tự ưu tiên khi nhiều
+quy tắc giá cùng áp dụng.
+
+Không lưu giá chính thức trong frontend.
+
+Server tính giá cuối cùng.
+
+Hiển thị rõ:
+
+- Phí ban đầu.
+- Phí định kỳ.
+- Phí gia hạn.
+- Chiết khấu.
+- Thuế khi được cấu hình.
+- Tổng thanh toán kỳ đầu.
+- Tổng chi phí kỳ tiếp theo.
+
+Giá chưa được duyệt chuyển về yêu cầu báo giá.
+
+Không tự tạo bảng giá thương mại giả.
+
+==================================================
+15. COST & GROSS MARGIN MANAGEMENT
+==================================================
+
+Bổ sung quản trị giá vốn nội bộ.
+
+Hỗ trợ:
+
+- Supplier cost.
+- Infrastructure cost.
+- License cost.
+- Implementation cost.
+- Technical support cost.
+- Commission cost.
+- Other direct costs.
+
+Cho phép tính:
+
+- Selling price.
+- Estimated direct cost.
+- Gross profit.
+- Gross margin percentage.
+- Minimum selling price theo chính sách.
+- Maximum discount theo quyền.
+
+Cảnh báo khi:
+
+- Giá bán thấp hơn giá vốn.
+- Chiết khấu vượt giới hạn.
+- Báo giá dưới biên lợi nhuận được cấu hình.
+- Bảng giá hết hiệu lực.
+- Giá vốn chưa được cập nhật.
+
+Cho phép quy trình phê duyệt ngoại lệ.
+
+Không tự đặt tỷ suất lợi nhuận mặc định nếu
+chưa có chính sách doanh nghiệp.
+
+Chỉ hiển thị dữ liệu này cho vai trò được phép.
+
+==================================================
+16. PRODUCT DETAIL PAGE V2
+==================================================
+
+Nâng cấp trang chi tiết sản phẩm theo ngành.
+
+Cấu trúc:
+
+01. Breadcrumb.
+02. Product Hero.
+03. Product Highlights.
+04. Price and Billing Options.
+05. Package Selector.
+06. Configuration Options.
+07. Technical Specifications.
+08. Benefits.
+09. Suitable Customers.
+10. Use Cases.
+11. Package Comparison.
+12. Implementation Process.
+13. Service Scope.
+14. Add-ons.
+15. FAQ.
+16. Related Products.
+17. Consultation CTA.
+18. Purchase or Quote CTA.
+
+Mỗi loại sản phẩm được phép có layout riêng.
+
+Ví dụ:
+
+Hosting tập trung tài nguyên và bảng so sánh.
+
+VPS tập trung cấu hình tài nguyên.
+
+ERP tập trung module, người dùng và nghiệp vụ.
+
+Website tập trung portfolio, phạm vi và chi phí.
+
+Digital Marketing tập trung kênh và deliverables.
+
+Domain tập trung tìm kiếm và chu kỳ đăng ký.
+
+Không công bố đánh giá khách hàng giả.
+
+Không tạo số lượng người dùng hoặc cam kết SLA
+nếu chưa có dữ liệu được duyệt.
+
+==================================================
+17. PRODUCT CONFIGURATOR
+==================================================
+
+Xây dựng công cụ cấu hình sản phẩm theo nhu cầu.
+
+Ví dụ cấu hình Hosting:
+
+- Số website.
+- Dung lượng.
+- Số tài khoản email.
+- Backup.
+- SSL.
+- Thời gian đăng ký.
+
+Ví dụ cấu hình VPS:
+
+- CPU.
+- RAM.
+- Storage.
+- Operating System.
+- Region.
+- IP.
+- Backup.
+- Managed support.
+
+Ví dụ cấu hình ERP:
+
+- Số người dùng.
+- Số công ty.
+- Số chi nhánh.
+- Module.
+- Triển khai.
+- Đào tạo.
+- Hỗ trợ.
+
+Ví dụ cấu hình Website:
+
+- Loại website.
+- Số trang.
+- Ngôn ngữ.
+- Blog.
+- Giỏ hàng.
+- CRM.
+- Cổng thanh toán.
+- Tích hợp vận chuyển.
+- Bảo trì.
+
+Chức năng:
+
+- Tính giá dự kiến.
+- Validation cấu hình.
+- Kiểm tra phụ thuộc.
+- Cảnh báo lựa chọn không tương thích.
+- Lưu cấu hình.
+- So sánh cấu hình.
+- Thêm giỏ hàng.
+- Gửi yêu cầu báo giá.
+
+Mọi cấu hình phải được kiểm tra lại tại server.
+
+==================================================
+18. SOLUTION BUILDER
+==================================================
+
+Xây dựng công cụ tự chọn giải pháp cho doanh nghiệp.
+
+Tên tiếng Việt:
+
+XÂY DỰNG GIẢI PHÁP CỦA BẠN
+
+Khách hàng lựa chọn:
+
+- Ngành nghề.
+- Quy mô doanh nghiệp.
+- Số nhân viên.
+- Số chi nhánh.
+- Ngân sách.
+- Mục tiêu kinh doanh.
+- Những phần mềm đang sử dụng.
+- Nhu cầu chuyển đổi số.
+
+Hệ thống đề xuất các nhóm giải pháp:
+
+- Khởi nghiệp.
+- Doanh nghiệp nhỏ.
+- Doanh nghiệp đang tăng trưởng.
+- Chuỗi cửa hàng.
+- Doanh nghiệp sản xuất.
+- Doanh nghiệp thương mại.
+- Doanh nghiệp dịch vụ.
+- Kinh doanh trực tuyến.
+
+Sau khi lựa chọn:
+
+- Đề xuất sản phẩm phù hợp.
+- Giải thích lý do.
+- Cho phép thêm hoặc bỏ sản phẩm.
+- Hiển thị dependency giữa sản phẩm.
+- Hiển thị phí ban đầu.
+- Hiển thị chi phí định kỳ.
+- Hiển thị tổng chi phí 12 tháng.
+- Hiển thị phân tích 36 tháng khi đủ dữ liệu.
+- Lưu cấu hình.
+- Gửi yêu cầu báo giá tổng thể.
+
+Ưu tiên recommendation engine dựa trên quy tắc
+và danh mục thực tế.
+
+AI chỉ là tùy chọn bổ sung khi đã cấu hình.
+
+==================================================
+19. BUNDLE & SOLUTION PACKAGES
+==================================================
+
+Cho phép Admin xây dựng các gói giải pháp kết hợp.
+
+Ví dụ danh mục gói đề xuất:
+
+STARTUP PACKAGE
+
+- Domain.
+- Hosting.
+- Business Email.
+- Landing Page.
+- Công cụ văn phòng.
+
+SME DIGITAL PACKAGE
+
+- Website.
+- Email.
+- CRM.
+- Quản lý bán hàng.
+- Văn phòng số.
+
+E-COMMERCE PACKAGE
+
+- Domain.
+- E-commerce website.
+- Hosting.
+- Quản lý kho.
+- Đơn hàng.
+- Marketing.
+
+ENTERPRISE PACKAGE
+
+- ERP.
+- CRM.
+- HRM.
+- Office.
+- Cloud.
+- Automation.
+
+AI BUSINESS PACKAGE
+
+- AI Assistant.
+- Chatbot.
+- Automation.
+- Báo cáo.
+- Tích hợp phần mềm.
+
+Các gói trên chỉ là template khởi tạo dạng Draft.
+
+Không tự xuất bản hoặc gán giá thương mại.
+
+Admin có thể:
+
+- Chọn sản phẩm thành phần.
+- Cấu hình bắt buộc hoặc tùy chọn.
+- Thiết lập số lượng.
+- Thiết lập giá bundle.
+- Cấu hình ưu đãi.
+- Thiết lập thời gian áp dụng.
+- Phê duyệt và xuất bản.
+
+==================================================
+20. DOMAIN BUSINESS CENTER V2
+==================================================
+
+Kế thừa DomainCenterPages.tsx,
+DomainSearchPage.tsx và api/domain-check.ts.
+
+Nâng cấp thành trung tâm quản lý nhu cầu tên miền.
+
+Khách hàng có thể:
+
+- Tra cứu một tên miền.
+- Tra cứu nhiều tên miền với giới hạn hợp lý.
+- Tìm tên miền theo từ khóa.
+- So sánh nhiều phần mở rộng.
+- Lưu yêu thích.
+- Xem lịch sử tra cứu.
+- Gửi yêu cầu đăng ký.
+- Gửi yêu cầu chuyển nhà đăng ký.
+- Gửi yêu cầu gia hạn.
+- Gửi yêu cầu tư vấn.
+- Theo dõi yêu cầu đã gửi.
+
+Hỗ trợ danh mục TLD hiện có và mở rộng:
+
+.com
+.vn
+.com.vn
+.net
+.org
+.asia
+.io
+.ai
+.app
+.dev
+.tech
+.cloud
+.co
+.store
+.shop
+.online
+.site
+.biz
+.info
+.net.vn
+.org.vn
+.edu.vn
+.id.vn
+
+Mỗi TLD có cấu hình:
+
+- Registration price.
+- Renewal price.
+- Transfer price.
+- Restore price.
+- Minimum term.
+- Maximum term.
+- Registration restrictions.
+- Provider.
+- Verification source.
+- Commercial status.
+
+Chỉ hiển thị mức giá được phê duyệt.
+
+Chuẩn hóa trạng thái:
+
+- Registered.
+- Available.
+- Unknown.
+- Reserved.
+- Premium.
+- Unsupported.
+- Rate Limited.
+- Verification Required.
+
+Không xác nhận Available chỉ vì DNS không có bản ghi.
+
+Không tự động kết luận tên miền thuộc quyền sở hữu
+của khách hàng khi chưa xác minh.
+
+Bổ sung xử lý riêng cho các TLD có yêu cầu
+xác minh hoặc điều kiện đăng ký.
+
+Khi chưa có Registrar API:
+
+- Tiếp nhận yêu cầu.
+- Tạo Lead hoặc Service Request.
+- Cho phép nhân viên xác minh.
+- Cho phép nhân viên báo giá.
+- Không tự đăng ký.
+- Không tự chuyển tên miền.
+- Không thay đổi nameserver.
+- Không thay đổi DNS.
+
+==================================================
+21. MY DOMAIN MANAGEMENT
+==================================================
+
+Trong My Nexo, tạo trang quản lý tên miền.
+
+Thông tin:
+
+- Domain name.
+- TLD.
+- Customer.
+- Registrar.
+- Registration date.
+- Expiration date.
+- Renewal term.
+- Status.
+- Verification status.
+- Assigned staff.
+- Renewal price.
+- Connected services.
+
+Cho phép phân biệt:
+
+- Domain managed by NEXO.
+- External domain.
+- Pending verification.
+- Registration requested.
+- Transfer requested.
+- Expiring soon.
+- Expired.
+
+Khách hàng có thể thêm tên miền bên ngoài
+để theo dõi hạn sử dụng.
+
+Tên miền bên ngoài được đánh dấu chưa xác minh
+cho đến khi hoàn thành quy trình phù hợp.
+
+Không cho phép quản trị DNS khi chưa xác minh quyền
+và chưa có tích hợp thực tế.
+
+Không thay đổi tên miền của chính website NEXO ONE.
+
+==================================================
+22. HOSTING BUSINESS CENTER
+==================================================
+
+Hoàn thiện trang dịch vụ Hosting.
+
+Hỗ trợ danh mục:
+
+- Shared Hosting.
+- WordPress Hosting.
+- Business Hosting.
+- Cloud Hosting.
+- E-commerce Hosting.
+- Managed Hosting.
+
+Trang danh sách:
+
+- Bộ lọc dung lượng.
+- Bộ lọc số website.
+- Bộ lọc tài nguyên.
+- Bộ lọc vị trí.
+- Bộ lọc chu kỳ.
+- Bộ lọc giá.
+- So sánh gói.
+- Chọn gói phù hợp.
+
+Trang chi tiết:
+
+- CPU.
+- RAM.
+- Storage.
+- Bandwidth.
+- Databases.
+- Email.
+- SSL.
+- Backup.
+- Control Panel.
+- Support.
+- Migration.
+- Renewal.
+
+Quy trình:
+
+Chọn gói
+→ Chọn tên miền hoặc dùng tên miền hiện có
+→ Chọn chu kỳ
+→ Chọn Add-on
+→ Tính giá
+→ Tạo đơn hoặc yêu cầu báo giá
+→ Nhân viên tiếp nhận
+→ Work Order
+→ Xác nhận triển khai
+
+Không tạo hosting thật khi chưa có provider.
+
+Không hiển thị thông tin tài nguyên giả.
+
+==================================================
+23. VPS & CLOUD CONFIGURATOR
+==================================================
+
+Xây dựng configurator cho VPS và Cloud Server.
+
+Các thuộc tính:
+
+- Region.
+- CPU.
+- RAM.
+- Storage.
+- NVMe.
+- Operating System.
+- Operating System License.
+- Bandwidth.
+- IPv4.
+- Backup.
+- Snapshot.
+- Managed Service.
+- Support Package.
+- Billing Cycle.
+
+Cho phép Admin định nghĩa:
+
+- Cấu hình tiêu chuẩn.
+- Cấu hình tối thiểu.
+- Cấu hình tối đa.
+- Tổ hợp tài nguyên được hỗ trợ.
+- Giá từng tài nguyên.
+- Giá theo vùng.
+- Giá license.
+- Phí quản trị.
+- Phí triển khai.
+
+Hiển thị:
+
+- Giá cấu hình.
+- Giá từng thành phần.
+- Tổng phí ban đầu.
+- Chi phí định kỳ.
+- Chi phí dự kiến 12 tháng.
+
+Nếu chưa có giá thật:
+
+- Cho phép lưu cấu hình.
+- Cho phép yêu cầu báo giá.
+
+Không tự khởi tạo server hoặc tài nguyên cloud.
+
+==================================================
+24. BUSINESS EMAIL, SSL AND STORAGE
+==================================================
+
+Hoàn thiện các nhóm dịch vụ:
+
+A. BUSINESS EMAIL
+
+- Số mailbox.
+- Dung lượng.
+- Số tên miền.
+- Migration.
+- Anti-spam.
+- Calendar.
+- Support.
+- Chu kỳ.
+
+B. SSL CERTIFICATE
+
+- Loại chứng thư.
+- Wildcard.
+- Multi-domain.
+- Validation.
+- Installation.
+- Renewal.
+
+C. CLOUD STORAGE
+
+- Dung lượng.
+- Số thành viên.
+- Chia sẻ.
+- Backup.
+- Retention.
+- Support.
+
+D. BACKUP SERVICES
+
+- Loại dữ liệu.
+- Dung lượng.
+- Tần suất.
+- Thời gian lưu.
+- Restore support.
+
+Cho phép cấu hình, báo giá, đặt dịch vụ
+và theo dõi tiến độ.
+
+Không tự tạo tài khoản nhà cung cấp.
+
+Không yêu cầu khách hàng cung cấp mật khẩu
+hoặc private key trong biểu mẫu thông thường.
+
+==================================================
+25. SERVICE PROVISIONING WORKFLOW
+==================================================
+
+Tách rõ Order và Customer Service.
+
+Đơn hàng là giao dịch.
+
+Customer Service là dịch vụ được cung cấp.
+
+Một Order có thể có nhiều Customer Services.
+
+Một Customer Service có thể có nhiều Work Orders.
+
+Khi nhân viên xác nhận triển khai:
+
+- Tạo service record theo quyền.
+- Liên kết customerId.
+- Liên kết organizationId.
+- Liên kết orderId.
+- Liên kết orderItemId.
+- Phân công kỹ thuật.
+- Tạo checklist triển khai.
+- Xác nhận bàn giao.
+- Xác nhận ngày bắt đầu.
+- Xác nhận ngày hết hạn.
+
+Trạng thái:
+
+- Requested.
+- Pending Verification.
+- Approved.
+- Provisioning.
+- Testing.
+- Awaiting Acceptance.
+- Active.
+- Expiring Soon.
+- Expired.
+- Suspended.
+- Cancelled.
+
+Không chuyển sang Active chỉ vì đã tạo đơn hàng.
+
+Không tạo trùng dịch vụ khi thao tác được gửi lại.
+
+==================================================
+26. SUBSCRIPTION & RENEWAL CENTER
+==================================================
+
+Hoàn thiện CustomerRenewalCenterPage.tsx.
+
+Quản lý:
+
+- Dịch vụ.
+- Gói dịch vụ.
+- Chu kỳ.
+- Ngày kích hoạt.
+- Ngày hết hạn.
+- Giá gia hạn.
+- Ngày cần thông báo.
+- Tình trạng.
+- Người phụ trách.
+- Lịch sử gia hạn.
+
+Dashboard:
+
+- Sắp hết hạn trong 7 ngày.
+- Sắp hết hạn trong 15 ngày.
+- Sắp hết hạn trong 30 ngày.
+- Sắp hết hạn trong 60 ngày.
+- Đã hết hạn.
+- Chờ gia hạn.
+- Đã xác nhận gia hạn.
+
+Khách hàng có thể:
+
+- Chọn một dịch vụ để gia hạn.
+- Chọn nhiều dịch vụ để gửi yêu cầu gia hạn.
+- Chọn chu kỳ.
+- Xem giá gia hạn.
+- Yêu cầu báo giá gia hạn.
+- Yêu cầu nâng cấp.
+- Yêu cầu chuyển gói.
+- Xem lịch sử.
+
+Quy trình:
+
+Renewal Request
+→ Price Verification
+→ Quotation hoặc Renewal Order
+→ Manual Review
+→ Payment Verification khi phù hợp
+→ Provider Confirmation
+→ Update Expiration
+→ Audit Event
+→ Notification
+
+Không tự kéo dài ngày hết hạn chỉ do
+khách hàng bấm nút gia hạn.
+
+Không tự động thu tiền hoặc tự thay đổi
+trạng thái dịch vụ bên nhà cung cấp.
+
+==================================================
+27. SUPPLIER & PROVIDER MANAGEMENT
+==================================================
+
+Bổ sung quản trị nhà cung cấp dịch vụ.
+
+Supplier Profile:
+
+- Supplier Code.
+- Company Name.
+- Country.
+- Service Category.
+- Contact Information.
+- Contract Reference.
+- Currency.
+- Billing Cycle.
+- Payment Terms.
+- Status.
+
+Supplier Products:
+
+- Supplier SKU.
+- Internal Product Mapping.
+- Cost.
+- Renewal Cost.
+- Setup Cost.
+- Effective Date.
+- Availability.
+- Delivery Method.
+- Integration Type.
+
+Hỗ trợ:
+
+- Một sản phẩm có nhiều nhà cung cấp.
+- So sánh chi phí.
+- Theo dõi hạn hợp đồng.
+- Theo dõi thay đổi giá vốn.
+- Theo dõi dịch vụ theo nhà cung cấp.
+- Yêu cầu triển khai thủ công.
+
+Không lưu API secrets trực tiếp trong supplier
+document mà frontend có thể đọc.
+
+Chỉ chuẩn bị adapter cho tích hợp tương lai.
+
+==================================================
+28. CENTRAL NOTIFICATION SYSTEM
+==================================================
+
+Tạo hoặc hoàn thiện Notification Center.
+
+Các sự kiện:
+
+- Lead mới.
+- Báo giá mới.
+- Báo giá được chấp nhận.
+- Đơn hàng mới.
+- Đơn hàng thay đổi trạng thái.
+- Dịch vụ bắt đầu triển khai.
+- Dịch vụ được bàn giao.
+- Dịch vụ sắp hết hạn.
+- Yêu cầu gia hạn.
+- Ticket mới.
+- Ticket được phản hồi.
+- Công việc được giao.
+- Dữ liệu cần phê duyệt.
+
+Hỗ trợ:
+
+- In-app notification.
+- Unread badge.
+- Read.
+- Read all.
+- Filtering.
+- Deep link.
+- Notification preferences.
+
+Không gửi email, SMS hoặc Zalo thật khi
+chưa có cấu hình và quyền gửi phù hợp.
+
+Không tạo nhiều thông báo giống nhau khi retry.
+
+==================================================
+29. PRODUCT SEARCH & COMPARISON
+==================================================
+
+Nâng cấp tìm kiếm toàn website.
+
+Tìm theo:
+
+- Tên sản phẩm.
+- SKU.
+- Loại dịch vụ.
+- Từ khóa.
+- Tính năng.
+- Ngành nghề.
+- Mức giá.
+- Nhu cầu sử dụng.
+
+Hỗ trợ tìm kiếm tiếng Việt có dấu và không dấu.
+
+Cho phép:
+
+- Gợi ý từ khóa.
+- Tìm kiếm gần đây.
+- Sản phẩm liên quan.
+- Bộ lọc.
+- Sắp xếp.
+- Lưu yêu thích.
+- So sánh tối đa 4 sản phẩm phù hợp.
+
+Bảng so sánh tự nhận diện thuộc tính theo category.
+
+Highlight điểm khác nhau.
+
+Không so sánh sai đơn vị hoặc chu kỳ.
+
+Hiển thị giá quy đổi theo chu kỳ một cách minh bạch.
+
+==================================================
+30. MOBILE EXPERIENCE & UI POLISH
+==================================================
+
+Giữ nguyên phong cách thương hiệu NEXO ONE.
+
+Nâng cấp:
+
+- Responsive navigation.
+- Mobile menu.
+- Customer sidebar.
+- Admin sidebar.
+- Sticky action bar.
+- Pricing cards.
+- Product comparison.
+- Configuration forms.
+- Checkout.
+- Data tables.
+- Search.
+- Filters.
+- Modal.
+- Drawer.
+- Toast.
+- Loading skeleton.
+- Empty state.
+- Error state.
+
+Kiểm tra các kích thước:
+
+- 360px.
+- 390px.
+- 430px.
+- 768px.
+- 1024px.
+- 1366px.
+- 1440px.
+- 1920px.
+
+Không để:
+
+- Tràn ngang toàn trang.
+- Button chồng lên nhau.
+- Bảng không sử dụng được trên mobile.
+- Form bị che.
+- CTA bị mất.
+- Nội dung placeholder.
+- Link không hoạt động.
+- Giao diện trắng khi API lỗi.
+- Sai chính tả tiếng Việt.
+
+Đảm bảo accessibility, keyboard navigation,
+focus state và contrast phù hợp.
+
+==================================================
+31. PERFORMANCE & COST CONTROL
+==================================================
+
+Tối ưu:
+
+- React route lazy loading.
+- Bundle splitting.
+- Asset optimization.
+- Firestore query.
+- Pagination.
+- Composite indexes.
+- Aggregation.
+- Listener cleanup.
+- API response size.
+- Request deduplication.
+- Public content caching.
+- Image loading.
+
+Không tải toàn bộ catalog, orders, customers,
+tickets, subscriptions khi chỉ cần một trang.
+
+Không sử dụng polling liên tục khi không cần.
+
+Không dùng thêm Redis hoặc dịch vụ trả phí
+nếu có thể tận dụng hạ tầng hiện có.
+
+Rà soát số lượng Vercel Functions.
+
+Có thể hợp nhất route thành serverless router
+nếu cần để phù hợp giới hạn môi trường đang dùng.
+
+Giữ tương thích các URL công khai hiện tại.
+
+Giữ noindex trong giai đoạn precommercial.
+
+==================================================
+32. PRODUCTION READINESS CENTER V3
+==================================================
+
+Nâng cấp Readiness Center theo nhóm:
+
+A. FOUNDATION
+
+- Firebase Client.
+- Firebase Admin.
+- Database Connection.
+- Auth.
+- Firestore Rules.
+- RBAC.
+- Environment.
+
+B. BUSINESS
+
+- Lead Persistence.
+- Customer Persistence.
+- Quote Persistence.
+- Order Persistence.
+- Ticket Persistence.
+- Work Order Persistence.
+- Idempotency.
+- Pricing Verification.
+
+C. CUSTOMER EXPERIENCE
+
+- Customer Portal.
+- Organization Switching.
+- Order Details.
+- Quote Acceptance.
+- Ticket Reply.
+- Subscription Management.
+
+D. CATALOG
+
+- Categories.
+- Products.
+- Approved Pricing.
+- Product Configuration.
+- Product Comparison.
+- Master Data Quality.
+
+E. INFRASTRUCTURE
+
+- Domain Search.
+- Registrar Integration.
+- Hosting Provider.
+- VPS Provider.
+- Email Provider.
+- SSL Provider.
+
+F. COMMERCIAL
+
+- Commercial Domain.
+- Payment Gateway.
+- Email Delivery.
+- Invoice Service.
+- Production SEO.
+- Legal Information.
+- Backup.
+
+Mỗi hạng mục có:
+
+- Status.
+- Evidence.
+- Last Checked.
+- Required Action.
+- Priority.
+- Owner.
+- Environment.
+
+Không tính các dịch vụ thương mại chưa mở
+là lỗi bắt buộc của precommercial.
+
+Không tự đánh dấu Ready nếu chưa xác minh.
+
+==================================================
+33. AUTOMATED AND END-TO-END TESTS
+==================================================
+
+Viết và chạy tối thiểu các nhóm kiểm thử sau:
+
+DATABASE AND BACKEND
+
+01. Firebase Admin initialization.
+02. Missing credentials handling.
+03. Firestore persistence.
+04. Firestore read-back.
+05. Firestore Rules Emulator.
+06. Idempotency.
+07. Concurrent order creation.
+08. Transaction rollback.
+09. Unauthorized access rejection.
+10. Cross-organization isolation.
+
+BUSINESS
+
+11. Contact to Lead.
+12. Lead to Customer.
+13. Customer to Quote.
+14. Quote to Order.
+15. Checkout creates one real order.
+16. Order Success verifies backend.
+17. Order visible in Admin.
+18. Order visible in My Nexo.
+19. Admin updates order status.
+20. Customer receives updated status.
+
+PRICING
+
+21. Approved pricing.
+22. Unapproved pricing.
+23. Expired pricing.
+24. Setup and recurring fees.
+25. Add-on pricing.
+26. Price change confirmation.
+27. Discount validation.
+28. Historical price snapshot.
+29. Renewal pricing.
+30. Product configuration validation.
+
+CUSTOMER AND SERVICES
+
+31. Multi-organization switching.
+32. Ticket creation.
+33. Staff reply.
+34. Work Order creation.
+35. Customer service creation.
+36. Renewal request.
+37. Duplicate renewal prevention.
+38. Internal note privacy.
+39. Notification deduplication.
+40. Account switching clears private cache.
+
+INFRASTRUCTURE
+
+41. Domain registered result.
+42. Domain unknown result.
+43. Provider unavailable.
+44. Hosting configuration.
+45. VPS configuration.
+46. Email package selection.
+47. SSL quotation.
+48. No automatic provisioning.
+
+DEPLOYMENT AND UI
+
+49. Vercel deep link.
+50. OAuth callback routing.
+51. API JSON response.
+52. Missing AI key.
+53. Missing payment gateway.
+54. Mobile checkout.
+55. Production build.
+
+Sử dụng emulator hoặc test environment riêng
+cho các kiểm thử ghi dữ liệu.
+
+Không tạo giao dịch thật trên database khách hàng.
+
+Ghi trạng thái:
+
+PASSED
+FAILED
+BLOCKED
+NOT RUN
+
+Phân biệt unit test, integration test,
+emulator test và browser E2E test.
+
+Không sử dụng unit test để tuyên bố
+đã kiểm thử Firestore live thành công.
+
+==================================================
+34. BUILD AND VALIDATION
+==================================================
+
+Kiểm tra package manager và lockfile hiện tại.
+
+Chạy các lệnh phù hợp:
+
+npm run typecheck
+npm run test:run
+npm run build
+
+Hoặc lệnh tương đương.
+
+Kiểm tra:
+
+- TypeScript.
+- Dependency compatibility.
+- Firebase imports.
+- Server-only modules.
+- Environment variables.
+- React routes.
+- API routes.
+- Production bundle.
+- Vercel compatibility.
+- Firestore indexes.
+- Mobile layout.
+- Runtime errors.
+
+Sửa lỗi phát sinh trước khi kết thúc.
+
+Không vô hiệu hóa test.
+
+Không tắt TypeScript checking.
+
+Không dùng placeholder để vượt qua kiểm thử.
+
+==================================================
+35. DOCUMENTATION
+==================================================
+
+Cập nhật các tài liệu hiện có và bổ sung:
+
+docs/MEGA_07_IMPLEMENTATION_REPORT.md
+docs/REAL_DATABASE_STATUS.md
+docs/CUSTOMER_PORTAL_V2.md
+docs/ADMIN_OPERATIONS_V2.md
+docs/PRODUCT_MASTER_DATA.md
+docs/PRICING_ENGINE_V2.md
+docs/PRODUCT_CONFIGURATOR.md
+docs/SOLUTION_BUILDER.md
+docs/DOMAIN_OPERATIONS.md
+docs/HOSTING_CLOUD_OPERATIONS.md
+docs/SUBSCRIPTION_RENEWAL.md
+docs/SUPPLIER_MANAGEMENT.md
+docs/FIRESTORE_RULES_TEST_REPORT.md
+docs/END_TO_END_TEST_REPORT.md
+docs/OWNER_ACTION_REQUIRED_VI.md
+docs/COMMERCIAL_LAUNCH_CHECKLIST.md
+
+Trong OWNER_ACTION_REQUIRED_VI.md
+viết hướng dẫn bằng tiếng Việt:
+
+- Những gì chủ dự án cần làm ngay.
+- Những gì chưa cần làm.
+- Biến môi trường cần cấu hình.
+- Firebase Admin.
+- Firestore Rules.
+- Firestore Indexes.
+- Admin Account.
+- Catalog Approval.
+- Pricing Approval.
+- Vercel Deployment.
+- Services requiring future payment.
+- Commercial domain activation in the future.
+
+Không ghi secrets thực tế.
+
+==================================================
+36. FINAL IMPLEMENTATION PRIORITY
+==================================================
+
+P0 – COMPLETE FIRST
+
+- Real database integration.
+- Firestore Rules validation.
+- Checkout and Order Success.
+- Real Admin and Customer synchronization.
+- Server-side pricing.
+- Access control.
+- Data integrity.
+
+P1 – BUSINESS OPERATIONS
+
+- Customer Portal.
+- Admin Control Center.
+- CRM.
+- Product Master Data.
+- Pricing.
+- Quotation.
+- Domain Services.
+- Subscription.
+- Renewal.
+
+P2 – PRODUCT DIFFERENTIATION
+
+- Product Configurator.
+- Solution Builder.
+- Bundle Packages.
+- Supplier Management.
+- Hosting and Cloud Configurator.
+- Customer 360.
+- Advanced Dashboard.
+
+P3 – OPTIMIZATION
+
+- Performance.
+- Accessibility.
+- Mobile.
+- Documentation.
+- Automated testing.
+
+Hoàn thành các giai đoạn độc lập trong cùng
+một lần triển khai khi điều kiện cho phép.
+
+Không dừng sau phần audit.
+
+==================================================
+37. FINAL DELIVERY
+==================================================
+
+Báo cáo kết quả bằng tiếng Việt.
+
+1. Các module đã hoàn thiện.
+2. Các module được nâng cấp.
+3. Các file mới.
+4. Các file chỉnh sửa.
+5. Database collections thực tế.
+6. API đã hoạt động.
+7. API đã kiểm thử ghi và đọc lại.
+8. Các nghiệp vụ không còn phụ thuộc Demo.
+9. Các nghiệp vụ vẫn đang ở Demo.
+10. Firestore Rules status.
+11. Firebase Admin status.
+12. Pricing status.
+13. Customer Portal status.
+14. Admin status.
+15. Domain and Hosting status.
+16. Subscription status.
+17. Kết quả từng nhóm kiểm thử.
+18. Kết quả TypeScript.
+19. Kết quả Production Build.
+20. Cấu hình chủ dự án cần bổ sung.
+21. Các dịch vụ chưa cần thanh toán.
+22. Những hạn chế còn tồn tại.
+23. Danh sách đề xuất cho Mega Prompt 08.
+
+Không báo thành công nếu chưa có bằng chứng.
+
+Không tuyên bố production ready khi chưa
+xác minh nghiệp vụ quan trọng.
+
+Không tuyên bố đã deploy nếu chỉ mới build.
+
+==================================================
+FINAL EXECUTION COMMAND
+==================================================
+
+START IMPLEMENTATION IMMEDIATELY.
+
+COMPLETE ALL COMPATIBLE WORKSTREAMS IN THIS
+SINGLE IMPLEMENTATION CYCLE.
+
+IMPLEMENT ACTUAL WORKING FEATURES.
+
+PRESERVE EXISTING ARCHITECTURE AND BRANDING.
+
+CONNECT REAL DATABASE OPERATIONS.
+
+COMPLETE CUSTOMER AND ADMIN SYNCHRONIZATION.
+
+BUILD THE PRODUCT AND SERVICE COMMERCIAL ENGINE.
+
+COMPLETE DOMAIN AND CLOUD SERVICE WORKFLOWS.
+
+KEEP THE EXISTING VERCEL AND FIREBASE PROJECTS.
+
+KEEP PRECOMMERCIAL MODE.
+
+DO NOT CONNECT A COMMERCIAL DOMAIN.
+
+DO NOT ACTIVATE PAID EXTERNAL SERVICES.
+
+DO NOT CREATE FAKE PRODUCTION TRANSACTIONS.
+
+TEST, FIX, INTEGRATE AND DOCUMENT.
+
+DO NOT STOP AT A DEVELOPMENT PLAN.

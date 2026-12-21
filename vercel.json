@@ -10,6 +10,9 @@
     }
   ],
   "rewrites": [
+    { "source": "/api/auth/facebook/status", "destination": "/api/auth/facebook?action=status" },
+    { "source": "/api/auth/facebook/url", "destination": "/api/auth/facebook?action=url" },
+    { "source": "/api/auth/facebook/logout", "destination": "/api/auth/facebook?action=logout" },
     { "source": "/auth/callback", "destination": "/api/auth/callback" },
     { "source": "/auth/callback/", "destination": "/api/auth/callback" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }

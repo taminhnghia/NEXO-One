@@ -24,20 +24,37 @@ export const AdminExecutiveDashboard: React.FC = () => {
   const db = useNexoStore((s) => s.db);
   const activeRole = useNexoStore((s) => s.activeRole);
   const canViewCost = ROLE_DEFINITIONS[activeRole].canViewCostPrice;
+  const [range, setRange] = useState<'all' | 'today' | 'week' | 'month' | 'quarter' | 'year'>('all');
 
   const metrics = useMemo(() => {
-    const paidOrders = db.orders.filter((o) => o.paymentStatus === 'paid');
+    const now = Date.now();
+    const cutoffMap: Record<typeof range, number> = {
+      all: 0,
+      today: now - 86400000,
+      week: now - 7 * 86400000,
+      month: now - 30 * 86400000,
+      quarter: now - 90 * 86400000,
+      year: now - 365 * 86400000,
+    };
+    const cutoff = cutoffMap[range];
+    const inRange = (iso: string) => cutoff === 0 || new Date(iso).getTime() >= cutoff;
+
+    const scopedOrders = db.orders.filter((o) => inRange(o.createdAt));
+    const paidOrders = scopedOrders.filter((o) => o.paymentStatus === 'paid');
+    const bookingValue = scopedOrders.reduce((s, o) => s + o.pricing.totalFirstPayment, 0);
     const totalRevenue = paidOrders.reduce((s, o) => s + o.pricing.subtotalFirstPayment + o.pricing.setupFeesTotal - o.pricing.discountAmount, 0);
     const totalCollected = paidOrders.reduce((s, o) => s + o.pricing.totalFirstPayment, 0);
+    const receivables = Math.max(0, bookingValue - totalCollected);
     const totalCost = paidOrders.reduce((s, o) => s + o.items.reduce((is, it) => is + it.costPrice * it.quantity, 0), 0);
+    const hasCostBasis = paidOrders.length > 0 && totalCost > 0;
     const grossProfit = totalRevenue - totalCost;
-    const grossMargin = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
+    const grossMargin = totalRevenue > 0 && hasCostBasis ? (grossProfit / totalRevenue) * 100 : null;
 
     const activeSubs = db.subscriptions.filter((s) => s.subStatus === 'Active');
     const mrr = activeSubs.reduce((s, x) => s + (x.billingCycle === 'annually' ? Math.round(x.renewalPrice / 12) : x.billingCycle === 'quarterly' ? Math.round(x.renewalPrice / 3) : x.renewalPrice), 0);
     const arr = mrr * 12;
-    const aov = paidOrders.length > 0 ? Math.round(totalRevenue / paidOrders.length) : 0;
-    const pipelineValue = db.leads.filter((l) => l.stage !== 'Won' && l.stage !== 'Lost').reduce((s, l) => s + l.estimatedValue, 0);
+    const aov = paidOrders.length > 0 ? Math.round(totalRevenue / paidOrders.length) : null;
+    const pipelineValue = db.leads.filter((l) => l.stage !== 'Won' && l.stage !== 'Lost' && inRange(l.createdAt)).reduce((s, l) => s + l.estimatedValue, 0);
     const commissionPayable = db.commissions.filter((c) => c.commissionStatus === 'Pending' || c.commissionStatus === 'Approved' || c.commissionStatus === 'Available').reduce((s, c) => s + c.commissionAmount, 0);
 
     // Revenue by Service Type
@@ -62,26 +79,66 @@ export const AdminExecutiveDashboard: React.FC = () => {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([month, revenue]) => ({ month, revenue }));
 
-    return { totalRevenue, totalCollected, grossProfit, grossMargin, mrr, arr, aov, pipelineValue, commissionPayable, activeSubsCount: activeSubs.length, paidCount: paidOrders.length, byCategoryData, trendData };
-  }, [db]);
+    return {
+      bookingValue,
+      totalRevenue,
+      totalCollected,
+      receivables,
+      hasCostBasis,
+      grossProfit,
+      grossMargin,
+      mrr,
+      arr,
+      aov,
+      pipelineValue,
+      commissionPayable,
+      activeSubsCount: activeSubs.length,
+      paidCount: paidOrders.length,
+      scopedOrderCount: scopedOrders.length,
+      byCategoryData,
+      trendData,
+    };
+  }, [db, range]);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-[#081B33] dark:text-white">Executive Dashboard (Tính trực tiếp từ dữ liệu)</h1>
-        <p className="text-xs text-[#667085] mt-1">Toàn bộ KPI được tính động từ {db.orders.length} đơn hàng, {db.subscriptions.length} thuê bao và {db.leads.length} lead (Demo Mode).</p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[#081B33] dark:text-white">Executive Dashboard V2</h1>
+          <p className="text-xs text-[#667085] mt-1">
+            Tách biệt rõ Pipeline / Booking / Cash Collected / Receivables / MRR / ARR từ {metrics.scopedOrderCount} đơn trong kỳ.
+            Hiển thị <strong>N/A</strong> khi thiếu dữ liệu giá vốn hoặc doanh thu cơ sở. (Dữ liệu Demo/Seed — chưa kết nối Firestore Admin SDK live).
+          </p>
+        </div>
+        <select
+          aria-label="Lọc khoảng thời gian"
+          value={range}
+          onChange={(e) => setRange(e.target.value as typeof range)}
+          className="px-3 py-2 text-xs font-semibold border border-[#E4E7EC] dark:border-slate-700 rounded-md bg-white dark:bg-[#0F172A]"
+        >
+          <option value="all">Toàn thời gian</option>
+          <option value="today">Hôm nay (24h)</option>
+          <option value="week">7 ngày qua</option>
+          <option value="month">30 ngày qua</option>
+          <option value="quarter">Quý (90 ngày)</option>
+          <option value="year">Năm (365 ngày)</option>
+        </select>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { l: 'Doanh thu trước thuế (Paid)', v: formatMoney(metrics.totalRevenue), s: `${metrics.paidCount} đơn đã thu` },
-          { l: 'Tổng tiền đã thu (gồm VAT)', v: formatMoney(metrics.totalCollected), s: `AOV: ${formatMoney(metrics.aov)}` },
-          { l: 'MRR (Thuê bao Active)', v: formatMoney(metrics.mrr), s: `ARR: ${formatMoney(metrics.arr)}` },
-          { l: 'Sales Pipeline', v: formatMoney(metrics.pipelineValue), s: `${db.leads.length} tổng leads` },
-          { l: 'Lợi nhuận gộp (ước tính)', v: canViewCost ? formatMoney(metrics.grossProfit) : 'Giới hạn quyền', s: canViewCost ? `Biên gộp: ${metrics.grossMargin.toFixed(1)}%` : 'Chỉ Admin / Finance' },
-          { l: 'Thuê bao đang hoạt động', v: String(metrics.activeSubsCount), s: `/ ${db.subscriptions.length} tổng` },
+          { l: 'Sales Pipeline (Lead mở)', v: formatMoney(metrics.pipelineValue), s: `${db.leads.length} tổng leads` },
+          { l: 'Booking Value (Tổng đơn đặt)', v: formatMoney(metrics.bookingValue), s: `${metrics.scopedOrderCount} đơn trong kỳ` },
+          { l: 'Cash Collected (Đã thu VAT)', v: formatMoney(metrics.totalCollected), s: `AOV: ${metrics.aov !== null ? formatMoney(metrics.aov) : 'N/A'}` },
+          { l: 'Receivables (Phải thu)', v: formatMoney(metrics.receivables), s: `${metrics.paidCount} đơn đã thanh toán` },
+          { l: 'MRR (Thuê bao Active)', v: metrics.activeSubsCount > 0 ? formatMoney(metrics.mrr) : 'N/A', s: `ARR: ${metrics.activeSubsCount > 0 ? formatMoney(metrics.arr) : 'N/A'}` },
+          {
+            l: 'Lợi nhuận gộp (nội bộ)',
+            v: !canViewCost ? 'Giới hạn RBAC' : metrics.hasCostBasis ? formatMoney(metrics.grossProfit) : 'N/A',
+            s: !canViewCost ? 'Chỉ Admin / Finance' : metrics.grossMargin !== null ? `Biên gộp: ${metrics.grossMargin.toFixed(1)}%` : 'Thiếu dữ liệu giá vốn',
+          },
           { l: 'Hoa hồng phải trả', v: formatMoney(metrics.commissionPayable), s: `${db.partners.length} đối tác` },
-          { l: 'Ticket đang mở', v: String(db.tickets.filter((t) => t.ticketStatus !== 'Closed').length), s: `${db.projects.length} dự án` },
+          { l: 'Ticket đang mở / Dự án', v: `${db.tickets.filter((t) => t.ticketStatus !== 'Closed').length} / ${db.projects.length}`, s: 'Khối vận hành' },
         ].map((k) => (
           <div key={k.l} className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5">
             <p className="text-xs text-[#667085]">{k.l}</p>

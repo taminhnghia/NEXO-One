@@ -5,6 +5,7 @@ import { AppError } from '../lib/errors.js';
 import { nextCodeInTransaction, requireAdminDb, serializeDocData } from '../lib/firestore.js';
 import { executeIdempotentTransaction } from '../lib/idempotency.js';
 import { hasPermission } from '../lib/permissions.js';
+import { createOrderReceiptToken, verifyOrderReceiptToken } from '../lib/orderReceiptToken.js';
 import { calculateAuthoritativeOrderPricing } from './pricingService.js';
 import {
   assertFulfillmentStatusTransition,
@@ -312,6 +313,7 @@ export async function createOrderRecord(params: {
         detail: `Tạo đơn ${orderCode}, tổng server tính ${pricing.totalFirstPayment} VND, paymentStatus=unpaid`,
       });
 
+      const receiptToken = createOrderReceiptToken(orderRef.id, orderCode);
       return {
         id: orderRef.id,
         orderCode,
@@ -321,11 +323,39 @@ export async function createOrderRecord(params: {
         taxInvoiceIssued: false,
         businessMode,
         pricing,
+        receiptToken,
         createdAt: nowIso,
         persisted: true,
       };
     },
   });
+}
+
+export async function getOrderRecordByReceiptToken(idOrCode: string, token: string) {
+  const verified = verifyOrderReceiptToken(token);
+  if (!verified || (verified.orderId !== idOrCode && verified.orderCode !== idOrCode)) {
+    throw new AppError(401, 'UNAUTHENTICATED', 'Mã xác thực xem đơn hàng không hợp lệ hoặc đã hết hạn.');
+  }
+  const db = requireAdminDb();
+  const snap = await db.collection('orders').doc(verified.orderId).get();
+  if (!snap.exists) {
+    throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy đơn hàng.');
+  }
+  const data = snap.data() || {};
+  // Privacy boundary: guest receipt lookup NEVER exposes full PII/billing details.
+  return {
+    id: snap.id,
+    code: data.code || verified.orderCode,
+    orderStatus: data.orderStatus || 'pending_review',
+    paymentStatus: data.paymentStatus || 'unpaid',
+    fulfillmentStatus: data.fulfillmentStatus || 'not_started',
+    taxInvoiceIssued: Boolean(data.taxInvoiceIssued),
+    totalFirstPayment: Number(data.totalFirstPayment || 0),
+    currency: data.currency || 'VND',
+    itemCount: Array.isArray(data.items) ? data.items.length : 0,
+    createdAt: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : null,
+    verifiedFromBackend: true,
+  };
 }
 
 export async function listOrderRecords(actor: AuthenticatedActor, limitCount: number) {

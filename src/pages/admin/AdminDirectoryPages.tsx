@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Building2, Plus, Search, Tag, FileText, BookOpen, HelpCircle, Briefcase, Check } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { StatusText } from '../../components/common/StatusText';
@@ -257,7 +258,9 @@ export const AdminCustomersPage: React.FC = () => {
               {filteredCustomers.map((c) => (
                 <tr key={c.id} className="hover:bg-[#F7F9FC]/60 dark:hover:bg-slate-800/40">
                   <td className="px-4 py-3">
-                    <div className="font-medium text-[#101828] dark:text-white">{c.fullName}</div>
+                    <Link to={`/admin/customers/${encodeURIComponent(c.id)}`} className="font-medium text-[#155EEF] hover:underline">
+                      {c.fullName}
+                    </Link>
                     <div className="text-xs text-[#667085]">{c.email}</div>
                   </td>
                   <td className="px-4 py-3 text-[#344054] dark:text-slate-300">{c.companyName}</td>

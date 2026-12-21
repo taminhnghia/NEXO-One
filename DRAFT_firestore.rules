@@ -399,7 +399,45 @@ service cloud.firestore {
       allow create, update, delete: if isValidId(flagKey) && isSuperAdmin();
     }
 
-    // 15. Server-internal collections (strictly deny all client access)
+    // 15. V1.5 Suppliers, Bundles, Solution Configs & Renewal Requests
+    match /suppliers/{supplierId} {
+      allow get, list, create, update: if isValidId(supplierId) && isAdmin();
+      allow delete: if isValidId(supplierId) && isSuperAdmin();
+    }
+
+    match /supplierProducts/{spId} {
+      allow get, list, create, update: if isValidId(spId) && isAdmin();
+      allow delete: if isValidId(spId) && isSuperAdmin();
+    }
+
+    match /bundles/{bundleId} {
+      allow get: if isValidId(bundleId) && (isAdmin() || existing().status == 'published');
+      allow list: if isAdmin() || resource.data.status == 'published';
+      allow create, update, delete: if isValidId(bundleId) && isAdmin();
+    }
+
+    match /solutionConfigs/{configId} {
+      allow get: if isValidId(configId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(configId) && isVerifiedUser() &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if isValidId(configId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+    }
+
+    // Renewal requests NEVER allow client to extend subscription expiration directly
+    match /renewalRequests/{reqId} {
+      allow get: if isValidId(reqId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(reqId) && isVerifiedUser() &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'requested' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(reqId) && isAdmin();
+      allow delete: if isValidId(reqId) && isSuperAdmin();
+    }
+
+    // 16. Server-internal collections (strictly deny all client access)
     match /idempotencyKeys/{docId} {
       allow read, write: if false;
     }
@@ -408,7 +446,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // 16. Audit Logs (append-only for admins; immutable)
+    // 17. Audit Logs (append-only for admins; immutable)
     match /auditLogs/{logId} {
       allow get, list: if isAdmin();
       allow create: if isValidId(logId) && isAdmin() && isValidAuditLog(incoming()) &&

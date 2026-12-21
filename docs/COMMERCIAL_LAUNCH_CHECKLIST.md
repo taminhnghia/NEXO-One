@@ -1,16 +1,18 @@
-# COMMERCIAL LAUNCH CHECKLIST — NEXO ONE
+# NEXO ONE V1.5 — Commercial Launch Checklist
 
-Các hạng mục cần hoàn tất trước khi chuyển từ `BUSINESS_MODE=precommercial` sang `BUSINESS_MODE=commercial`:
+## P0 Blockers (Must complete before switching `BUSINESS_MODE=commercial`)
+- [ ] Provision/grant IAM credentials for server-side Firebase Admin Firestore persistence (confirm real 201 writes).
+- [ ] Test `/DRAFT_firestore.rules` in Firebase Emulator, then deploy to live Firestore.
+- [ ] Set durable `SESSION_SECRET` (used for OAuth state and order `receiptToken` HMAC signing).
+- [ ] Connect & verify payment gateway webhooks (VNPay / PayOS / Bank Transfer).
+- [ ] Connect E-Invoice (VAT) provider and Domain Registrar API.
+- [ ] Connect transactional email provider (SMTP/Resend with SPF/DKIM).
+- [ ] Replace CMS contact placeholders (hotline & support email).
+- [ ] Complete legal/tax review, custom domain DNS, and then enable SEO indexing (`index, follow`).
 
-- [ ] Gắn tên miền thương mại chính thức & cấu hình DNS/SSL trên Vercel.
-- [ ] Thêm `APP_URL`, `SESSION_SECRET` và kiểm thử toàn bộ OAuth Redirect URI.
-- [ ] Bật Email/Password & xác nhận Authorized Domains trên Firebase Authentication.
-- [ ] Kiểm thử `DRAFT_firestore.rules` trên emulator/staging và deploy chính thức.
-- [ ] Cập nhật thông tin pháp nhân, MST, địa chỉ, Hotline & Email hỗ trợ thật trong Admin CMS.
-- [ ] Ký hợp đồng và tích hợp cổng thanh toán thật (VNPay / PayOS) + webhook chữ ký số.
-- [ ] Cấu hình hóa đơn điện tử VAT (E-Invoice) và kiểm thử phát hành/hủy hóa đơn.
-- [ ] Tích hợp nhà đăng ký tên miền (Registrar API) chính thức.
-- [ ] Cấu hình nhà cung cấp email giao dịch (Resend / SendGrid / SMTP) kèm SPF/DKIM.
-- [ ] Thiết lập `SENTRY_DSN` và `UPSTASH_REDIS_REST_URL` cho giám sát & distributed rate limit.
-- [ ] Rà soát pháp lý, Chính sách bảo mật, Điều khoản dịch vụ, thông báo Bộ Công Thương.
-- [ ] Chuyển `BUSINESS_MODE=commercial` để bật `index, follow` SEO và tắt hoàn toàn chế độ Demo.
+## Already Verified Ready (Pre-Commercial)
+- [x] Vercel Hobby `/api/` function count: **11 / 12**.
+- [x] Honest `503 SERVER_DB_NOT_CONFIGURED` responses (zero fake 201).
+- [x] Signed guest `receiptToken` order verification (no URL query trust).
+- [x] Renewal Center & Hosting/Cloud/Email non-provisioning honesty guardrails.
+- [x] Live `/api/domain-check` RDAP/DoH lookup preserved.

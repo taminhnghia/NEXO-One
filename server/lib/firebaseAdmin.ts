@@ -43,6 +43,7 @@ export interface FirebaseAdminConfigStatus {
   credentialSource: 'service_account_json' | 'split_env_vars' | 'none';
   canVerifyIdTokens: boolean;
   canAccessFirestoreServerSide: boolean;
+  projectMismatchWarning: string | null;
 }
 
 function parseServiceAccountFromEnv(): {
@@ -111,6 +112,11 @@ export function getFirebaseAdminStatus(): FirebaseAdminConfigStatus {
     appletCfg.firestoreDatabaseId ||
     '(default)';
 
+  const projectMismatchWarning =
+    envCreds.projectIdFromEnv && appletCfg.projectId && envCreds.projectIdFromEnv !== appletCfg.projectId
+      ? `FIREBASE_PROJECT_ID (${envCreds.projectIdFromEnv}) khác với firebase-applet-config.json (${appletCfg.projectId}).`
+      : null;
+
   return {
     projectId,
     databaseId,
@@ -118,6 +124,7 @@ export function getFirebaseAdminStatus(): FirebaseAdminConfigStatus {
     credentialSource: envCreds.source,
     canVerifyIdTokens: Boolean(projectId),
     canAccessFirestoreServerSide: Boolean(envCreds.account && projectId),
+    projectMismatchWarning,
   };
 }
 
