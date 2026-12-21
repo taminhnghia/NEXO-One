@@ -117,8 +117,25 @@ export function addDaysIso(dateIso: string, days: number): string {
 
 export function addMonthsIso(dateIso: string, months: number): string {
   const d = new Date(dateIso);
-  d.setMonth(d.getMonth() + months);
-  return d.toISOString();
+  if (Number.isNaN(d.getTime())) return dateIso;
+  const origDay = d.getUTCDate();
+  const targetYear = d.getUTCFullYear() + Math.floor((d.getUTCMonth() + months) / 12);
+  const rawMonth = (d.getUTCMonth() + months) % 12;
+  const targetMonth = rawMonth < 0 ? rawMonth + 12 : rawMonth;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(origDay, lastDay);
+  const next = new Date(
+    Date.UTC(
+      targetYear,
+      targetMonth,
+      clampedDay,
+      d.getUTCHours(),
+      d.getUTCMinutes(),
+      d.getUTCSeconds(),
+      d.getUTCMilliseconds()
+    )
+  );
+  return next.toISOString();
 }
 
 export function slugify(text: string): string {

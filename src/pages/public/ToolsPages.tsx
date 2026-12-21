@@ -4,6 +4,7 @@ import { Copy, Download, AlertCircle, ArrowRight } from 'lucide-react';
 import { FREE_TOOLS_CATALOG } from '../../data/seeds/contentSeed';
 import { formatMoney } from '../../utils/format';
 import { useNexoStore } from '../../stores/useNexoStore';
+import { QrCodeDisplay } from '../../components/common/QrCodeCanvas';
 
 export const ToolsCenterPage: React.FC = () => {
   const [cat, setCat] = useState('ALL');
@@ -13,7 +14,7 @@ export const ToolsCenterPage: React.FC = () => {
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-[#081B33]">20 Công cụ Miễn phí cho Doanh nghiệp</h1>
+        <h1 className="text-3xl font-bold text-[#081B33]">30 Công cụ Miễn phí cho Doanh nghiệp</h1>
         <p className="text-sm text-[#667085] mt-1.5">
           Các công cụ chạy trực tiếp trên trình duyệt hoạt động thực tế. Các công cụ cần API bên ngoài được ghi chú rõ ràng.
         </p>
@@ -26,7 +27,7 @@ export const ToolsCenterPage: React.FC = () => {
             onClick={() => setCat(c)}
             className={`px-3 py-1.5 text-xs font-medium rounded-md border ${cat === c ? 'bg-[#081B33] text-white border-[#081B33]' : 'bg-white text-[#344054] border-[#E4E7EC]'}`}
           >
-            {c === 'ALL' ? 'Tất cả (20)' : c}
+            {c === 'ALL' ? `Tất cả (${FREE_TOOLS_CATALOG.length})` : c}
           </button>
         ))}
       </div>
@@ -79,6 +80,12 @@ export const ToolDetailPage: React.FC = () => {
   const [seoInput, setSeoInput] = useState({ title: 'NEXO ONE — Một nền tảng. Mọi giải pháp.', desc: 'Giải pháp công nghệ toàn diện, hạ tầng số, website, ERP, AI và Marketing cho doanh nghiệp Việt Nam.' });
   const [sig, setSig] = useState({ name: 'Nguyễn Minh An', title: 'Giám đốc Vận hành', company: 'ROAR Coffee (Demo)', email: 'an@example.com', phone: '0900 000 001' });
   const [qrText, setQrText] = useState('https://example.com');
+  const [qrType, setQrType] = useState<'url' | 'text' | 'phone' | 'email' | 'wifi' | 'vcard' | 'referral'>('url');
+  const [qrWifi, setQrWifi] = useState({ ssid: 'NEXO-Office', password: 'password-demo' });
+  const [commCalc, setCommCalc] = useState({ avgValue: 12000000, leads: 20, convPct: 25, ratePct: 15, renewalPct: 60 });
+  const [profitCalc, setProfitCalc] = useState({ contract: 30000000, infra: 2000000, design: 3000000, dev: 8000000, content: 2000000, commission: 3000000, other: 1000000 });
+  const [renCalc, setRenCalc] = useState({ monthly: 500000, months: 12 });
+  const [freeCalc, setFreeCalc] = useState({ targetMonthly: 35000000, billableDays: 16, hoursPerDay: 6 });
   const [shortUrlInput, setShortUrlInput] = useState('https://example.com/san-pham-demo');
   const [shortCodes, setShortCodes] = useState<{ code: string; url: string }[]>([]);
   const [baseHex, setBaseHex] = useState('#155EEF');
@@ -332,23 +339,65 @@ export const ToolDetailPage: React.FC = () => {
       }
 
       case 'qr-code-generator': {
-        const cells: boolean[] = [];
-        let seed = 0;
-        for (let i = 0; i < qrText.length; i++) seed = (seed * 31 + qrText.charCodeAt(i)) >>> 0;
-        for (let r = 0; r < 11; r++) {
-          for (let c = 0; c < 11; c++) {
-            const corner = (r < 3 && c < 3) || (r < 3 && c > 7) || (r > 7 && c < 3);
-            seed = (seed * 1664525 + 1013904223) >>> 0;
-            cells.push(corner ? (r === 1 && c === 1) || (r === 1 && c === 9) || (r === 9 && c === 1) || r === 0 || c === 0 || r === 2 || c === 2 || r === 8 || c === 8 || r === 10 || c === 10 : (seed & 1) === 0);
-          }
-        }
+        const payload =
+          qrType === 'phone'
+            ? `tel:${qrText.trim()}`
+            : qrType === 'email'
+            ? `mailto:${qrText.trim()}`
+            : qrType === 'wifi'
+            ? `WIFI:T:WPA;S:${qrWifi.ssid};P:${qrWifi.password};;`
+            : qrType === 'vcard'
+            ? `BEGIN:VCARD\nVERSION:3.0\nFN:${sig.name}\nORG:${sig.company}\nTEL:${sig.phone}\nEMAIL:${sig.email}\nEND:VCARD`
+            : qrType === 'referral'
+            ? `${window.location.origin}/services?ref=${encodeURIComponent(qrText.trim() || 'NXO-P001')}`
+            : qrText;
         return (
           <div className="space-y-4">
-            <input value={qrText} onChange={(e) => setQrText(e.target.value)} className="w-full px-3 py-2 text-sm border border-[#E4E7EC] rounded-md" />
-            <svg width="176" height="176" viewBox="0 0 11 11" className="border border-[#E4E7EC] bg-white p-2 rounded">
-              {cells.map((on, i) => on ? <rect key={i} x={i % 11} y={Math.floor(i / 11)} width="1" height="1" fill="#081B33" /> : null)}
-            </svg>
-            <p className="text-xs text-[#667085]">Lưu ý: Lưới vector minh họa Demo cục bộ (chưa mã hóa tiêu chuẩn ISO QR scanner).</p>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ['url', 'URL'],
+                  ['text', 'Text'],
+                  ['phone', 'Phone'],
+                  ['email', 'Email'],
+                  ['wifi', 'WiFi'],
+                  ['vcard', 'vCard'],
+                  ['referral', 'Partner Referral URL'],
+                ] as const
+              ).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setQrType(k)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-md border ${
+                    qrType === k ? 'bg-[#081B33] text-white border-[#081B33]' : 'bg-white text-[#344054] border-[#E4E7EC]'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+            {qrType === 'wifi' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <input value={qrWifi.ssid} onChange={(e) => setQrWifi({ ...qrWifi, ssid: e.target.value })} placeholder="Tên WiFi (SSID)" className="px-3 py-2 border border-[#E4E7EC] rounded-md" />
+                <input value={qrWifi.password} onChange={(e) => setQrWifi({ ...qrWifi, password: e.target.value })} placeholder="Mật khẩu WiFi" className="px-3 py-2 border border-[#E4E7EC] rounded-md" />
+              </div>
+            ) : qrType === 'vcard' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <input value={sig.name} onChange={(e) => setSig({ ...sig, name: e.target.value })} placeholder="Họ tên" className="px-3 py-2 border border-[#E4E7EC] rounded-md" />
+                <input value={sig.company} onChange={(e) => setSig({ ...sig, company: e.target.value })} placeholder="Công ty" className="px-3 py-2 border border-[#E4E7EC] rounded-md" />
+                <input value={sig.phone} onChange={(e) => setSig({ ...sig, phone: e.target.value })} placeholder="Điện thoại" className="px-3 py-2 border border-[#E4E7EC] rounded-md" />
+                <input value={sig.email} onChange={(e) => setSig({ ...sig, email: e.target.value })} placeholder="Email" className="px-3 py-2 border border-[#E4E7EC] rounded-md" />
+              </div>
+            ) : (
+              <input
+                value={qrText}
+                onChange={(e) => setQrText(e.target.value)}
+                placeholder={qrType === 'referral' ? 'Nhập mã đối tác (VD: NXO-P001)' : 'Nhập nội dung cần mã hóa QR...'}
+                className="w-full px-3 py-2 text-sm border border-[#E4E7EC] rounded-md"
+              />
+            )}
+            <QrCodeDisplay value={payload} size={200} label={`Mã QR chuẩn ISO (quét được thực tế) · ${payload.slice(0, 60)}${payload.length > 60 ? '...' : ''}`} />
           </div>
         );
       }
@@ -454,6 +503,103 @@ export const ToolDetailPage: React.FC = () => {
             <div className="p-4 bg-[#EFF5FF] border border-blue-200 rounded-md text-sm">
               Bạn đã hoàn thiện <strong>{doneCount}/6</strong> tiêu chí nền tảng.
               {doneCount < 3 ? ' Nên ưu tiên Gói START / BUSINESS trước.' : doneCount < 5 ? ' Sẵn sàng nâng cấp CRM & Tự động hóa n8n.' : ' Đã sẵn sàng tích hợp ERP & AI Agent.'}
+            </div>
+          </div>
+        );
+      }
+
+      case 'partner-commission-calculator': {
+        const closedDeals = Math.round((commCalc.leads * commCalc.convPct) / 100);
+        const firstComm = Math.round((closedDeals * commCalc.avgValue * commCalc.ratePct) / 100);
+        const renewalComm = Math.round((closedDeals * (commCalc.renewalPct / 100) * commCalc.avgValue * (commCalc.ratePct * 0.5)) / 100);
+        return (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-sm">
+              <div><label className="text-xs font-semibold">Giá trị đơn TB</label><input type="number" value={commCalc.avgValue} onChange={(e) => setCommCalc({ ...commCalc, avgValue: Number(e.target.value) || 0 })} className="mt-1 w-full px-2.5 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+              <div><label className="text-xs font-semibold">Số KH/tháng</label><input type="number" value={commCalc.leads} onChange={(e) => setCommCalc({ ...commCalc, leads: Number(e.target.value) || 0 })} className="mt-1 w-full px-2.5 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+              <div><label className="text-xs font-semibold">Chuyển đổi (%)</label><input type="number" value={commCalc.convPct} onChange={(e) => setCommCalc({ ...commCalc, convPct: Number(e.target.value) || 0 })} className="mt-1 w-full px-2.5 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+              <div><label className="text-xs font-semibold">Hoa hồng (%)</label><input type="number" value={commCalc.ratePct} onChange={(e) => setCommCalc({ ...commCalc, ratePct: Number(e.target.value) || 0 })} className="mt-1 w-full px-2.5 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+              <div><label className="text-xs font-semibold">Gia hạn (%)</label><input type="number" value={commCalc.renewalPct} onChange={(e) => setCommCalc({ ...commCalc, renewalPct: Number(e.target.value) || 0 })} className="mt-1 w-full px-2.5 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-4 bg-[#F7F9FC] border border-[#E4E7EC] rounded-md"><p className="text-xs text-[#667085]">Đơn chốt ước tính</p><p className="text-xl font-bold font-mono tabular-nums mt-1">{closedDeals}</p></div>
+              <div className="p-4 bg-[#EFF5FF] border border-blue-200 rounded-md"><p className="text-xs text-[#1E3A8A]">Hoa hồng mới (giả định)</p><p className="text-xl font-bold font-mono tabular-nums mt-1 text-[#155EEF]">{formatMoney(firstComm)}</p></div>
+              <div className="p-4 bg-[#F7F9FC] border border-[#E4E7EC] rounded-md"><p className="text-xs text-[#667085]">Hoa hồng gia hạn năm sau</p><p className="text-xl font-bold font-mono tabular-nums mt-1 text-[#00B8A9]">{formatMoney(renewalComm)}</p></div>
+            </div>
+            <p className="text-[11px] text-[#667085]">Giả định minh họa — không cam kết thu nhập. Thuế VAT và ngân sách quảng cáo thực chi không tính vào cơ sở hoa hồng.</p>
+          </div>
+        );
+      }
+
+      case 'project-profit-calculator': {
+        const directTotal = profitCalc.infra + profitCalc.design + profitCalc.dev + profitCalc.content + profitCalc.commission + profitCalc.other;
+        const net = profitCalc.contract - directTotal;
+        const margin = profitCalc.contract > 0 ? ((net / profitCalc.contract) * 100).toFixed(2) : '0.00';
+        return (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div><label className="font-semibold">Giá trị HĐ (chưa VAT)</label><input type="number" value={profitCalc.contract} onChange={(e) => setProfitCalc({ ...profitCalc, contract: Number(e.target.value) || 0 })} className="mt-1 w-full px-2.5 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+              <div><label className="font-semibold">Hosting &amp; Domain</label><input type="number" value={profitCalc.infra} onChange={(e) => setProfitCalc({ ...profitCalc, infra: Number(e.target.value) || 0 })} className="mt-1 w-full px-2.5 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+              <div><label className="font-semibold">UI/UX Design</label><input type="number" value={profitCalc.design} onChange={(e) => setProfitCalc({ ...profitCalc, design: Number(e.target.value) || 0 })} className="mt-1 w-full px-2.5 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+              <div><label className="font-semibold">Lập trình</label><input type="number" value={profitCalc.dev} onChange={(e) => setProfitCalc({ ...profitCalc, dev: Number(e.target.value) || 0 })} className="mt-1 w-full px-2.5 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+              <div><label className="font-semibold">Content</label><input type="number" value={profitCalc.content} onChange={(e) => setProfitCalc({ ...profitCalc, content: Number(e.target.value) || 0 })} className="mt-1 w-full px-2.5 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+              <div><label className="font-semibold">Hoa hồng bán hàng</label><input type="number" value={profitCalc.commission} onChange={(e) => setProfitCalc({ ...profitCalc, commission: Number(e.target.value) || 0 })} className="mt-1 w-full px-2.5 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+              <div><label className="font-semibold">Chi phí trực tiếp khác</label><input type="number" value={profitCalc.other} onChange={(e) => setProfitCalc({ ...profitCalc, other: Number(e.target.value) || 0 })} className="mt-1 w-full px-2.5 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-4 bg-[#F7F9FC] border border-[#E4E7EC] rounded-md"><p className="text-xs text-[#667085]">Tổng chi phí trực tiếp</p><p className="text-xl font-bold font-mono tabular-nums mt-1">{formatMoney(directTotal)}</p></div>
+              <div className="p-4 bg-[#EFF5FF] border border-blue-200 rounded-md"><p className="text-xs text-[#1E3A8A]">Phần còn lại sau chi phí &amp; HH</p><p className={`text-xl font-bold font-mono tabular-nums mt-1 ${net < 0 ? 'text-[#DC2626]' : 'text-[#155EEF]'}`}>{formatMoney(net)}</p></div>
+              <div className="p-4 bg-[#F7F9FC] border border-[#E4E7EC] rounded-md"><p className="text-xs text-[#667085]">Tỷ lệ đóng góp</p><p className="text-xl font-bold font-mono tabular-nums mt-1">{margin}%</p></div>
+            </div>
+          </div>
+        );
+      }
+
+      case 'service-renewal-calculator':
+      case 'website-maintenance-cost':
+      case 'saas-subscription-cost':
+      case 'cloud-cost-comparison':
+      case 'digital-asset-cost-audit':
+      case 'marketing-service-pricing':
+      case 'agency-capacity-calculator':
+      case 'freelancer-rate-calculator': {
+        const discountPct = renCalc.months >= 60 ? 22 : renCalc.months >= 36 ? 18 : renCalc.months >= 24 ? 14 : renCalc.months >= 12 ? 10 : renCalc.months >= 6 ? 5 : renCalc.months >= 3 ? 3 : 0;
+        const gross = renCalc.monthly * renCalc.months;
+        const net = Math.round(gross * (1 - discountPct / 100));
+        const dailyRate = Math.round(freeCalc.targetMonthly / Math.max(1, freeCalc.billableDays));
+        const hourlyRate = Math.round(dailyRate / Math.max(1, freeCalc.hoursPerDay));
+        if (tool.slug === 'freelancer-rate-calculator' || tool.slug === 'agency-capacity-calculator') {
+          return (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+                <div><label className="text-xs font-semibold">Thu nhập mục tiêu / tháng</label><input type="number" value={freeCalc.targetMonthly} onChange={(e) => setFreeCalc({ ...freeCalc, targetMonthly: Number(e.target.value) || 0 })} className="mt-1 w-full px-3 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+                <div><label className="text-xs font-semibold">Ngày tính công / tháng</label><input type="number" min={1} value={freeCalc.billableDays} onChange={(e) => setFreeCalc({ ...freeCalc, billableDays: Number(e.target.value) || 1 })} className="mt-1 w-full px-3 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+                <div><label className="text-xs font-semibold">Giờ làm việc / ngày</label><input type="number" min={1} value={freeCalc.hoursPerDay} onChange={(e) => setFreeCalc({ ...freeCalc, hoursPerDay: Number(e.target.value) || 1 })} className="mt-1 w-full px-3 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-4 bg-[#EFF5FF] border border-blue-200 rounded-md"><p className="text-xs text-[#1E3A8A]">Đơn giá ngày tối thiểu</p><p className="text-xl font-bold font-mono tabular-nums mt-1 text-[#155EEF]">{formatMoney(dailyRate)}</p></div>
+                <div className="p-4 bg-[#F7F9FC] border border-[#E4E7EC] rounded-md"><p className="text-xs text-[#667085]">Đơn giá giờ tối thiểu</p><p className="text-xl font-bold font-mono tabular-nums mt-1">{formatMoney(hourlyRate)}</p></div>
+              </div>
+            </div>
+          );
+        }
+        return (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div><label className="text-xs font-semibold">Chi phí cơ bản / tháng (VND)</label><input type="number" value={renCalc.monthly} onChange={(e) => setRenCalc({ ...renCalc, monthly: Number(e.target.value) || 0 })} className="mt-1 w-full px-3 py-2 font-mono border border-[#E4E7EC] rounded-md" /></div>
+              <div>
+                <label className="text-xs font-semibold">Chu kỳ (tháng)</label>
+                <select value={renCalc.months} onChange={(e) => setRenCalc({ ...renCalc, months: Number(e.target.value) })} className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md bg-white">
+                  {[1, 3, 6, 12, 24, 36, 60].map((m) => (
+                    <option key={m} value={m}>{m} tháng</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-4 bg-[#F7F9FC] border border-[#E4E7EC] rounded-md"><p className="text-xs text-[#667085]">Giá gốc</p><p className="text-lg font-bold font-mono tabular-nums mt-1">{formatMoney(gross)}</p></div>
+              <div className="p-4 bg-[#F7F9FC] border border-[#E4E7EC] rounded-md"><p className="text-xs text-[#667085]">Ưu đãi chu kỳ</p><p className="text-lg font-bold font-mono tabular-nums mt-1 text-[#00B8A9]">-{discountPct}%</p></div>
+              <div className="p-4 bg-[#EFF5FF] border border-blue-200 rounded-md"><p className="text-xs text-[#1E3A8A]">Tổng sau ưu đãi</p><p className="text-lg font-bold font-mono tabular-nums mt-1 text-[#155EEF]">{formatMoney(net)}</p></div>
             </div>
           </div>
         );

@@ -41,6 +41,7 @@ import {
   SEED_TICKETS,
   SEED_USERS,
 } from './operationsSeed';
+import { buildV11Extension } from './v11Seed';
 
 export function buildSeedDatabase(): NexoDatabase {
   return {
@@ -93,5 +94,12 @@ export function buildSeedDatabase(): NexoDatabase {
     recentlyViewedIds: ['PRD-005', 'PRD-011', 'PRD-051'],
     searchHistory: ['Business Hosting', 'ROAR Coffee', 'Website', 'n8n'],
     activePartnerReferralCode: null,
+    v11: buildV11Extension({
+      partners: structuredClone(SEED_PARTNERS),
+      orders: structuredClone(SEED_ORDERS),
+      projects: structuredClone(SEED_PROJECTS),
+      subscriptions: structuredClone(SEED_SUBSCRIPTIONS),
+      productIds: SEED_PRODUCTS.map((p) => p.id),
+    }),
   };
 }

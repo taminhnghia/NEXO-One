@@ -1,15 +1,9 @@
-# NEXO ONE V1.0 — Production Readiness Checklist
+# NEXO ONE V1.1 — Production Readiness Checklist
 
-## Required Before Live Production
-1. **Authentication & Backend Database**
-   - Replace `LocalDemoRepository` with Supabase Auth + PostgreSQL using `database/migrations/001_initial_schema.sql` and `database/policies/rls_policies.sql`.
-   - Enforce all RBAC guards server-side (remove the Demo Role Switcher in production builds).
-2. **Payment Gateways**
-   - Replace `demoPaymentAdapter` with server-side webhook-verified adapters for PayOS, VNPay, or VietQR.
-   - Recompute cart totals, coupon eligibility, and VAT strictly on the server before creating payment intents.
-3. **External Integrations**
-   - Connect real Registrar API (domain availability & provisioning), Resend/SMTP (transactional email), Object Storage (signed download URLs with expiration), and Meta/Google Ads APIs only after OAuth credentials are securely stored server-side.
-4. **AI Solution Advisor**
-   - Swap `ruleBasedAiAdapter` with a server-side LLM proxy route (`/api/*`) so API keys never ship to the browser.
-5. **Security & Compliance**
-   - Add rate limiting, CSRF protection, CSP headers, audit log retention policy, and automated daily database backups.
+1. **Backend Authentication & Database Isolation** — Replace `LocalDemoRepository` with Supabase Auth + PostgreSQL applying `001_initial_schema.sql`, `002_v11_partner_network.sql`, and `rls_policies.sql`.
+2. **Accounting & Payment Reconciliation** — Replace Demo Payment with webhook-verified gateways (PayOS/VNPay/VietQR) and recalculate all prices, taxes, coupons, and installments server-side.
+3. **Partner Contracts, Tax & Invoice Review** — Formalize e-contracts, withholding tax/PIT rules, VAT invoices, and bank account KYC verification before real partner payouts.
+4. **Commission Policy Approval & Fraud Controls** — Move attribution cookies/clicks server-side, enforce self-referral checks, and require admin dual-approval for high-value payouts.
+5. **Privacy, Consent & Partner Data Protection** — Enforce explicit customer consent logs for Lead Registration and GDPR/PDPA data retention.
+6. **Supplier Agreements & APIs** — Connect Domain Registrar, Cloud, and License APIs strictly behind server-side proxy routes.
+7. **Operations & Security** — Remove Demo Role Switcher and Demo transactions before production launch; configure backups, recovery drills, monitoring, and rate limiting.

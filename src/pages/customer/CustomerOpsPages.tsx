@@ -12,7 +12,19 @@ export const CustomerQuotationsPage: React.FC = () => {
   const updateStatus = useNexoStore((s) => s.updateQuotationStatus);
   const [doc, setDoc] = useState<A4DocumentData | null>(null);
 
-  const list = db.quotations.filter((q) => q.organizationId === activeOrgId || q.customerEmail.includes('customer@example.com'));
+  const activeRole = useNexoStore((s) => s.activeRole);
+  const users = useNexoStore((s) => s.db.users);
+  const list = activeOrgId
+    ? db.quotations.filter(
+        (q) =>
+          q.organizationId === activeOrgId &&
+          (activeRole === 'admin' ||
+            activeRole === 'super_admin' ||
+            activeRole === 'finance' ||
+            activeRole === 'sales_executive' ||
+            users.some((u) => u.role === activeRole && u.organizationIds.includes(activeOrgId)))
+      )
+    : [];
 
   return (
     <div className="space-y-5">

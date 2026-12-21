@@ -202,9 +202,34 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+        <main className={`flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto ${area === 'partner' ? 'pb-20 lg:pb-6' : ''}`}>
           <Outlet />
         </main>
+
+        {area === 'partner' && (
+          <nav className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 bg-white dark:bg-[#0F172A] border-t border-[#E4E7EC] dark:border-slate-800 grid grid-cols-5 text-[10px] font-medium">
+            {[
+              { to: '/partner', label: 'Tổng quan' },
+              { to: '/partner/leads', label: 'Bán hàng' },
+              { to: '/partner/jobs', label: 'Công việc' },
+              { to: '/partner/wallet', label: 'Thu nhập' },
+              { to: '/partner/store', label: 'Tài khoản' },
+            ].map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === '/partner'}
+                className={({ isActive }) =>
+                  `flex items-center justify-center ${
+                    isActive ? 'text-[#155EEF] font-semibold border-t-2 border-[#155EEF]' : 'text-[#667085]'
+                  }`
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
       </div>
     </div>
   );

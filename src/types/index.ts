@@ -329,7 +329,7 @@ export interface Order extends BaseEntity {
   items: OrderItem[];
   pricing: PriceSnapshot;
   paymentMethod: 'bank_transfer' | 'vietqr' | 'vnpay' | 'payos' | 'card' | 'demo_sim';
-  paymentStatus: 'pending' | 'paid' | 'failed' | 'cancelled' | 'refunded';
+  paymentStatus: 'pending' | 'partial' | 'paid' | 'failed' | 'cancelled' | 'refunded';
   orderStatus: OrderStatus;
   referralPartnerId?: string;
   referralCode?: string;
@@ -546,7 +546,7 @@ export interface SupportTicket extends BaseEntity {
   }[];
 }
 
-export type QuotationStatus = 'draft' | 'sent' | 'approved' | 'rejected' | 'converted';
+export type QuotationStatus = 'draft' | 'sent' | 'approved' | 'rejected' | 'cancelled' | 'converted';
 
 export interface Quotation extends BaseEntity {
   organizationId: string;
@@ -647,7 +647,9 @@ export interface Partner extends BaseEntity {
   totalRevenue: number;
   availableBalance: number;
   pendingBalance: number;
+  reservedBalance?: number;
   paidBalance: number;
+  reversedBalance?: number;
 }
 
 export type CommissionStatus =
@@ -906,4 +908,7 @@ export interface NexoDatabase {
   recentlyViewedIds: string[];
   searchHistory: string[];
   activePartnerReferralCode: string | null;
+  v11: import('./v11').V11DatabaseExtension;
 }
+
+export * from './v11';

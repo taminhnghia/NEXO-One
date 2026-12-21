@@ -1,5 +1,6 @@
-import { SCHEMA_VERSION, STORAGE_KEY } from '../config/brand';
+import { BACKUP_KEY, SCHEMA_VERSION, STORAGE_KEY } from '../config/brand';
 import { buildSeedDatabase } from '../data/seeds';
+import { buildV11Extension } from '../data/seeds/v11Seed';
 import type { NexoDatabase } from '../types';
 
 export interface DatabaseRepository {
@@ -10,12 +11,55 @@ export interface DatabaseRepository {
   importJson(raw: string): NexoDatabase;
 }
 
-function migrateDatabase(raw: Partial<NexoDatabase>): NexoDatabase {
+function migrateDatabase(raw: Partial<NexoDatabase>, backupCreated = false): NexoDatabase {
   const fresh = buildSeedDatabase();
-  // Safe shallow merge for forward migrations when schemaVersion evolves
+  const prevVersion = raw.schemaVersion || 1;
+  const partners = Array.isArray(raw.partners) && raw.partners.length ? raw.partners : fresh.partners;
+  const orders = Array.isArray(raw.orders) ? raw.orders : fresh.orders;
+  const projects = Array.isArray(raw.projects) ? raw.projects : fresh.projects;
+  const subscriptions = Array.isArray(raw.subscriptions) ? raw.subscriptions : fresh.subscriptions;
+  const products = Array.isArray(raw.products) && raw.products.length ? raw.products : fresh.products;
+
+  const v11 = raw.v11
+    ? {
+        ...buildV11Extension({
+          partners,
+          orders,
+          projects,
+          subscriptions,
+          productIds: products.map((p) => p.id),
+        }),
+        ...raw.v11,
+      }
+    : buildV11Extension({
+        partners,
+        orders,
+        projects,
+        subscriptions,
+        productIds: products.map((p) => p.id),
+      });
+
+  if (prevVersion < SCHEMA_VERSION) {
+    v11.migrationLog = [
+      ...(v11.migrationLog || []),
+      {
+        fromVersion: prevVersion,
+        toVersion: SCHEMA_VERSION,
+        migratedAt: new Date().toISOString(),
+        backupKey: backupCreated ? BACKUP_KEY : undefined,
+      },
+    ];
+  }
+
   return {
     ...fresh,
     ...raw,
+    partners: partners.map((p) => ({
+      ...p,
+      reservedBalance: p.reservedBalance ?? 0,
+      reversedBalance: p.reversedBalance ?? 0,
+    })),
+    v11,
     schemaVersion: SCHEMA_VERSION,
   } as NexoDatabase;
 }
@@ -35,8 +79,15 @@ export class LocalDemoRepository implements DatabaseRepository {
         this.save(seeded);
         return seeded;
       }
-      if ((parsed.schemaVersion || 0) < SCHEMA_VERSION) {
-        const migrated = migrateDatabase(parsed);
+      if ((parsed.schemaVersion || 0) < SCHEMA_VERSION || !parsed.v11) {
+        let backedUp = false;
+        try {
+          localStorage.setItem(BACKUP_KEY, raw);
+          backedUp = true;
+        } catch {
+          // ignore quota error
+        }
+        const migrated = migrateDatabase(parsed, backedUp);
         this.save(migrated);
         return migrated;
       }

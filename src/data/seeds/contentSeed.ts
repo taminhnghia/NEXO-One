@@ -71,7 +71,7 @@ export interface ToolMeta {
   code: string;
   slug: string;
   name: string;
-  category: 'Domain & Web' | 'Marketing' | 'Finance' | 'Brand & Design' | 'Operations';
+  category: 'Domain & Web' | 'Marketing' | 'Finance' | 'Brand & Design' | 'Operations' | 'Partner & Sales';
   description: string;
   isRealClientSide: boolean;
   note: string;
@@ -99,6 +99,16 @@ export const FREE_TOOLS_CATALOG: ToolMeta[] = [
   { code: 'T018', slug: 'marketing-content-calendar', name: 'Lập Lịch Nội dung Tháng', category: 'Marketing', description: 'Sinh nhanh khung lịch đăng bài theo tần suất và xuất CSV.', isRealClientSide: true, note: 'Xuất file CSV thực tế.', relatedServiceId: 'PRD-077' },
   { code: 'T019', slug: 'digital-transformation-assessment', name: 'Đánh giá Mức độ Chuyển đổi số', category: 'Operations', description: 'Trả lời 6 tiêu chí để nhận lộ trình ưu tiên phù hợp.', isRealClientSide: true, note: 'Rule-based Assessment dựa trên danh mục NEXO ONE.', relatedServiceId: 'PRD-051' },
   { code: 'T020', slug: 'digital-asset-manager', name: 'Quản lý Tài sản Số', category: 'Operations', description: 'Theo dõi tên miền, hosting, SSL, email và cảnh báo gia hạn.', isRealClientSide: true, note: 'Mở trực tiếp phân hệ Digital Assets trong Customer Portal.', relatedServiceId: 'PRD-104' },
+  { code: 'T021', slug: 'partner-commission-calculator', name: 'Tính Hoa hồng Đối tác', category: 'Partner & Sales', description: 'Ước tính thu nhập cộng tác viên, affiliate và đại lý theo tỷ lệ chuyển đổi và gia hạn.', isRealClientSide: true, note: 'Tính toán giả định trên trình duyệt; không cam kết thu nhập.', relatedServiceId: 'PRD-051' },
+  { code: 'T022', slug: 'project-profit-calculator', name: 'Tính Lợi nhuận Dự án', category: 'Finance', description: 'Tách bạch giá vốn, hoa hồng, chi phí trực tiếp và biên đóng góp dự án.', isRealClientSide: true, note: 'Chạy thực tế 100% trên trình duyệt.', relatedServiceId: 'PRD-031' },
+  { code: 'T023', slug: 'service-renewal-calculator', name: 'Tính Chi phí Gia hạn Dịch vụ', category: 'Finance', description: 'So sánh tổng chi phí và ưu đãi theo chu kỳ 1, 3, 6, 12, 24, 36, 60 tháng.', isRealClientSide: true, note: 'Chạy thực tế 100% trên trình duyệt.', relatedServiceId: 'PRD-011' },
+  { code: 'T024', slug: 'freelancer-rate-calculator', name: 'Tính Đơn giá Freelancer', category: 'Partner & Sales', description: 'Xác định đơn giá giờ/ngày mục tiêu theo thu nhập kỳ vọng và số ngày làm việc.', isRealClientSide: true, note: 'Chạy thực tế 100% trên trình duyệt.', relatedServiceId: 'PRD-031' },
+  { code: 'T025', slug: 'marketing-service-pricing', name: 'Định giá Dịch vụ Marketing', category: 'Marketing', description: 'Tách bạch phí quản trị nội dung/Ads và ngân sách quảng cáo thực chi.', isRealClientSide: true, note: 'Chạy thực tế 100% trên trình duyệt.', relatedServiceId: 'PRD-072' },
+  { code: 'T026', slug: 'website-maintenance-cost', name: 'Tính Chi phí Bảo trì Website', category: 'Domain & Web', description: 'Dự toán bảo trì định kỳ, backup, SSL và cập nhật kỹ thuật hàng năm.', isRealClientSide: true, note: 'Chạy thực tế 100% trên trình duyệt.', relatedServiceId: 'PRD-031' },
+  { code: 'T027', slug: 'agency-capacity-calculator', name: 'Tính Năng lực Đội ngũ Agency', category: 'Operations', description: 'Ước lượng số dự án tối đa/tháng theo nhân sự và giờ khả dụng.', isRealClientSide: true, note: 'Chạy thực tế 100% trên trình duyệt.', relatedServiceId: 'PRD-051' },
+  { code: 'T028', slug: 'saas-subscription-cost', name: 'Tính Chi phí Thuê bao SaaS', category: 'Finance', description: 'Tổng hợp chi phí phần mềm theo số user/tháng và tiết kiệm khi trả năm.', isRealClientSide: true, note: 'Chạy thực tế 100% trên trình duyệt.', relatedServiceId: 'PRD-051' },
+  { code: 'T029', slug: 'cloud-cost-comparison', name: 'So sánh Chi phí Cloud / VPS', category: 'Domain & Web', description: 'So sánh nhanh Shared Hosting, Cloud VPS và Dedicated Server theo quy mô tải.', isRealClientSide: true, note: 'Giá tham khảo Demo trên trình duyệt.', relatedServiceId: 'PRD-011' },
+  { code: 'T030', slug: 'digital-asset-cost-audit', name: 'Kiểm toán Chi phí Tài sản Số', category: 'Operations', description: 'Ước tính tổng chi phí duy trì tên miền, hosting, email, SSL và bản quyền/năm.', isRealClientSide: true, note: 'Chạy thực tế 100% trên trình duyệt.', relatedServiceId: 'PRD-104' },
 ];
 
 export const SEED_BLOG_POSTS: BlogPost[] = [

@@ -1,20 +1,22 @@
-# NEXO ONE V1.0 — Feature Status Matrix
+# NEXO ONE V1.1 — Feature Status Matrix
 
-| Module | Status | Mode | Notes |
-| --- | --- | --- | --- |
-| Public Website & 12-Category Catalog (120 items) | Implemented | Live UI / Local Seed | Dynamic filtering, Vietnamese diacritic-insensitive search, compare |
-| Service Type Engine & Dynamic Pricing | Implemented | Client Engine | Plans, add-ons, billing cycles, integer-safe VND math |
-| AI Solution Advisor & Solution Builder | Implemented | Rule-based Demo | Honest Demo labeling; no external LLM key required |
-| Domain Search | Implemented | Simulated Check | Clear notice that availability is mocked without Registrar API |
-| Marketplace, Cart, Coupons & Checkout | Implemented | Demo Checkout | Simulated success/failed/pending/cancelled outcomes |
-| Provisioning Engine (Sub, Project, Download, Commission) | Implemented | Local Repository | Triggered automatically on paid demo order |
-| Customer Portal & Multi-Organization Switcher | Implemented | Local Repository | Includes Digital Assets, Renewals, Projects, Marketing, Tickets |
-| Partner Portal & Idempotent Commissions | Implemented | Local Repository | Captures `?ref=` codes; supports payout request workflow |
-| Employee Workspace (CRM, Tickets, Kanban, Marketing) | Implemented | Local Repository | Internal notes, SLA indicators, approval workflow |
-| Admin Console & CMS Homepage Builder | Implemented | Local Repository | Draft/Publish syncs live to `/` |
-| 20 Free Business Tools | Implemented | Client Calculators | Runs instantaneously in browser |
-| A4 Printable Documents (PDF) | Implemented | Print View | Marked with explicit `DEMO` watermark |
-| Multilingual (VI/EN/ZH/JA) & Multicurrency | Implemented | Client Preferences | VND, USD, JPY, CNY |
-| Supabase / PostgreSQL / RLS | Blueprint Only | SQL Templates | Located in `database/migrations/` & `database/policies/` |
-| PayOS / VNPay / VietQR / Domain Registrar / Ads APIs | Planned | Mock Adapter | Honestly displayed as Disconnected/Demo |
-| Ecosystem Products (9 SaaS items) | Catalog Only | Planned / Beta / Coming Soon | No fake external URLs |
+| Module | Status | Mode |
+| --- | --- | --- |
+| Organization Isolation & `permissionService` | Implemented & Tested | Client Demo Simulation (needs backend RLS in prod) |
+| Month-end & Leap-year Date Service | Implemented & Tested | Pure Client Engine |
+| Quotation Conversion Guard (`pending_payment`) | Implemented – Not Yet Tested E2E UI | Local Repository |
+| Installment Payment Schedules (40/30/20/10) | Implemented & Tested (logic) | Demo Payment |
+| Renewal Center & Multi-year Cycles | Implemented & Tested (logic) | Demo Payment |
+| Real Scannable QR Generator (`qrcode` PNG/SVG) | Implemented | Browser Native |
+| 30 Free Business Tools (`T001`–`T030`) | Implemented | Browser Calculators (API tools labeled clearly) |
+| Partner Master Data (60 multi-role profiles, PT01–PT15) | Implemented & Tested (seed counts) | Demo Seed |
+| Public Partner Center & 9-Step Onboarding | Implemented | Demo Mode |
+| Partner Mini Store (`/p/:partnerSlug`) | Implemented | Demo Mode |
+| Lead Registration & Privacy-safe Duplicate Check | Implemented & Tested (logic) | Local Repository |
+| Commission Engine (Net Revenue / Gross Profit / Reversal) | Implemented & Tested | Local Repository |
+| Partner Wallet Ledger & Payout Reservation | Implemented & Tested (10M/8M/2M verified) | Internal Demo Ledger |
+| Service Job Board, Matching Engine & Work Orders | Implemented & Tested (matching logic) | Local Repository |
+| Dual Acceptance (Internal + Customer) | Implemented | Local Repository |
+| Suppliers, Purchase Orders & Project Profitability | Implemented & Tested (30M/19M/11M verified) | Local Repository |
+| Partner Academy Quizzes & Internal Demo Certs | Implemented | Demo Internal Certificate |
+| Real Payment Gateways / Bank Payout / Supabase RLS | Requires External Integration | Blueprint SQL in `database/migrations/` |

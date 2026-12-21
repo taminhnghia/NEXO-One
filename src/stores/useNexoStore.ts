@@ -444,7 +444,7 @@ export const useNexoStore = create<NexoStore>((set, get) => {
 
     placeDemoOrder: (params) => {
       const state = get();
-      const orgId = state.activeOrgId || 'ORG-ROAR';
+      const orgId = state.activeOrgId;
       const now = new Date().toISOString();
       const orderId = genId('ORD');
       const orderCode = `NXO-ORD-${1061 + state.db.orders.length}`;
@@ -715,10 +715,55 @@ export const useNexoStore = create<NexoStore>((set, get) => {
         o.orderStatus = nextStatus;
         if (nextStatus === 'refunded') {
           o.paymentStatus = 'refunded';
-          // Reverse any commissions tied to this order
+          const nowIso = new Date().toISOString();
+          // Reverse any commissions tied to this order & reconcile partner balances + immutable ledger
           d.commissions.forEach((c) => {
             if (c.orderId === o.id && c.commissionStatus !== 'Reversed') {
+              const prevStatus = c.commissionStatus;
               c.commissionStatus = 'Reversed';
+              c.updatedAt = nowIso;
+              const p = d.partners.find((pt) => pt.id === c.partnerId);
+              if (p) {
+                if (prevStatus === 'Pending') {
+                  p.pendingBalance = Math.max(0, p.pendingBalance - c.commissionAmount);
+                } else if (prevStatus === 'Approved' || prevStatus === 'Available') {
+                  p.availableBalance = Math.max(0, p.availableBalance - c.commissionAmount);
+                }
+                p.reversedBalance = (p.reversedBalance || 0) + c.commissionAmount;
+              }
+              const pp = d.v11.partnerProfiles.find((pt) => pt.linkedPartnerId === c.partnerId || pt.id === c.partnerId);
+              if (pp) {
+                if (prevStatus === 'Pending') {
+                  pp.pendingBalance = Math.max(0, pp.pendingBalance - c.commissionAmount);
+                } else if (prevStatus === 'Approved' || prevStatus === 'Available') {
+                  pp.availableBalance = Math.max(0, pp.availableBalance - c.commissionAmount);
+                } else if (prevStatus === 'Paid') {
+                  pp.adjustmentBalance -= c.commissionAmount;
+                }
+                pp.reversedBalance += c.commissionAmount;
+              }
+              const key = `COM_REV:${c.id}:${o.id}`;
+              if (!d.v11.partnerLedger.some((e) => e.idempotencyKey === key)) {
+                d.v11.partnerLedger = [
+                  {
+                    id: genId('LED'),
+                    transactionCode: `TX-REV-${c.code}`,
+                    partnerId: pp?.id || c.partnerId,
+                    sourceType: 'refund',
+                    sourceId: o.id,
+                    orderId: o.id,
+                    commissionId: c.id,
+                    entryType: prevStatus === 'Paid' ? 'clawback' : 'commission_reversed',
+                    amount: -c.commissionAmount,
+                    currency: 'VND',
+                    reference: `Đảo hoa hồng do hoàn tiền đơn ${o.code}`,
+                    idempotencyKey: key,
+                    createdAt: nowIso,
+                    createdBy: ROLE_DEFINITIONS[get().activeRole].label,
+                  },
+                  ...d.v11.partnerLedger,
+                ];
+              }
             }
           });
         } else if (nextStatus === 'paid') {
@@ -996,15 +1041,18 @@ export const useNexoStore = create<NexoStore>((set, get) => {
 
     createTicket: (t) => {
       const now = new Date().toISOString();
-      const orgId = get().activeOrgId || 'ORG-ROAR';
+      const orgId = get().activeOrgId;
+      if (!orgId) {
+        get().addToast({ type: 'error', title: 'Vui lòng chọn tổ chức hợp lệ trước khi tạo ticket.' });
+      }
       const org = get().db.organizations.find((o) => o.id === orgId);
       const slaHours = t.priority === 'Critical' ? 2 : t.priority === 'Urgent' ? 4 : t.priority === 'High' ? 8 : 24;
       const ticket: SupportTicket = {
         id: genId('TKT'),
         code: `TK-${5021 + get().db.tickets.length}`,
         organizationId: orgId,
-        customerName: org?.name || 'Khách hàng Demo',
-        customerEmail: org?.email || 'customer@example.com',
+        customerName: org?.name || 'Tài khoản chưa gán tổ chức',
+        customerEmail: org?.email || '',
         relatedService: t.relatedService,
         department: t.department,
         category: t.category,
@@ -1092,7 +1140,7 @@ export const useNexoStore = create<NexoStore>((set, get) => {
       const quote: Quotation = {
         id: genId('QT'),
         code: `BG-2026-${String(get().db.quotations.length + 1).padStart(3, '0')}`,
-        organizationId: get().activeOrgId || 'ORG-ROAR',
+        organizationId: get().activeOrgId,
         customerName: q.customerName,
         customerEmail: q.customerEmail,
         title: q.title,
@@ -1138,33 +1186,65 @@ export const useNexoStore = create<NexoStore>((set, get) => {
 
     convertQuotationToOrder: (quoteId) => {
       const q = get().db.quotations.find((x) => x.id === quoteId);
-      if (!q) return null;
-      const items: CartItem[] = q.items.map((it) => ({
-        id: genId('CI'),
-        productId: it.productId || 'PRD-031',
-        productCode: 'NXO-QT',
-        productName: it.name,
-        serviceType: it.billingCycle === 'project' ? 'PROJECT' : 'SAAS',
-        billingCycle: it.billingCycle,
-        quantity: it.quantity,
-        selectedConfig: {},
-        selectedAddonIds: [],
-        selectedAddons: [],
-        unitPrice: it.unitPrice,
-        setupFee: it.setupFee,
-        recurringUnitPrice: it.billingCycle === 'project' || it.billingCycle === 'one_time' ? 0 : it.unitPrice,
-        renewalPrice: it.billingCycle === 'project' || it.billingCycle === 'one_time' ? 0 : it.unitPrice,
-        requiresQuote: false,
-      }));
+      if (!q) {
+        get().addToast({ type: 'error', title: 'Không tìm thấy báo giá.' });
+        return null;
+      }
+      if (q.quoteStatus === 'converted' || q.orderId) {
+        get().addToast({ type: 'warning', title: `Báo giá ${q.code} đã được chuyển thành đơn hàng trước đó.` });
+        return null;
+      }
+      if (q.quoteStatus === 'rejected' || q.quoteStatus === 'cancelled') {
+        get().addToast({ type: 'error', title: `Không thể chuyển đổi báo giá ở trạng thái "${q.quoteStatus}".` });
+        return null;
+      }
+      if (q.validUntil && new Date(q.validUntil).getTime() < Date.now()) {
+        get().addToast({ type: 'error', title: `Báo giá ${q.code} đã hết hạn. Vui lòng duyệt lại trước khi chuyển đổi.` });
+        return null;
+      }
+      if (q.quoteStatus !== 'approved') {
+        get().addToast({ type: 'warning', title: `Báo giá ${q.code} cần được khách hàng duyệt (Approved) trước khi tạo đơn.` });
+        return null;
+      }
+      const missingProduct = q.items.find((it) => !it.productId || !get().db.products.some((p) => p.id === it.productId));
+      if (missingProduct) {
+        get().addToast({
+          type: 'error',
+          title: `Mục "${missingProduct.name}" chưa gắn Product ID hợp lệ. Vui lòng cập nhật báo giá trước khi tạo đơn.`,
+        });
+        return null;
+      }
+      const org = get().db.organizations.find((o) => o.id === q.organizationId);
+      const items: CartItem[] = q.items.map((it) => {
+        const prd = get().db.products.find((p) => p.id === it.productId)!;
+        return {
+          id: genId('CI'),
+          productId: prd.id,
+          productCode: prd.code,
+          productName: it.name,
+          serviceType: prd.serviceType,
+          billingCycle: it.billingCycle,
+          quantity: it.quantity,
+          selectedConfig: {},
+          selectedAddonIds: [],
+          selectedAddons: [],
+          unitPrice: it.unitPrice,
+          setupFee: it.setupFee,
+          recurringUnitPrice: it.billingCycle === 'project' || it.billingCycle === 'one_time' ? 0 : it.unitPrice,
+          renewalPrice: it.billingCycle === 'project' || it.billingCycle === 'one_time' ? 0 : it.unitPrice,
+          requiresQuote: false,
+        };
+      });
+      // P0 Fix: Create order in Pending Payment — NEVER auto-pay on quote conversion
       const order = get().placeDemoOrder({
         customerType: 'business',
         fullName: q.customerName,
         email: q.customerEmail,
-        phone: '0900000000',
-        companyName: q.customerName,
-        deploymentNotes: `Chuyển đổi từ báo giá ${q.code}`,
+        phone: org?.phone || '',
+        companyName: org?.name || q.customerName,
+        deploymentNotes: `Chuyển đổi từ báo giá ${q.code} (chờ thanh toán / đặt cọc)`,
         paymentMethod: 'demo_sim',
-        simulatedOutcome: 'success',
+        simulatedOutcome: 'pending',
         pricing: {
           subtotalFirstPayment: q.subtotal - q.items.reduce((s, i) => s + i.setupFee * i.quantity, 0),
           subtotalRecurring: 0,
@@ -1186,9 +1266,11 @@ export const useNexoStore = create<NexoStore>((set, get) => {
         if (qt) {
           qt.quoteStatus = 'converted';
           qt.orderId = order.id;
+          qt.updatedAt = new Date().toISOString();
         }
+        appendAudit(d, get().activeRole, 'QUOTE_CONVERTED_TO_PENDING_ORDER', 'quotation', quoteId, `${q.code} -> ${order.code} (pending_payment)`);
       });
-      get().addToast({ type: 'success', title: `Đã chuyển báo giá ${q.code} thành đơn hàng ${order.code}` });
+      get().addToast({ type: 'success', title: `Đã chuyển báo giá ${q.code} thành đơn ${order.code} (Chờ thanh toán)` });
       return order;
     },
 
@@ -1233,7 +1315,7 @@ export const useNexoStore = create<NexoStore>((set, get) => {
           {
             id: cusId,
             code: `CUS-${String(d.customers.length + 1).padStart(3, '0')}`,
-            organizationId: 'ORG-ROAR',
+            organizationId: get().activeOrgId,
             fullName: lead.name,
             companyName: lead.companyName,
             email: lead.email,
@@ -1307,7 +1389,8 @@ export const useNexoStore = create<NexoStore>((set, get) => {
 
     createPayoutRequest: (partnerId, amount, bankInfo) => {
       const partner = get().db.partners.find((p) => p.id === partnerId);
-      if (!partner || amount <= 0 || amount > partner.availableBalance) {
+      const amt = Math.round(amount);
+      if (!partner || amt <= 0 || amt > partner.availableBalance) {
         get().addToast({ type: 'error', title: 'Số tiền đối soát vượt quá số dư khả dụng.' });
         return null;
       }
@@ -1317,26 +1400,114 @@ export const useNexoStore = create<NexoStore>((set, get) => {
         code: `DOISOAT-${String(get().db.payoutRequests.length + 1).padStart(3, '0')}`,
         partnerId,
         partnerName: partner.name,
-        amount,
+        amount: amt,
         bankInfo,
         payoutStatus: 'pending',
-        note: 'Đề nghị đối soát Demo',
+        note: 'Đề nghị đối soát Demo (đã tạm giữ số dư)',
         status: 'active',
         createdAt: now,
         updatedAt: now,
         isDemo: true,
       };
       updateDb((d) => {
+        const p = d.partners.find((x) => x.id === partnerId);
+        if (!p || amt > p.availableBalance) return;
+        p.availableBalance -= amt;
+        p.reservedBalance = (p.reservedBalance || 0) + amt;
         d.payoutRequests = [req, ...d.payoutRequests];
+        const pp = d.v11.partnerProfiles.find((x) => x.linkedPartnerId === partnerId || x.id === partnerId);
+        if (pp) {
+          pp.availableBalance = Math.max(0, pp.availableBalance - amt);
+          pp.reservedBalance += amt;
+        }
+        d.v11.partnerLedger = [
+          {
+            id: genId('LED'),
+            transactionCode: `TX-${req.code}`,
+            partnerId: pp?.id || partnerId,
+            sourceType: 'payout',
+            sourceId: req.id,
+            entryType: 'payout_reserved',
+            amount: -amt,
+            currency: 'VND',
+            reference: `Tạm giữ số dư cho yêu cầu ${req.code}`,
+            idempotencyKey: `PAYOUT_RESERVE:${req.id}`,
+            createdAt: now,
+            createdBy: ROLE_DEFINITIONS[get().activeRole].label,
+          },
+          ...d.v11.partnerLedger,
+        ];
+        appendAudit(d, get().activeRole, 'PAYOUT_RESERVED', 'payout', req.id, `Tạm giữ ${amt.toLocaleString('vi-VN')} ₫ cho ${partner.name}`);
       });
-      get().addToast({ type: 'success', title: `Đã gửi yêu cầu đối soát ${req.code}` });
+      get().addToast({ type: 'success', title: `Đã gửi yêu cầu đối soát ${req.code} và tạm giữ số dư.` });
       return req;
     },
 
     updatePayoutStatus: (payoutId, next) => {
+      const now = new Date().toISOString();
       updateDb((d) => {
         const r = d.payoutRequests.find((x) => x.id === payoutId);
-        if (r) r.payoutStatus = next;
+        if (!r) return;
+        const prev = r.payoutStatus;
+        if (prev === next || prev === 'paid' || prev === 'rejected') return;
+        const p = d.partners.find((x) => x.id === r.partnerId);
+        const pp = d.v11.partnerProfiles.find((x) => x.linkedPartnerId === r.partnerId || x.id === r.partnerId);
+        if (next === 'paid') {
+          if (p) {
+            p.reservedBalance = Math.max(0, (p.reservedBalance || 0) - r.amount);
+            p.paidBalance += r.amount;
+          }
+          if (pp) {
+            pp.reservedBalance = Math.max(0, pp.reservedBalance - r.amount);
+            pp.paidBalance += r.amount;
+          }
+          d.v11.partnerLedger = [
+            {
+              id: genId('LED'),
+              transactionCode: `TX-PAID-${r.code}`,
+              partnerId: pp?.id || r.partnerId,
+              sourceType: 'payout',
+              sourceId: r.id,
+              entryType: 'payout_paid',
+              amount: -r.amount,
+              currency: 'VND',
+              reference: `Quyết toán Demo thành công ${r.code}`,
+              idempotencyKey: `PAYOUT_PAID:${r.id}`,
+              createdAt: now,
+              createdBy: ROLE_DEFINITIONS[get().activeRole].label,
+            },
+            ...d.v11.partnerLedger,
+          ];
+        } else if (next === 'rejected') {
+          if (p) {
+            p.reservedBalance = Math.max(0, (p.reservedBalance || 0) - r.amount);
+            p.availableBalance += r.amount;
+          }
+          if (pp) {
+            pp.reservedBalance = Math.max(0, pp.reservedBalance - r.amount);
+            pp.availableBalance += r.amount;
+          }
+          d.v11.partnerLedger = [
+            {
+              id: genId('LED'),
+              transactionCode: `TX-REL-${r.code}`,
+              partnerId: pp?.id || r.partnerId,
+              sourceType: 'payout',
+              sourceId: r.id,
+              entryType: 'payout_released',
+              amount: r.amount,
+              currency: 'VND',
+              reference: `Hoàn trả số dư khả dụng do từ chối ${r.code}`,
+              idempotencyKey: `PAYOUT_RELEASE:${r.id}`,
+              createdAt: now,
+              createdBy: ROLE_DEFINITIONS[get().activeRole].label,
+            },
+            ...d.v11.partnerLedger,
+          ];
+        }
+        r.payoutStatus = next;
+        r.updatedAt = now;
+        appendAudit(d, get().activeRole, `PAYOUT_${next.toUpperCase()}`, 'payout', r.id, `${prev} -> ${next}`);
       });
       get().addToast({ type: 'success', title: `Trạng thái đối soát: ${next}` });
     },

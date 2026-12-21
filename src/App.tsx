@@ -87,9 +87,23 @@ import {
   CustomerQuotationsPage,
   CustomerTicketsPage,
 } from './pages/customer/CustomerOpsPages';
+import { CustomerRenewalCenterPage } from './pages/customer/CustomerRenewalCenterPage';
 
-// Partner Portal
-import { PartnerDashboardPage } from './pages/partner/PartnerPortalPages';
+// Partner Portal & Public Partner Center (V1.1)
+import {
+  PartnerJobsAndWorkOrdersPage,
+  PartnerLeadsPage,
+  PartnerOverviewV11Page,
+  PartnerStoreAndTeamPage,
+  PartnerWalletV11Page,
+} from './pages/partner/PartnerNetworkPortalPages';
+import {
+  PartnerCenterPublicPage,
+  PartnerMiniStorePublicPage,
+  PartnerPublicDetailPage,
+  PartnerRegisterWizardPage,
+  ServicePartnerDirectoryPage,
+} from './pages/partner/PartnerPublicCenterPages';
 
 // Employee Workspace
 import {
@@ -118,6 +132,13 @@ import {
   AdminCustomersPage,
   CustomerOrganizationPage,
 } from './pages/admin/AdminDirectoryPages';
+import {
+  AdminCommissionRulesPage,
+  AdminPartnerApplicationsPage,
+  AdminPartnerDashboardPage,
+  AdminServiceNetworkPage,
+  AdminSuppliersProfitabilityPage,
+} from './pages/admin/AdminPartnerNetworkPages';
 
 const ACCOUNT_NAV: PortalNavItem[] = [
   { label: 'Tổng quan', to: '/account', icon: LayoutDashboard, end: true },
@@ -128,6 +149,7 @@ const ACCOUNT_NAV: PortalNavItem[] = [
   { label: 'Email doanh nghiệp', to: '/account/email', icon: Mail },
   { label: 'Bản quyền phần mềm', to: '/account/licenses', icon: KeyRound },
   { label: 'Tất cả thuê bao', to: '/account/subscriptions', icon: RefreshCw },
+  { label: 'Trung tâm Gia hạn', to: '/account/renewals', icon: RefreshCw },
   { label: 'Tài sản số & Gia hạn', to: '/account/assets', icon: Database },
   { label: 'Dự án triển khai', to: '/account/projects', icon: Briefcase },
   { label: 'Marketing & Duyệt bài', to: '/account/marketing', icon: Megaphone },
@@ -140,14 +162,20 @@ const ACCOUNT_NAV: PortalNavItem[] = [
 
 const PARTNER_NAV: PortalNavItem[] = [
   { label: 'Tổng quan đối tác', to: '/partner', icon: LayoutDashboard, end: true },
-  { label: 'Link giới thiệu', to: '/partner/links', icon: Globe },
-  { label: 'Hoa hồng', to: '/partner/commissions', icon: Award },
-  { label: 'Rút tiền', to: '/partner/payouts', icon: Wallet },
+  { label: 'Lead & Bảo vệ KH', to: '/partner/leads', icon: Users },
+  { label: 'Mini Store của tôi', to: '/partner/store', icon: Globe },
+  { label: 'Bảng việc (Job Board)', to: '/partner/jobs', icon: Briefcase },
+  { label: 'Work Orders & Bàn giao', to: '/partner/work-orders', icon: ClipboardList },
+  { label: 'Đội ngũ Agency', to: '/partner/team', icon: Users },
+  { label: 'Ví & Đối soát', to: '/partner/wallet', icon: Wallet },
+  { label: 'Học viện đối tác', to: '/partner/academy', icon: Award },
+  { label: 'Sales Kit', to: '/partner/sales-kit', icon: FileText },
 ];
 
 const WORKSPACE_NAV: PortalNavItem[] = [
   { label: 'Tổng quan vận hành', to: '/workspace', icon: LayoutDashboard, end: true },
   { label: 'CRM & Lead', to: '/workspace/crm', icon: TrendingUp },
+  { label: 'Job Board & Điều phối', to: '/workspace/job-board', icon: Briefcase },
   { label: 'Ticket hỗ trợ', to: '/workspace/tickets', icon: Headphones },
   { label: 'Công việc / Kanban', to: '/workspace/tasks', icon: ClipboardList },
   { label: 'Marketing Studio', to: '/workspace/marketing', icon: Megaphone },
@@ -155,11 +183,17 @@ const WORKSPACE_NAV: PortalNavItem[] = [
 
 const ADMIN_NAV: PortalNavItem[] = [
   { label: 'Điều hành tổng quan', to: '/admin', icon: LayoutDashboard, end: true },
-  { label: 'Đơn hàng & Trạng thái', to: '/admin/orders', icon: ShoppingBag },
+  { label: 'Đơn hàng & Đợt TT', to: '/admin/orders', icon: ShoppingBag },
   { label: 'Khách hàng & Tổ chức', to: '/admin/customers', icon: Users },
   { label: 'Danh mục 120 dịch vụ', to: '/admin/catalog', icon: Package },
   { label: 'Mã giảm giá', to: '/admin/coupons', icon: Tag },
-  { label: 'Đối tác & Hoa hồng', to: '/admin/partners', icon: Award },
+  { label: 'Partner Dashboard', to: '/admin/partner-dashboard', icon: TrendingUp },
+  { label: 'Hồ sơ đối tác', to: '/admin/partner-applications', icon: ClipboardList },
+  { label: 'Đối tác & Đối soát', to: '/admin/partners', icon: Award },
+  { label: 'Chính sách hoa hồng', to: '/admin/commission-rules', icon: Wallet },
+  { label: 'Service Network', to: '/admin/service-network', icon: Briefcase },
+  { label: 'Nhà cung cấp & PO', to: '/admin/suppliers', icon: Building2 },
+  { label: 'Lợi nhuận dự án', to: '/admin/profitability', icon: FileSpreadsheet },
   { label: 'CMS Trang chủ', to: '/admin/cms', icon: LayoutTemplate },
   { label: 'Nội dung & Tri thức', to: '/admin/content', icon: FileText },
   { label: 'Tích hợp API', to: '/admin/integrations', icon: Plug },
@@ -242,7 +276,28 @@ export function App() {
                 />
               }
             />
-            <Route path="/partners" element={<PartnersPublicPage />} />
+            <Route path="/partners" element={<PartnerCenterPublicPage />} />
+            <Route path="/partners/affiliate" element={<PartnerCenterPublicPage section="affiliate" />} />
+            <Route path="/partners/collaborators" element={<PartnerCenterPublicPage section="collaborators" />} />
+            <Route path="/partners/resellers" element={<PartnerCenterPublicPage section="resellers" />} />
+            <Route path="/partners/agencies" element={<PartnerCenterPublicPage section="agencies" />} />
+            <Route path="/partners/freelancers" element={<PartnerCenterPublicPage section="freelancers" />} />
+            <Route path="/partners/service-providers" element={<PartnerCenterPublicPage section="service-providers" />} />
+            <Route path="/partners/technology" element={<PartnerCenterPublicPage section="technology" />} />
+            <Route path="/partners/regional" element={<PartnerCenterPublicPage section="regional" />} />
+            <Route path="/partners/white-label" element={<PartnerCenterPublicPage section="white-label" />} />
+            <Route path="/partners/benefits" element={<PartnerCenterPublicPage />} />
+            <Route path="/partners/commission" element={<PartnerCenterPublicPage />} />
+            <Route path="/partners/academy" element={<PartnerCenterPublicPage section="academy" />} />
+            <Route path="/partners/register" element={<PartnerRegisterWizardPage />} />
+            <Route path="/partners/directory" element={<ServicePartnerDirectoryPage mode="all" />} />
+            <Route path="/p/:partnerSlug" element={<PartnerMiniStorePublicPage />} />
+            <Route path="/experts" element={<ServicePartnerDirectoryPage mode="experts" />} />
+            <Route path="/experts/:slug" element={<PartnerPublicDetailPage />} />
+            <Route path="/agencies" element={<ServicePartnerDirectoryPage mode="agencies" />} />
+            <Route path="/agencies/:slug" element={<PartnerPublicDetailPage />} />
+            <Route path="/service-providers" element={<ServicePartnerDirectoryPage mode="providers" />} />
+            <Route path="/service-providers/:slug" element={<PartnerPublicDetailPage />} />
             <Route path="/affiliate" element={<PartnersPublicPage />} />
             <Route
               path="/about"
@@ -312,6 +367,7 @@ export function App() {
             <Route path="email" element={<CustomerSubscriptionsPage filterType="email" title="Email doanh nghiệp" />} />
             <Route path="licenses" element={<CustomerSubscriptionsPage filterType="license" title="Bản quyền phần mềm" />} />
             <Route path="subscriptions" element={<CustomerSubscriptionsPage title="Tất cả thuê bao & Chu kỳ gia hạn" />} />
+            <Route path="renewals" element={<CustomerRenewalCenterPage />} />
             <Route path="assets" element={<CustomerAssetsPage />} />
             <Route path="projects" element={<CustomerProjectsPage />} />
             <Route path="marketing" element={<CustomerMarketingPage />} />
@@ -333,10 +389,22 @@ export function App() {
               />
             }
           >
-            <Route index element={<PartnerDashboardPage />} />
-            <Route path="links" element={<PartnerDashboardPage />} />
-            <Route path="commissions" element={<PartnerDashboardPage />} />
-            <Route path="payouts" element={<PartnerDashboardPage />} />
+            <Route index element={<PartnerOverviewV11Page />} />
+            <Route path="links" element={<PartnerOverviewV11Page />} />
+            <Route path="leads" element={<PartnerLeadsPage />} />
+            <Route path="store" element={<PartnerStoreAndTeamPage section="store" />} />
+            <Route path="opportunities" element={<PartnerJobsAndWorkOrdersPage tab="jobs" />} />
+            <Route path="jobs" element={<PartnerJobsAndWorkOrdersPage tab="jobs" />} />
+            <Route path="jobs/:id" element={<PartnerJobsAndWorkOrdersPage tab="jobs" />} />
+            <Route path="proposals" element={<PartnerJobsAndWorkOrdersPage tab="jobs" />} />
+            <Route path="work-orders" element={<PartnerJobsAndWorkOrdersPage tab="work-orders" />} />
+            <Route path="deliverables" element={<PartnerJobsAndWorkOrdersPage tab="work-orders" />} />
+            <Route path="team" element={<PartnerStoreAndTeamPage section="team" />} />
+            <Route path="wallet" element={<PartnerWalletV11Page />} />
+            <Route path="commissions" element={<PartnerWalletV11Page />} />
+            <Route path="payouts" element={<PartnerWalletV11Page />} />
+            <Route path="academy" element={<PartnerStoreAndTeamPage section="academy" />} />
+            <Route path="sales-kit" element={<PartnerStoreAndTeamPage section="sales-kit" />} />
           </Route>
 
           {/* Employee Workspace */}
@@ -352,6 +420,7 @@ export function App() {
           >
             <Route index element={<WorkspaceDashboardPage />} />
             <Route path="crm" element={<WorkspaceCrmPage />} />
+            <Route path="job-board" element={<AdminServiceNetworkPage />} />
             <Route path="tickets" element={<WorkspaceTicketsPage />} />
             <Route path="tasks" element={<WorkspaceTasksPage />} />
             <Route path="marketing" element={<WorkspaceMarketingPage />} />
@@ -373,7 +442,13 @@ export function App() {
             <Route path="customers" element={<AdminCustomersPage />} />
             <Route path="catalog" element={<AdminCatalogPage />} />
             <Route path="coupons" element={<AdminCouponsPage />} />
+            <Route path="partner-dashboard" element={<AdminPartnerDashboardPage />} />
+            <Route path="partner-applications" element={<AdminPartnerApplicationsPage />} />
             <Route path="partners" element={<AdminPartnersPage />} />
+            <Route path="commission-rules" element={<AdminCommissionRulesPage />} />
+            <Route path="service-network" element={<AdminServiceNetworkPage />} />
+            <Route path="suppliers" element={<AdminSuppliersProfitabilityPage tab="suppliers" />} />
+            <Route path="profitability" element={<AdminSuppliersProfitabilityPage tab="profitability" />} />
             <Route path="cms" element={<AdminCmsBuilderPage />} />
             <Route path="content" element={<AdminContentPage />} />
             <Route path="integrations" element={<AdminIntegrationsPage />} />

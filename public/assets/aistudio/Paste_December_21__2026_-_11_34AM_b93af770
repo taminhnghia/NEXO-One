@@ -1,0 +1,2480 @@
+PROJECT: NEXO ONE
+VERSION: V1.1
+RELEASE: BUSINESS OPERATIONS & PARTNER NETWORK
+
+Existing repository:
+https://github.com/taminhnghia/NEXO-One.git
+
+IMPORTANT:
+Đây là yêu cầu nâng cấp trực tiếp dự án NEXO ONE hiện có.
+
+Không tạo dự án mới.
+Không xây dựng lại từ đầu.
+Không thay đổi nhận diện thương hiệu hiện tại.
+Không xóa chức năng đang hoạt động.
+Không làm mất dữ liệu người dùng hiện có.
+
+========================================================
+01. OBJECTIVE
+========================================================
+
+Nâng cấp NEXO ONE V1.0 thành V1.1 với các mục tiêu:
+
+1. Hoàn thiện nghiệp vụ thương mại.
+2. Hoàn thiện quản trị đa doanh nghiệp.
+3. Hoàn thiện đơn hàng và thanh toán.
+4. Hoàn thiện gia hạn dịch vụ.
+5. Hoàn thiện quản lý báo giá và hợp đồng.
+6. Hoàn thiện quản lý nhà cung cấp và giá vốn.
+7. Xây dựng hệ thống cộng tác viên kinh doanh.
+8. Xây dựng hệ thống đối tác liên kết bán hàng.
+9. Xây dựng hệ thống đối tác cung cấp dịch vụ.
+10. Xây dựng mạng lưới Freelancer và Agency.
+11. Xây dựng hệ thống phân bổ dự án và công việc.
+12. Xây dựng Commission Engine hoàn chỉnh.
+13. Xây dựng Partner Wallet & Settlement.
+14. Hoàn thiện quản trị lợi nhuận.
+15. Nâng cấp giao diện và trải nghiệm người dùng.
+16. Kiểm thử toàn bộ luồng nghiệp vụ.
+
+NEXO ONE phải hỗ trợ hai mạng lưới độc lập
+nhưng có thể kết hợp:
+
+A. SALES PARTNER NETWORK.
+B. SERVICE DELIVERY NETWORK.
+
+Một cá nhân hoặc doanh nghiệp có thể đồng thời:
+
+- Là khách hàng.
+- Là cộng tác viên.
+- Là đại lý.
+- Là đối tác giới thiệu.
+- Là đối tác cung cấp dịch vụ.
+- Là nhà cung cấp.
+- Là người triển khai dự án.
+
+Không yêu cầu tạo nhiều tài khoản riêng biệt.
+
+========================================================
+02. AUDIT EXISTING SOURCE CODE
+========================================================
+
+Trước khi chỉnh sửa, đọc và đánh giá source code hiện tại.
+
+Ưu tiên kiểm tra:
+
+- src/App.tsx
+- src/stores/useNexoStore.ts
+- src/pages/customer/CustomerPortalPages.tsx
+- src/pages/customer/CustomerOpsPages.tsx
+- src/pages/partner/PartnerPortalPages.tsx
+- src/pages/workspace/WorkspacePages.tsx
+- src/pages/admin/AdminExecutivePages.tsx
+- src/pages/admin/AdminCatalogCmsPages.tsx
+- src/pages/admin/AdminDirectoryPages.tsx
+- src/pages/public/CartCheckoutPages.tsx
+- src/pages/public/ServiceDetailPage.tsx
+- src/pages/public/ToolsPages.tsx
+- docs/FEATURE_STATUS.md
+- package.json
+- Các types, repositories, services và seed data.
+
+Xác định:
+
+- Chức năng đã hoạt động.
+- Chức năng chỉ có giao diện.
+- Chức năng mô phỏng.
+- Logic thiếu.
+- Nút bấm chưa hoạt động.
+- Dữ liệu hardcode.
+- Quy trình chưa liên kết.
+- Dữ liệu không nhất quán.
+
+Tiếp tục sử dụng React, TypeScript, Vite,
+Tailwind CSS, Zustand và kiến trúc hiện tại.
+
+Giữ ứng dụng hoạt động trong Demo Mode.
+
+Không yêu cầu API Key, Supabase, tài khoản thanh toán
+hoặc dịch vụ trả phí để chạy thử.
+
+========================================================
+03. CRITICAL FIX – ORGANIZATION ISOLATION
+========================================================
+
+Khắc phục các điều kiện lọc dữ liệu cho phép
+hiển thị dữ liệu chéo doanh nghiệp.
+
+Kiểm tra và loại bỏ các fallback không hợp lệ như:
+
+- customerEmail.includes('customer@example.com')
+- activeOrgId || 'ORG-ROAR'
+- Fallback customer ID không thuộc người dùng hiện tại.
+- Hardcoded partner ID trong giao dịch.
+
+Mọi dữ liệu nghiệp vụ phải kiểm tra:
+
+- currentUserId.
+- activeOrganizationId.
+- membership.
+- permissions.
+- ownership.
+- assignedScope.
+
+Khi chưa chọn tổ chức hợp lệ, yêu cầu người dùng
+chọn tổ chức hoặc sử dụng tài khoản cá nhân hợp lệ.
+
+Kiểm tra cả quyền đọc và quyền thay đổi dữ liệu.
+
+Áp dụng cho:
+
+- Customers.
+- Quotations.
+- Contracts.
+- Orders.
+- Payments.
+- Invoices.
+- Subscriptions.
+- Assets.
+- Projects.
+- Marketing.
+- Tickets.
+- Partners.
+- Commissions.
+- Documents.
+- Notifications.
+- Downloads.
+
+Tạo Permission Service dùng chung.
+
+Demo Mode phải mô phỏng đúng phạm vi dữ liệu.
+
+Production phải thực thi quyền tại backend và database.
+
+========================================================
+04. QUOTATION & SALES ORDER MANAGEMENT
+========================================================
+
+Kiểm tra convertQuotationToOrder hiện tại.
+
+Loại bỏ logic tự động thanh toán thành công
+khi chuyển đổi từ báo giá.
+
+Không sử dụng Product ID mặc định cho sản phẩm
+không xác định.
+
+Không sử dụng thông tin khách hàng giả thay cho
+thông tin của báo giá.
+
+Quotation Status:
+
+- Draft.
+- Internal Review.
+- Sent.
+- Viewed.
+- Revision Requested.
+- Approved.
+- Rejected.
+- Expired.
+- Converted.
+- Cancelled.
+
+Quy trình:
+
+Lead
+→ Opportunity
+→ Requirement
+→ Quotation
+→ Customer Approval
+→ Contract
+→ Sales Order
+→ Payment Request
+→ Payment
+→ Service Delivery
+→ Acceptance.
+
+Cho phép tạo nhiều phiên bản báo giá.
+
+Lưu snapshot từng phiên bản:
+
+- Customer.
+- Organization.
+- Product.
+- Service Configuration.
+- Quantity.
+- Unit Price.
+- Setup Fee.
+- Discount.
+- Tax.
+- Cost.
+- Commission Rule Reference.
+- Total.
+- Valid Until.
+- Terms.
+- Approval History.
+
+Giá vốn và chính sách hoa hồng chỉ hiển thị
+cho nhân sự được phép.
+
+Chống chuyển đổi cùng báo giá thành nhiều đơn hàng
+do nhấn nút nhiều lần.
+
+Báo giá hết hạn cần duyệt lại trước khi chuyển đổi.
+
+Tạo đơn hàng với trạng thái Pending Payment
+hoặc trạng thái công nợ được phê duyệt.
+
+========================================================
+05. PAYMENT & INSTALLMENT MANAGEMENT
+========================================================
+
+Hỗ trợ:
+
+- Thanh toán toàn bộ.
+- Đặt cọc.
+- Thanh toán một phần.
+- Thanh toán nhiều đợt.
+- Thanh toán theo milestone.
+- Thanh toán theo hợp đồng.
+- Công nợ được duyệt.
+- Hoàn tiền một phần.
+- Hoàn tiền toàn bộ.
+- Hủy thanh toán.
+
+Payment Schedule:
+
+- Payment Milestone.
+- Due Date.
+- Percentage.
+- Expected Amount.
+- Received Amount.
+- Outstanding Amount.
+- Payment Method.
+- Payment Status.
+- Transaction Reference.
+
+Ví dụ hợp đồng Website:
+
+- 40% đặt cọc.
+- 30% duyệt giao diện.
+- 20% hoàn thành phát triển.
+- 10% nghiệm thu.
+
+Các tỷ lệ có thể cấu hình.
+
+Order Status và Payment Status phải độc lập.
+
+Không thay đổi đơn hàng thành Paid nếu chưa đủ
+giao dịch thanh toán hợp lệ.
+
+Cho phép cấu hình điều kiện bắt đầu triển khai:
+
+- Đã thanh toán đủ.
+- Đã đặt cọc đủ.
+- Công nợ được duyệt.
+- Admin phê duyệt ngoại lệ.
+
+Mọi thay đổi có audit log.
+
+Tất cả giao dịch V1.1 chạy Demo Payment.
+
+========================================================
+06. SUBSCRIPTIONS & RENEWALS
+========================================================
+
+Thay đổi logic gia hạn trực tiếp đang có.
+
+Tạo Renewal Center hoàn chỉnh.
+
+Quy trình:
+
+Chọn dịch vụ
+→ Xem chi phí gia hạn
+→ Chọn chu kỳ
+→ Chọn tùy chọn bổ sung
+→ Áp dụng voucher
+→ Xác nhận
+→ Tạo Renewal Order
+→ Thanh toán
+→ Cập nhật thời hạn
+→ Ghi lịch sử.
+
+Hỗ trợ:
+
+- Monthly.
+- Quarterly.
+- Semi-annually.
+- Annually.
+- Two Years.
+- Three Years.
+- Five Years.
+- Custom Period.
+
+Nếu dịch vụ còn hạn, cộng thời gian từ ngày hết hạn.
+
+Nếu đã hết hạn, tính theo chính sách của từng dịch vụ
+và nhà cung cấp.
+
+Xử lý chính xác ngày cuối tháng, năm nhuận,
+múi giờ và thời gian ân hạn.
+
+Thanh toán thất bại không được gia hạn.
+
+Không xử lý trùng cùng một giao dịch.
+
+Hỗ trợ gia hạn nhiều dịch vụ.
+
+Quản lý riêng:
+
+- Customer Expiry Date.
+- Supplier Expiry Date.
+- Customer Renewal Price.
+- Supplier Renewal Cost.
+- Renewal Gross Profit.
+- Renewal Commission.
+- Renewal Officer.
+
+Tự động tạo thông báo trong ứng dụng trước:
+
+90, 60, 30, 15, 7, 3 và 1 ngày.
+
+========================================================
+07. PARTNER MASTER DATA
+========================================================
+
+Nâng cấp Partner Management thành hệ thống quản lý
+đối tác đa vai trò.
+
+Partner Types:
+
+PT01 – Affiliate.
+PT02 – Referral Collaborator.
+PT03 – Sales Collaborator.
+PT04 – Sales Consultant.
+PT05 – Reseller.
+PT06 – Agency.
+PT07 – Freelancer.
+PT08 – Solution Partner.
+PT09 – Technology Partner.
+PT10 – Service Provider.
+PT11 – Supplier.
+PT12 – White Label Partner.
+PT13 – Strategic Partner.
+PT14 – Regional Partner.
+PT15 – Training Partner.
+
+Partner Entity Types:
+
+- Individual.
+- Household Business.
+- Company.
+- Organization.
+- Agency.
+- Independent Professional.
+
+Partner Profile:
+
+- Partner ID.
+- Partner Code.
+- Display Name.
+- Legal Name.
+- Avatar.
+- Company Logo.
+- Partner Types.
+- Representative.
+- Contact Information.
+- Email.
+- Phone.
+- Country.
+- Province.
+- District/Local Area.
+- Service Area.
+- Languages.
+- Website.
+- Introduction.
+- Experience.
+- Skills.
+- Industries.
+- Service Categories.
+- Sales Categories.
+- Portfolio.
+- Certifications.
+- Availability.
+- Capacity.
+- Pricing Model.
+- Price List.
+- Contract.
+- Account Manager.
+- Partner Level.
+- Approval Status.
+- Verification Status.
+- Performance Rating.
+- Join Date.
+- Expiry Date.
+- Notes.
+
+Tách thông tin công khai và thông tin nội bộ.
+
+Không đưa dữ liệu tài chính hoặc giấy tờ riêng tư
+vào hồ sơ công khai.
+
+Demo Mode sử dụng thông tin giả lập.
+
+Không yêu cầu người dùng tải giấy tờ thật
+hoặc nhập tài khoản ngân hàng thật trong demo.
+
+========================================================
+08. PUBLIC PARTNER CENTER
+========================================================
+
+Tạo trang công khai tuyển dụng và phát triển đối tác.
+
+Routes:
+
+/partners
+/partners/affiliate
+/partners/collaborators
+/partners/resellers
+/partners/agencies
+/partners/freelancers
+/partners/service-providers
+/partners/technology
+/partners/regional
+/partners/white-label
+/partners/benefits
+/partners/commission
+/partners/academy
+/partners/register
+/partners/directory
+
+Headline:
+
+Cùng NEXO ONE kiến tạo cơ hội kinh doanh.
+
+Subheadline:
+
+Kết nối khách hàng, cung cấp giải pháp,
+phát triển dịch vụ và tạo nguồn thu nhập
+từ hệ sinh thái công nghệ.
+
+CTA:
+
+- Trở thành cộng tác viên.
+- Đăng ký đối tác bán hàng.
+- Đăng ký cung cấp dịch vụ.
+- Trở thành đại lý.
+- Tìm đối tác triển khai.
+
+Nội dung:
+
+- Quyền lợi từng loại đối tác.
+- Điều kiện tham gia.
+- Sản phẩm được phép phân phối.
+- Chính sách hoa hồng.
+- Cách thức đối soát.
+- Quy trình hợp tác.
+- Công cụ hỗ trợ.
+- FAQ.
+- Biểu mẫu đăng ký.
+
+Tạo Partner Income Calculator.
+
+Người dùng nhập:
+
+- Nhóm dịch vụ.
+- Giá trị trung bình.
+- Số khách hàng.
+- Tỷ lệ chuyển đổi.
+- Tỷ lệ hoa hồng.
+- Tỷ lệ gia hạn.
+
+Hiển thị thu nhập dự kiến với giả định rõ ràng.
+
+Không cam kết mức thu nhập.
+
+========================================================
+09. PARTNER ONBOARDING
+========================================================
+
+Tạo đăng ký đối tác nhiều bước:
+
+STEP 1. Chọn hình thức hợp tác.
+STEP 2. Thông tin cá nhân hoặc doanh nghiệp.
+STEP 3. Lĩnh vực chuyên môn.
+STEP 4. Sản phẩm muốn bán.
+STEP 5. Dịch vụ muốn cung cấp.
+STEP 6. Khu vực hoạt động.
+STEP 7. Hồ sơ năng lực.
+STEP 8. Xác nhận điều khoản.
+STEP 9. Gửi đăng ký.
+
+Cho phép chọn nhiều hình thức hợp tác.
+
+Application Status:
+
+- Draft.
+- Submitted.
+- Under Review.
+- Additional Information Required.
+- Interview.
+- Approved.
+- Rejected.
+- Suspended.
+- Terminated.
+
+Admin có thể:
+
+- Phân công người thẩm định.
+- Yêu cầu bổ sung.
+- Ghi chú nội bộ.
+- Duyệt từng vai trò riêng biệt.
+- Duyệt nhóm sản phẩm được bán.
+- Duyệt nhóm dịch vụ được cung cấp.
+- Gán chính sách hoa hồng.
+- Gán cấp độ.
+- Gán người quản lý.
+- Tạo hợp đồng hợp tác.
+- Kích hoạt tài khoản đối tác.
+
+========================================================
+10. PARTNER PORTAL
+========================================================
+
+Xây dựng Partner Portal chuyên nghiệp.
+
+Dashboard theo vai trò đã phê duyệt.
+
+SIDEBAR:
+
+01. Tổng quan.
+02. Hồ sơ đối tác.
+03. Sản phẩm được bán.
+04. Bảng giá đối tác.
+05. Công cụ bán hàng.
+06. Link giới thiệu.
+07. Mã giới thiệu.
+08. QR giới thiệu.
+09. Khách hàng tiềm năng.
+10. Khách hàng của tôi.
+11. Cơ hội bán hàng.
+12. Báo giá.
+13. Đơn hàng.
+14. Hợp đồng.
+15. Dịch vụ gia hạn.
+16. Dự án được mời.
+17. Công việc đang thực hiện.
+18. Dịch vụ của tôi.
+19. Hồ sơ năng lực.
+20. Hoa hồng.
+21. Thu nhập dịch vụ.
+22. Số dư và giao dịch.
+23. Đối soát.
+24. Yêu cầu thanh toán.
+25. Tài liệu bán hàng.
+26. Đào tạo.
+27. Chứng nhận.
+28. Hỗ trợ.
+29. Thông báo.
+30. Cài đặt.
+
+Chỉ hiển thị chức năng phù hợp với vai trò.
+
+Có chế độ chuyển đổi:
+
+- Sales Partner.
+- Service Partner.
+- Agency.
+- Reseller.
+
+========================================================
+11. SALES COLLABORATOR MODEL
+========================================================
+
+Xây dựng mô hình cộng tác viên kinh doanh.
+
+Cộng tác viên có thể:
+
+- Xem danh mục sản phẩm được bán.
+- Xem giá bán đề xuất.
+- Xem hoa hồng dự kiến.
+- Tạo link giới thiệu.
+- Tạo QR giới thiệu.
+- Chia sẻ sản phẩm.
+- Tạo landing page cá nhân.
+- Đăng ký khách hàng tiềm năng.
+- Tạo yêu cầu tư vấn.
+- Tạo báo giá trong phạm vi được phép.
+- Nhờ nhân viên NEXO ONE hỗ trợ chốt đơn.
+- Theo dõi trạng thái cơ hội.
+- Theo dõi đơn hàng.
+- Theo dõi gia hạn.
+- Theo dõi hoa hồng.
+
+Cho phép hai hình thức bán hàng:
+
+A. Cộng tác viên giới thiệu khách hàng,
+NEXO ONE tư vấn và chốt đơn.
+
+B. Cộng tác viên trực tiếp tư vấn và bán hàng,
+NEXO ONE tiếp nhận đơn và triển khai.
+
+Mỗi hình thức có chính sách hoa hồng riêng.
+
+Tạo chức năng yêu cầu Sales Support.
+
+Cho phép cộng tác viên đặt lịch tư vấn chung với
+chuyên gia kỹ thuật và khách hàng.
+
+========================================================
+12. PARTNER LEAD REGISTRATION
+========================================================
+
+Tạo hệ thống bảo vệ khách hàng do đối tác giới thiệu.
+
+Lead Information:
+
+- Lead Code.
+- Partner.
+- Customer Type.
+- Customer Name.
+- Company.
+- Contact Person.
+- Email.
+- Phone.
+- Website.
+- Interested Services.
+- Estimated Budget.
+- Expected Closing Date.
+- Lead Source.
+- Customer Consent.
+- Notes.
+
+Quy trình:
+
+Đối tác đăng ký Lead
+→ Kiểm tra trùng
+→ Sales Manager xét duyệt
+→ Xác nhận quyền hưởng hoa hồng
+→ Phân công tư vấn
+→ Tạo cơ hội
+→ Báo giá
+→ Đơn hàng
+→ Hoa hồng.
+
+Duplicate Detection:
+
+- Normalized email.
+- Normalized phone.
+- Tax ID khi phù hợp.
+- Company name.
+- Website domain.
+
+Không tiết lộ thông tin khách hàng của đối tác khác
+khi phát hiện trùng.
+
+Cho phép cấu hình thời hạn bảo vệ Lead:
+
+- 30 ngày.
+- 60 ngày.
+- 90 ngày.
+- 180 ngày.
+- Custom.
+
+Nếu có tranh chấp:
+
+- Tạo Lead Dispute.
+- Lưu lịch sử.
+- Đính kèm bằng chứng.
+- Sales Manager xử lý.
+- Ghi quyết định và lý do.
+- Audit Log.
+
+Không tự động chia hoa hồng cho nhiều đối tác
+khi chưa có quy tắc được phê duyệt.
+
+========================================================
+13. AFFILIATE & REFERRAL ENGINE
+========================================================
+
+Mỗi đối tác có:
+
+- Unique Referral Code.
+- Referral URL.
+- Product Referral Links.
+- Campaign Links.
+- Landing Page Links.
+- QR Codes.
+- Coupon Codes.
+
+Tracking:
+
+- Unique Clicks.
+- Visitors.
+- Registered Leads.
+- Qualified Leads.
+- Orders.
+- Paid Orders.
+- Conversion Rate.
+- Revenue.
+- Commission.
+- Refunds.
+
+Attribution Rules:
+
+- First Click.
+- Last Eligible Click.
+- Registered Lead.
+- Manual Assignment.
+- Approved Deal Registration.
+
+Attribution Window:
+
+- 7 days.
+- 30 days.
+- 60 days.
+- 90 days.
+- Custom.
+
+Ưu tiên Deal Registration đã được phê duyệt
+theo chính sách cấu hình.
+
+Không cho phép mã giới thiệu mới ghi đè
+quyền lợi hợp lệ một cách âm thầm.
+
+Quản lý:
+
+- Self-referral restrictions.
+- Duplicate attribution.
+- Expired links.
+- Inactive partners.
+- Refunded orders.
+- Invalid transactions.
+- Consent preferences.
+
+V1.1 sử dụng tracking nội bộ trong Demo Mode.
+
+Chuẩn bị chuyển đổi sang server-side tracking
+khi triển khai production.
+
+========================================================
+14. PARTNER MINI STORE
+========================================================
+
+Xây dựng cửa hàng cá nhân cho đối tác được phê duyệt.
+
+Route:
+
+/p/:partnerSlug
+
+Mỗi đối tác có thể:
+
+- Chọn ảnh đại diện.
+- Chọn ảnh bìa.
+- Giới thiệu cá nhân.
+- Giới thiệu doanh nghiệp.
+- Chọn sản phẩm nổi bật.
+- Chọn dịch vụ có quyền phân phối.
+- Chọn danh mục ưu tiên.
+- Tạo nội dung giới thiệu.
+- Đặt nút liên hệ.
+- Tạo form tư vấn.
+- Chia sẻ QR.
+- Chia sẻ link.
+- Xem thống kê truy cập.
+- Xem doanh thu và chuyển đổi của mình.
+
+Khách hàng có thể:
+
+- Xem sản phẩm.
+- Xem thông tin đối tác.
+- Yêu cầu tư vấn.
+- Chọn dịch vụ.
+- Đặt hàng.
+- Nhận hỗ trợ.
+
+Đơn hàng từ Mini Store gắn thông tin đối tác
+và quy tắc ghi nhận hoa hồng.
+
+Giá bán phải tuân thủ chính sách được phê duyệt.
+
+Không cho phép đối tác tự công bố thông tin
+chứng nhận chưa được xác thực.
+
+========================================================
+15. PARTNER LEVELS & PERFORMANCE
+========================================================
+
+Tạo các cấp độ đối tác:
+
+- Registered.
+- Bronze.
+- Silver.
+- Gold.
+- Platinum.
+- Diamond.
+- Strategic.
+
+Tiêu chí cấu hình:
+
+- Doanh thu đã đủ điều kiện.
+- Số khách hàng mới.
+- Số khách hàng đang hoạt động.
+- Tỷ lệ gia hạn.
+- Tỷ lệ hoàn tiền.
+- Mức độ hài lòng.
+- Chất lượng triển khai.
+- Chứng nhận chuyên môn.
+- Thời gian hợp tác.
+
+Đánh giá theo:
+
+- Monthly.
+- Quarterly.
+- Annually.
+- Rolling 12 Months.
+
+Cấp độ có thể ảnh hưởng:
+
+- Discount.
+- Commission.
+- Partner Price.
+- Training Access.
+- Marketing Support.
+- Lead Allocation.
+- Project Allocation.
+
+Không sử dụng số lượng người tuyển dụng làm căn cứ
+tự động phát sinh hoa hồng.
+
+Không xây dựng cơ chế trả thưởng theo nhiều tầng tuyển người.
+
+Hoa hồng phát sinh từ hoạt động bán hàng
+và cung cấp dịch vụ thực tế đủ điều kiện.
+
+========================================================
+16. COMMISSION ENGINE
+========================================================
+
+Xây dựng Commission Engine độc lập.
+
+Commission Types:
+
+- Fixed Amount.
+- Percentage of Net Revenue.
+- Percentage of Gross Profit.
+- First Purchase.
+- Recurring.
+- Renewal.
+- Upgrade.
+- Cross-sell.
+- Milestone-based.
+- Split Commission.
+- Performance Bonus.
+
+Commission Rules:
+
+- Product.
+- Category.
+- Service Type.
+- Partner Type.
+- Partner Level.
+- Customer Segment.
+- Campaign.
+- Contract.
+- Sales Channel.
+- Effective Date.
+- Expiration Date.
+- Maximum Amount.
+- Minimum Gross Margin.
+- Holding Period.
+- Refund Period.
+
+Commission Base mặc định:
+
+Doanh thu đủ điều kiện đã thu
+trừ giảm giá, hoàn tiền và các khoản loại trừ
+theo chính sách.
+
+Thuế và ngân sách quảng cáo thực chi không tự động
+được tính vào cơ sở hoa hồng.
+
+Nếu tính trên lợi nhuận gộp, phải sử dụng
+giá vốn đã được ghi nhận.
+
+Lưu snapshot chính sách tại thời điểm giao dịch.
+
+Không thay đổi hoa hồng cũ khi Admin sửa chính sách mới.
+
+Commission Status:
+
+- Estimated.
+- Pending.
+- Approved.
+- Available.
+- On Hold.
+- Paid.
+- Partially Reversed.
+- Reversed.
+- Cancelled.
+
+Hỗ trợ:
+
+- Partial Payment.
+- Partial Refund.
+- Full Refund.
+- Cancellation.
+- Upgrade.
+- Downgrade.
+- Subscription Renewal.
+- Split Commission.
+
+Hỗ trợ chia hoa hồng giữa:
+
+- Người giới thiệu.
+- Người tư vấn.
+- Người chốt đơn.
+- Đối tác triển khai khi có hợp đồng phù hợp.
+
+Tổng số tiền phân bổ phải nằm trong hạn mức
+ngân sách hoa hồng của giao dịch.
+
+Không tính trùng hoa hồng khi xử lý lại
+cùng payment event.
+
+========================================================
+17. DEMO COMMISSION RULES
+========================================================
+
+Tạo chính sách minh họa:
+
+Domain:
+New 5%.
+Renewal 3%.
+
+Hosting:
+New 20%.
+Renewal 10%.
+
+Cloud & VPS:
+New 15%.
+Renewal 8%.
+
+Email:
+New 10%.
+Renewal 5%.
+
+Website:
+New 15%.
+Renewal 5%.
+
+Web App:
+New 10%.
+Renewal 5%.
+
+NEXO ERP:
+New 20%.
+Renewal 10%.
+
+VinaOffice:
+New 20%.
+Renewal 10%.
+
+Marketing:
+New 10%.
+Recurring 5%.
+
+Branding:
+New 15%.
+
+AI & Automation:
+New 15%.
+Renewal 10%.
+
+Owned Digital Products:
+New 30%.
+
+Các giá trị trên là dữ liệu Demo.
+
+Cho phép Admin chỉnh sửa toàn bộ.
+
+Tạo Commission Simulator để nhân viên và đối tác
+ước tính thu nhập theo đơn hàng.
+
+Áp dụng giới hạn lợi nhuận tối thiểu theo cấu hình.
+
+========================================================
+18. PARTNER WALLET & SETTLEMENT
+========================================================
+
+Nâng cấp hệ thống số dư đối tác.
+
+Đây là sổ theo dõi thu nhập và công nợ nội bộ,
+không phải ví điện tử lưu giữ tiền của khách hàng.
+
+Ledger Accounts:
+
+- Pending Balance.
+- Available Balance.
+- Reserved Balance.
+- Paid Balance.
+- Reversed Balance.
+- Adjustment Balance.
+
+Ledger Entry:
+
+- Transaction ID.
+- Partner ID.
+- Source Type.
+- Source ID.
+- Order ID.
+- Payment ID.
+- Commission ID.
+- Work Order ID.
+- Amount.
+- Currency.
+- Entry Type.
+- Reference.
+- Created At.
+- Created By.
+- Approval.
+- Reversal Reference.
+
+Không chỉnh sửa hoặc xóa trực tiếp giao dịch
+đã được ghi sổ.
+
+Sử dụng giao dịch điều chỉnh hoặc đảo giao dịch.
+
+Khi đối tác yêu cầu thanh toán:
+
+Available Balance giảm.
+Reserved Balance tăng.
+
+Khi bị từ chối hoặc hủy yêu cầu:
+
+Reserved Balance giảm.
+Available Balance tăng.
+
+Khi thanh toán thành công:
+
+Reserved Balance giảm.
+Paid Balance tăng.
+
+Không cho phép tổng yêu cầu vượt quá số dư khả dụng.
+
+Không cho phép thanh toán hai lần.
+
+Khi hoàn tiền đơn hàng:
+
+- Đảo hoa hồng chưa thanh toán.
+- Điều chỉnh khoản đang giữ.
+- Tạo khoản cần thu hồi nếu hoa hồng đã trả.
+- Lưu lịch sử đầy đủ.
+- Không tự ý xóa khoản chênh lệch.
+
+Payout Workflow:
+
+Requested
+→ Under Review
+→ Approved
+→ Processing
+→ Paid.
+
+Alternative status:
+
+- Rejected.
+- Cancelled.
+- Failed.
+
+Hỗ trợ đối soát:
+
+- Hằng tuần.
+- Hai tuần.
+- Hằng tháng.
+- Theo hợp đồng.
+
+Tạo Settlement Statement và xuất PDF/CSV.
+
+========================================================
+19. SERVICE DELIVERY NETWORK
+========================================================
+
+Xây dựng mạng lưới đối tác thực hiện dịch vụ.
+
+Nhóm chuyên môn:
+
+01. Website Developer.
+02. Frontend Developer.
+03. Backend Developer.
+04. Mobile Developer.
+05. UI/UX Designer.
+06. Graphic Designer.
+07. Branding Specialist.
+08. Content Writer.
+09. Copywriter.
+10. SEO Specialist.
+11. Facebook Ads Specialist.
+12. Google Ads Specialist.
+13. TikTok Specialist.
+14. Photographer.
+15. Videographer.
+16. Video Editor.
+17. Motion Designer.
+18. AI Specialist.
+19. Automation Specialist.
+20. ERP Consultant.
+21. ERP Implementer.
+22. IT Support.
+23. Cloud Engineer.
+24. Data Analyst.
+25. Business Analyst.
+26. Project Manager.
+27. Trainer.
+28. Translator.
+29. E-commerce Operator.
+30. Livestream Specialist.
+
+Cho phép Admin mở rộng danh mục nghề nghiệp.
+
+Mỗi Freelancer hoặc Agency có:
+
+- Skills.
+- Experience.
+- Portfolio.
+- Service Area.
+- Languages.
+- Rate Card.
+- Hourly Rate.
+- Daily Rate.
+- Project Rate.
+- Availability.
+- Working Capacity.
+- Current Workload.
+- Delivery Time.
+- Certifications.
+- Quality Rating.
+- On-time Delivery Rate.
+- Revision Rate.
+- Completed Projects.
+
+========================================================
+20. SERVICE PARTNER DIRECTORY
+========================================================
+
+Tạo danh bạ đối tác công khai theo cơ chế tự nguyện.
+
+Routes:
+
+/experts
+/experts/:slug
+/agencies
+/agencies/:slug
+/service-providers
+/service-providers/:slug
+
+Bộ lọc:
+
+- Lĩnh vực.
+- Kỹ năng.
+- Ngành nghề.
+- Tỉnh thành.
+- Khu vực.
+- Ngôn ngữ.
+- Kinh nghiệm.
+- Giá.
+- Lịch trống.
+- Remote.
+- On-site.
+- Rating.
+- Verified Status.
+
+Trang chi tiết đối tác gồm:
+
+- Giới thiệu.
+- Hồ sơ năng lực.
+- Dịch vụ.
+- Kỹ năng.
+- Portfolio.
+- Chứng nhận đã xác minh.
+- Đánh giá hợp lệ.
+- Khu vực triển khai.
+- Phương thức làm việc.
+- Gói dịch vụ.
+- Yêu cầu báo giá.
+- Đề nghị hợp tác.
+
+Cho phép đối tác chọn:
+
+- Public Profile.
+- Private Partner.
+- Internal Delivery Partner.
+
+Chỉ công khai thông tin được đối tác đồng ý
+và được quản trị phê duyệt.
+
+========================================================
+21. JOB & PROJECT MARKETPLACE
+========================================================
+
+Xây dựng trung tâm phân bổ công việc.
+
+Routes:
+
+/partner/opportunities
+/partner/jobs
+/partner/jobs/:id
+/partner/proposals
+/partner/work-orders
+/partner/deliverables
+/workspace/job-board
+/admin/service-network
+
+Mỗi công việc có:
+
+- Job ID.
+- Project ID.
+- Service Category.
+- Title.
+- Description.
+- Required Skills.
+- Scope of Work.
+- Deliverables.
+- Budget Range.
+- Deadline.
+- Work Location.
+- Remote/On-site.
+- Required Experience.
+- Revision Limit.
+- Acceptance Criteria.
+- Confidentiality.
+- Assigned Project Manager.
+- Job Status.
+
+Hình thức phân bổ:
+
+1. Direct Assignment.
+2. Invite Selected Partners.
+3. Approved Partner Job Board.
+4. Request for Quotation.
+5. Rule-based Recommendation.
+
+Không công khai toàn bộ dữ liệu khách hàng
+cho các đối tác chưa được giao việc.
+
+Cho phép Freelancer và Agency:
+
+- Xem công việc phù hợp.
+- Nhận lời mời.
+- Gửi đề xuất.
+- Báo giá.
+- Đề xuất thời gian.
+- Đính kèm portfolio.
+- Đặt câu hỏi.
+- Nhận hoặc từ chối công việc.
+
+========================================================
+22. PARTNER MATCHING ENGINE
+========================================================
+
+Xây dựng cơ chế gợi ý đối tác phù hợp.
+
+Tiêu chí minh họa:
+
+- Skill Match: 30%.
+- Relevant Experience: 15%.
+- Quality Rating: 15%.
+- Availability: 15%.
+- Budget Match: 10%.
+- On-time Delivery: 10%.
+- Location & Language: 5%.
+
+Admin có thể cấu hình trọng số.
+
+Hiển thị lý do từng đề xuất.
+
+Cho phép so sánh nhiều đối tác:
+
+- Chi phí.
+- Năng lực.
+- Thời gian.
+- Lịch sử triển khai.
+- Chất lượng.
+- Khối lượng công việc hiện tại.
+
+Không tự động giao dự án nếu chưa có
+quy tắc ủy quyền phù hợp.
+
+Project Manager có quyền duyệt kết quả cuối cùng.
+
+========================================================
+23. WORK ORDER MANAGEMENT
+========================================================
+
+Một Customer Project có thể phát sinh nhiều Work Orders
+cho nhiều đối tác khác nhau.
+
+Ví dụ:
+
+Dự án Website thương mại điện tử:
+
+- WO01. Phân tích nghiệp vụ.
+- WO02. Thiết kế UI/UX.
+- WO03. Frontend.
+- WO04. Backend.
+- WO05. Sản xuất nội dung.
+- WO06. SEO Setup.
+- WO07. QA Testing.
+- WO08. Đào tạo và bàn giao.
+
+Mỗi Work Order có:
+
+- Service Partner.
+- Scope.
+- Deliverables.
+- Estimated Cost.
+- Agreed Cost.
+- Start Date.
+- Deadline.
+- Milestones.
+- Dependencies.
+- Attachments.
+- Comments.
+- Acceptance Criteria.
+- Payment Terms.
+- Warranty.
+- Revision History.
+
+Workflow:
+
+Draft
+→ Offered
+→ Accepted
+→ In Progress
+→ Submitted
+→ Internal Review
+→ Revision
+→ Approved
+→ Completed
+→ Payment Eligible
+→ Settled.
+
+Không cho đối tác xem giá bán cho khách hàng,
+giá vốn của đối tác khác hoặc lợi nhuận nội bộ
+nếu không được cấp quyền.
+
+========================================================
+24. SERVICE DELIVERY & ACCEPTANCE
+========================================================
+
+Đối tác có thể:
+
+- Cập nhật tiến độ.
+- Gửi bản nháp.
+- Upload sản phẩm bàn giao mẫu.
+- Gửi link preview.
+- Tạo phiên bản.
+- Nhận phản hồi.
+- Gửi lại bản chỉnh sửa.
+- Yêu cầu nghiệm thu.
+
+NEXO ONE quản lý hai cấp nghiệm thu:
+
+A. Internal Acceptance.
+B. Customer Acceptance.
+
+Quy trình:
+
+Đối tác bàn giao
+→ NEXO ONE kiểm tra
+→ Yêu cầu chỉnh sửa nếu cần
+→ Gửi khách hàng
+→ Khách hàng duyệt
+→ Hoàn thành milestone
+→ Ghi nhận chi phí đủ điều kiện thanh toán.
+
+Cho phép cấu hình hợp đồng quy định thời điểm
+đối tác được thanh toán.
+
+Lưu lịch sử phiên bản, ngày giờ,
+người duyệt và nội dung phản hồi.
+
+Tạo Dispute Management cho các trường hợp:
+
+- Trễ hạn.
+- Sai phạm vi.
+- Chất lượng chưa đạt.
+- Yêu cầu phát sinh.
+- Tranh chấp chi phí.
+- Hủy dự án.
+
+========================================================
+25. SERVICE PARTNER INCOME
+========================================================
+
+Phân biệt hai loại thu nhập:
+
+A. Sales Commission.
+B. Service Delivery Income.
+
+Một đối tác có thể hưởng cả hai khi hợp đồng cho phép.
+
+Không tính trùng cùng một khoản chi phí.
+
+Service Payment Types:
+
+- Fixed Project Fee.
+- Hourly Rate.
+- Daily Rate.
+- Per Deliverable.
+- Per Milestone.
+- Monthly Retainer.
+- Revenue Share theo hợp đồng.
+
+Ví dụ:
+
+Một Freelancer sản xuất:
+
+- 12 bài viết.
+- 12 hình ảnh.
+- 4 video.
+
+Hệ thống có thể tính chi phí theo từng sản phẩm,
+theo gói hoặc theo tháng.
+
+Hiển thị riêng:
+
+- Thu nhập dự kiến.
+- Đã hoàn thành.
+- Chờ nghiệm thu.
+- Đủ điều kiện thanh toán.
+- Đang đối soát.
+- Đã thanh toán.
+- Khoản điều chỉnh.
+
+========================================================
+26. AGENCY & TEAM MANAGEMENT
+========================================================
+
+Agency đối tác có thể quản lý đội ngũ riêng.
+
+Agency Roles:
+
+- Owner.
+- Agency Admin.
+- Sales.
+- Project Manager.
+- Designer.
+- Developer.
+- Content Creator.
+- Finance.
+- Member.
+
+Chức năng:
+
+- Mời thành viên.
+- Phân quyền.
+- Phân bổ nhân sự.
+- Theo dõi công việc.
+- Theo dõi khối lượng công việc.
+- Quản lý lịch làm việc.
+- Quản lý dự án.
+- Kiểm tra nội bộ.
+- Tổng hợp chi phí.
+- Báo cáo hiệu suất.
+
+NEXO ONE chỉ chia sẻ phạm vi công việc
+mà Agency được giao.
+
+Agency không có quyền truy cập toàn bộ hệ thống
+hoặc dữ liệu của Agency khác.
+
+========================================================
+27. RESELLER & WHITE LABEL
+========================================================
+
+Xây dựng mô hình Reseller.
+
+Chức năng:
+
+- Bảng giá đại lý.
+- Giá mua.
+- Giá bán đề xuất.
+- Biên lợi nhuận.
+- Chiết khấu theo sản lượng.
+- Quản lý khách hàng được phép.
+- Báo giá.
+- Đơn hàng.
+- Gia hạn.
+- Công nợ.
+- Tài liệu bán hàng.
+
+Phân biệt:
+
+- Commission Model.
+- Wholesale Price Model.
+- Revenue Share Model.
+
+Không đồng thời trả hoa hồng và chiết khấu bán buôn
+cho cùng một giao dịch nếu chính sách không cho phép.
+
+White Label readiness:
+
+- Partner Logo.
+- Partner Brand Color.
+- Custom Landing Page.
+- Custom Contact.
+- Custom Proposal Template.
+- Custom Domain readiness.
+- Partner Catalog.
+- Partner Pricing.
+
+V1.1 sử dụng cấu hình giao diện và preview nội bộ.
+
+Chưa yêu cầu domain thật hoặc hạ tầng tenant production.
+
+========================================================
+28. SUPPLIER & COST MANAGEMENT
+========================================================
+
+Xây dựng Supplier Management.
+
+Một dịch vụ có thể có nhiều nhà cung cấp.
+
+Supplier Information:
+
+- Supplier Code.
+- Supplier Name.
+- Supplier Type.
+- Contact.
+- Service Categories.
+- Currency.
+- Purchase Price List.
+- Discount.
+- Payment Terms.
+- Contract.
+- SLA.
+- Renewal Policy.
+- API Integration Status.
+- Rating.
+
+Product Cost:
+
+- Direct Supplier Cost.
+- License Cost.
+- Infrastructure Cost.
+- Implementation Cost.
+- Partner Delivery Cost.
+- Internal Labor Cost.
+- Sales Commission.
+- Transaction Fee.
+- Other Cost.
+
+Tạo:
+
+- Supplier Comparison.
+- Purchase Request.
+- Purchase Order.
+- Supplier Invoice.
+- Payable Tracking.
+- Supplier Renewal Calendar.
+- Cost History.
+- Profitability Report.
+
+Cho phép chọn nhà cung cấp mặc định,
+nhà cung cấp dự phòng và nhà cung cấp theo khu vực.
+
+Không hiển thị giá vốn cho khách hàng.
+
+========================================================
+29. PROJECT PROFITABILITY
+========================================================
+
+Mỗi đơn hàng và dự án cần có trang phân tích lợi nhuận.
+
+Ví dụ Demo:
+
+Giá trị hợp đồng chưa thuế:
+30.000.000 VND.
+
+Chi phí:
+
+- Hosting và Domain: 2.000.000.
+- Thiết kế UI/UX: 3.000.000.
+- Lập trình: 8.000.000.
+- Content: 2.000.000.
+- Hoa hồng bán hàng: 3.000.000.
+- Chi phí trực tiếp khác: 1.000.000.
+
+Tổng chi phí trực tiếp: 19.000.000 VND.
+
+Phần còn lại sau chi phí trực tiếp và hoa hồng:
+11.000.000 VND.
+
+Tỷ lệ tương ứng:
+36,67%.
+
+Theo dõi riêng lợi nhuận gộp kế toán và phần đóng góp
+sau hoa hồng, phí giao dịch, chi phí biến đổi.
+
+Dashboard:
+
+- Expected Revenue.
+- Confirmed Revenue.
+- Cash Collected.
+- Remaining Receivables.
+- Estimated Cost.
+- Actual Cost.
+- Gross Profit.
+- Contribution Margin.
+- Remaining Budget.
+- Partner Payables.
+- Cost Overrun.
+
+Cảnh báo nếu:
+
+- Giá bán thấp hơn ngưỡng cho phép.
+- Chi phí vượt dự toán.
+- Hoa hồng vượt ngân sách.
+- Dự án có nguy cơ âm lợi nhuận.
+- Công nợ quá hạn.
+
+========================================================
+30. PARTNER SALES KIT
+========================================================
+
+Tạo thư viện tài liệu hỗ trợ cộng tác viên:
+
+- Product Catalogue.
+- Price List.
+- Product Comparison.
+- Sales Presentation.
+- Brochure.
+- Proposal Template.
+- Email Template.
+- Zalo Message Template.
+- Facebook Content.
+- Social Media Images.
+- Video Demo.
+- Sales Script.
+- FAQ.
+- Objection Handling.
+- Case Study.
+- Product Training.
+
+Cho phép tìm kiếm, lọc, xem trước và tải xuống
+tài liệu mẫu hợp lệ.
+
+Mỗi tài liệu có:
+
+- Version.
+- Product.
+- Language.
+- Valid Until.
+- Approval Status.
+- Access Level.
+
+Không chia sẻ tài liệu nội bộ ngoài quyền được phép.
+
+========================================================
+31. PARTNER ACADEMY
+========================================================
+
+Tạo trung tâm đào tạo đối tác.
+
+Courses:
+
+- Giới thiệu NEXO ONE.
+- Kiến thức Domain.
+- Hosting và VPS.
+- Email doanh nghiệp.
+- Tư vấn Website.
+- Tư vấn ERP.
+- VinaOffice.
+- Digital Marketing.
+- AI & Automation.
+- Quy trình bán hàng.
+- Quy trình triển khai.
+- Chăm sóc khách hàng.
+- Chính sách hoa hồng.
+- Quy tắc sử dụng thương hiệu.
+
+Tính năng:
+
+- Course.
+- Chapter.
+- Lesson.
+- Video URL.
+- Documents.
+- Quiz.
+- Progress.
+- Score.
+- Completion.
+- Internal Certification.
+- Renewal Date.
+
+Chứng nhận Demo phải được ghi rõ là chứng nhận
+đào tạo nội bộ mô phỏng.
+
+Cho phép cấu hình yêu cầu hoàn thành khóa học
+trước khi được bán hoặc triển khai dịch vụ nhất định.
+
+========================================================
+32. ADMIN PARTNER MANAGEMENT
+========================================================
+
+Bổ sung nhóm menu Partner Network trong Admin.
+
+01. Partner Dashboard.
+02. Partner Applications.
+03. Partner Directory.
+04. Partner Types.
+05. Partner Levels.
+06. Partner Contracts.
+07. Sales Partners.
+08. Affiliates.
+09. Collaborators.
+10. Resellers.
+11. Freelancers.
+12. Agencies.
+13. Service Providers.
+14. Suppliers.
+15. Regional Partners.
+16. White Label.
+17. Partner Skills.
+18. Partner Price Lists.
+19. Lead Registrations.
+20. Lead Disputes.
+21. Referral Tracking.
+22. Commission Rules.
+23. Commission Transactions.
+24. Partner Ledger.
+25. Settlement.
+26. Payout Requests.
+27. Job Board.
+28. Proposals.
+29. Work Orders.
+30. Deliverables.
+31. Partner Performance.
+32. Partner Academy.
+33. Sales Materials.
+34. Partner Notifications.
+35. Partner Reports.
+
+Cho phép tìm kiếm, lọc, phân trang, xem chi tiết,
+export CSV và thao tác hàng loạt phù hợp.
+
+Sử dụng các component dùng chung để tránh trùng lặp code.
+
+========================================================
+33. PARTNER EXECUTIVE DASHBOARD
+========================================================
+
+Tạo dashboard quản trị mạng lưới đối tác.
+
+KPIs:
+
+- Total Partners.
+- Active Partners.
+- New Partners.
+- Approved Partners.
+- Active Sales Collaborators.
+- Active Service Providers.
+- Partner-generated Leads.
+- Qualified Leads.
+- Partner Sales Revenue.
+- Partner Renewal Revenue.
+- Lead Conversion Rate.
+- Commission Expense.
+- Commission Payable.
+- Service Partner Payable.
+- Partner Contribution Margin.
+- Partner Retention.
+- On-time Delivery Rate.
+- Customer Satisfaction.
+
+Charts:
+
+- Revenue by Partner.
+- Revenue by Partner Type.
+- Revenue by Region.
+- Revenue by Product.
+- Leads by Partner.
+- Sales Conversion Funnel.
+- Commission Trend.
+- Service Delivery Performance.
+- Partner Quality Matrix.
+- Workload Distribution.
+
+Filters:
+
+- Date Range.
+- Product.
+- Region.
+- Partner Type.
+- Partner Level.
+- Industry.
+- Account Manager.
+
+Tất cả KPI lấy từ giao dịch và dữ liệu nghiệp vụ.
+
+========================================================
+34. FREE TOOLS QUALITY IMPROVEMENT
+========================================================
+
+Rà soát 20 công cụ hiện có.
+
+Đặc biệt kiểm tra QR Code Generator trong ToolsPages.tsx.
+
+Thay logic sinh ô vuông ngẫu nhiên bằng thư viện
+QR Code tiêu chuẩn có khả năng quét thực tế.
+
+Hỗ trợ:
+
+- Text.
+- URL.
+- Phone.
+- Email.
+- WiFi.
+- vCard.
+- Partner Referral URL.
+
+Export PNG và SVG.
+
+Hoàn thiện:
+
+- UTM Builder.
+- ROAS Calculator.
+- CAC & LTV Calculator.
+- Email Signature Generator.
+- Digital Business Card.
+- Image Converter.
+- Image Compression.
+- Brand Color Palette.
+- Website Cost Calculator.
+- ERP Cost Calculator.
+- Marketing Budget Calculator.
+
+Tạo thêm:
+
+T021. Partner Commission Calculator.
+T022. Project Profit Calculator.
+T023. Service Renewal Calculator.
+T024. Freelancer Rate Calculator.
+T025. Marketing Service Pricing Calculator.
+T026. Website Maintenance Cost Calculator.
+T027. Agency Capacity Calculator.
+T028. SaaS Subscription Cost Calculator.
+T029. Cloud Cost Comparison.
+T030. Digital Asset Cost Audit.
+
+Không mô phỏng kết quả thực tế của dịch vụ bên ngoài
+mà không thông báo rõ.
+
+========================================================
+35. UI/UX ENHANCEMENT
+========================================================
+
+Giữ nhận diện NEXO ONE:
+
+- Midnight Navy.
+- Electric Blue.
+- Digital Teal.
+- White.
+- Light Gray.
+
+Không sử dụng gradient trong nhận diện chính.
+
+Nâng cấp:
+
+- Mega Menu.
+- Partner Landing Page.
+- Partner Dashboard.
+- Partner Directory.
+- Partner Mini Store.
+- Commission Dashboard.
+- Wallet Ledger.
+- Job Board.
+- Project Management.
+- Supplier Management.
+- Sales Workspace.
+- Admin Tables.
+- Mobile Navigation.
+
+Portal đối tác cần có:
+
+- Welcome Banner.
+- Partner Level.
+- Progress to Next Level.
+- Available Earnings.
+- Pending Earnings.
+- Active Customers.
+- Active Jobs.
+- Open Opportunities.
+- Renewal Opportunities.
+- Quick Actions.
+- Product Recommendations.
+- Latest Training.
+- Notifications.
+
+Mobile Bottom Navigation:
+
+- Tổng quan.
+- Bán hàng.
+- Công việc.
+- Thu nhập.
+- Tài khoản.
+
+Đảm bảo giao diện dễ sử dụng với cộng tác viên
+không có chuyên môn công nghệ.
+
+========================================================
+36. DATA ARCHITECTURE & REFACTOR
+========================================================
+
+Tách dần useNexoStore.ts thành các store hoặc slices:
+
+- authStore.
+- organizationStore.
+- catalogStore.
+- cartStore.
+- quotationStore.
+- orderStore.
+- paymentStore.
+- subscriptionStore.
+- crmStore.
+- projectStore.
+- partnerStore.
+- referralStore.
+- commissionStore.
+- settlementStore.
+- workOrderStore.
+- supplierStore.
+- marketingStore.
+- supportStore.
+- cmsStore.
+- notificationStore.
+
+Tách business logic thành services:
+
+- permissionService.
+- pricingService.
+- quotationService.
+- paymentService.
+- renewalService.
+- attributionService.
+- commissionService.
+- partnerLedgerService.
+- payoutService.
+- partnerMatchingService.
+- projectCostService.
+- profitabilityService.
+
+Giữ facade tương thích với code cũ trong giai đoạn chuyển đổi.
+
+Không refactor toàn bộ cùng lúc khi chưa có test.
+
+Tạo migration dữ liệu Demo từ V1.0 sang V1.1.
+
+Không reset dữ liệu khi người dùng refresh.
+
+Tạo cơ chế export backup JSON trước migration.
+
+========================================================
+37. DATABASE EXTENSIONS
+========================================================
+
+Bổ sung schema và typed models:
+
+- partner_profiles
+- partner_types
+- partner_roles
+- partner_applications
+- partner_levels
+- partner_level_history
+- partner_categories
+- partner_skills
+- partner_certifications
+- partner_portfolios
+- partner_service_areas
+- partner_contracts
+- partner_price_lists
+- partner_product_permissions
+- partner_stores
+- partner_store_products
+- partner_teams
+- partner_team_members
+- referral_codes
+- referral_campaigns
+- referral_events
+- lead_registrations
+- lead_protections
+- lead_disputes
+- attribution_records
+- commission_rules
+- commission_rule_versions
+- commission_allocations
+- commission_events
+- partner_ledger_entries
+- partner_balance_reservations
+- payout_requests
+- payout_items
+- settlement_statements
+- service_jobs
+- job_invitations
+- job_proposals
+- work_orders
+- work_order_milestones
+- work_order_deliverables
+- deliverable_versions
+- acceptance_records
+- service_partner_payments
+- partner_ratings
+- service_disputes
+- partner_courses
+- partner_lessons
+- partner_enrollments
+- partner_quizzes
+- partner_training_results
+- sales_materials
+- supplier_products
+- supplier_price_history
+- purchase_orders
+- purchase_order_items
+- supplier_payables
+- payment_schedules
+- renewal_orders
+- project_costs
+- profitability_snapshots
+
+Bổ sung relations, constraints, indexes,
+unique references và dữ liệu audit phù hợp.
+
+Tạo SQL migration và tài liệu database.
+
+========================================================
+38. DEMO MASTER DATA V1.1
+========================================================
+
+Giữ dữ liệu hiện tại.
+
+Bổ sung dữ liệu Demo nhất quán để đạt tối thiểu:
+
+- 60 Partner Profiles.
+- 15 Affiliate Partners.
+- 15 Sales Collaborators.
+- 5 Resellers.
+- 5 Agencies.
+- 15 Freelancers.
+- 5 Suppliers.
+- 10 Partner Applications.
+- 10 Partner Mini Stores.
+- 30 Professional Skills.
+- 30 Referral Links.
+- 50 Partner Leads.
+- 20 Qualified Opportunities.
+- 20 Partner Orders.
+- 15 Renewal Opportunities.
+- 30 Commission Transactions.
+- 15 Payout Requests.
+- 20 Service Jobs.
+- 30 Job Proposals.
+- 15 Work Orders.
+- 20 Deliverables.
+- 10 Supplier Purchase Orders.
+- 10 Training Courses.
+- 20 Sales Materials.
+
+Một đối tác có thể xuất hiện trong nhiều nhóm vai trò.
+
+Mọi dữ liệu phải liên kết bằng ID hợp lệ.
+
+Tạo các tài khoản Demo:
+
+- Affiliate.
+- Sales Collaborator.
+- Reseller.
+- Freelancer.
+- Agency Owner.
+- Service Provider.
+- Regional Partner.
+- Partner Manager.
+- Project Manager.
+- Finance Manager.
+
+Sử dụng thông tin cá nhân giả lập.
+Không sử dụng dữ liệu thật của người ngoài.
+
+========================================================
+39. REQUIRED END-TO-END WORKFLOWS
+========================================================
+
+FLOW 01 – PARTNER REGISTRATION
+
+Khách truy cập
+→ Đăng ký cộng tác viên
+→ Admin xét duyệt
+→ Cấp mã đối tác
+→ Truy cập Partner Portal
+→ Tạo link giới thiệu.
+
+FLOW 02 – AFFILIATE ORDER
+
+Affiliate chia sẻ link
+→ Khách chọn Hosting
+→ Checkout
+→ Demo Payment thành công
+→ Ghi nhận attribution
+→ Tạo hoa hồng Pending
+→ Duyệt hoa hồng
+→ Available Balance.
+
+FLOW 03 – SALES COLLABORATOR
+
+CTV đăng ký khách hàng
+→ Kiểm tra trùng
+→ Duyệt Lead
+→ Phân công Sales
+→ Báo giá
+→ Khách hàng duyệt
+→ Tạo đơn hàng
+→ Thanh toán
+→ Tính hoa hồng.
+
+FLOW 04 – PARTNER MINI STORE
+
+Đối tác tạo Mini Store
+→ Chọn sản phẩm
+→ Publish
+→ Khách truy cập
+→ Đặt hàng
+→ Đối tác theo dõi doanh thu.
+
+FLOW 05 – SERVICE DELIVERY
+
+Khách đặt thiết kế Website
+→ Thanh toán đặt cọc
+→ Tạo Project
+→ Project Manager đăng Job
+→ Freelancer gửi đề xuất
+→ Chọn Freelancer
+→ Tạo Work Order
+→ Bàn giao
+→ Nghiệm thu
+→ Ghi nhận công nợ phải trả.
+
+FLOW 06 – MARKETING AGENCY
+
+Khách thuê Marketing
+→ Tạo Campaign
+→ Giao Content cho Copywriter
+→ Giao Design cho Designer
+→ Giao Video cho Video Editor
+→ Kiểm tra nội bộ
+→ Khách hàng duyệt
+→ Nghiệm thu từng hạng mục
+→ Tổng hợp chi phí.
+
+FLOW 07 – PAYOUT
+
+Đối tác có số dư khả dụng
+→ Yêu cầu thanh toán
+→ Giữ số tiền yêu cầu
+→ Admin duyệt
+→ Demo Settlement
+→ Cập nhật Ledger
+→ Xuất bảng đối soát.
+
+FLOW 08 – REJECTED PAYOUT
+
+Đối tác yêu cầu thanh toán
+→ Giữ số dư
+→ Admin từ chối
+→ Trả số dư về Available
+→ Ghi lịch sử.
+
+FLOW 09 – REFUND
+
+Đơn hàng đã tạo hoa hồng
+→ Hoàn tiền một phần
+→ Tính lại hoa hồng
+→ Tạo giao dịch đảo tương ứng
+→ Cập nhật số dư.
+
+FLOW 10 – RENEWAL COMMISSION
+
+Khách hàng gia hạn Hosting
+→ Renewal Order
+→ Thanh toán thành công
+→ Cập nhật thời hạn
+→ Ghi nhận hoa hồng gia hạn cho đối tác đủ điều kiện.
+
+FLOW 11 – MULTI ROLE PARTNER
+
+Một đối tác vừa bán Website vừa nhận thiết kế
+→ Ghi nhận Sales Commission
+→ Ghi nhận Service Delivery Income
+→ Hiển thị riêng hai nguồn thu
+→ Tổng hợp đối soát.
+
+FLOW 12 – MULTIPLE PROVIDERS
+
+Một dự án sử dụng 3 đối tác
+→ Tạo 3 Work Orders
+→ Theo dõi tiến độ riêng
+→ Nghiệm thu riêng
+→ Tổng hợp giá vốn
+→ Tính lợi nhuận dự án.
+
+FLOW 13 – ORGANIZATION ISOLATION
+
+Chuyển từ doanh nghiệp A sang doanh nghiệp B
+→ Không hiển thị báo giá, đơn hàng, dự án,
+hóa đơn hoặc dữ liệu riêng của doanh nghiệp A.
+
+FLOW 14 – FAILED PAYMENT
+
+Khách hàng gia hạn dịch vụ
+→ Payment Failed
+→ Không thay đổi ngày hết hạn
+→ Không tạo hoa hồng
+→ Cho phép thanh toán lại.
+
+FLOW 15 – DUPLICATE TRANSACTION
+
+Xử lý lại cùng payment event
+→ Không tạo trùng đơn hàng
+→ Không tạo trùng subscription
+→ Không tạo trùng hoa hồng
+→ Không ghi trùng Ledger.
+
+========================================================
+40. AUTOMATED TESTING
+========================================================
+
+Bổ sung test framework tương thích với dự án,
+ưu tiên Vitest khi phù hợp.
+
+Bổ sung scripts:
+
+- test.
+- test:run.
+- typecheck.
+- build.
+
+Viết test cho:
+
+- Organization isolation.
+- Permission checks.
+- Quote conversion.
+- Pricing.
+- Installment calculations.
+- Payment transitions.
+- Subscription renewal.
+- Date calculations.
+- Referral attribution.
+- Commission calculations.
+- Gross profit commission.
+- Payment idempotency.
+- Partial refunds.
+- Commission reversal.
+- Payout reservation.
+- Payout cancellation.
+- Duplicate payout prevention.
+- Partner balance reconciliation.
+- Work order acceptance.
+- Project profitability.
+
+Test bắt buộc:
+
+1. Có 10 triệu Available Balance.
+2. Yêu cầu thanh toán 8 triệu thành công.
+3. Available còn 2 triệu.
+4. Yêu cầu thêm 8 triệu phải bị từ chối.
+5. Hủy yêu cầu đầu tiên.
+6. Available trở lại 10 triệu.
+
+Kiểm tra build, TypeScript và các workflow UI.
+
+Chỉ ghi Passed khi đã thực sự chạy thành công.
+
+========================================================
+41. PRODUCTION READINESS
+========================================================
+
+Tiếp tục duy trì Demo Mode.
+
+Chưa yêu cầu kích hoạt:
+
+- Supabase.
+- Google OAuth.
+- Payment Gateway thật.
+- Email thực.
+- SMS.
+- Zalo API.
+- AI API.
+- Domain Registrar.
+- Cloud Infrastructure API.
+- Real Partner Payout.
+- Real Identity Verification.
+
+Cập nhật docs/PRODUCTION_READINESS.md với:
+
+- Backend authentication.
+- Database isolation.
+- Accounting integration.
+- Payment reconciliation.
+- Partner contracts.
+- Commission policy approval.
+- Partner tax and invoice review.
+- Privacy and consent.
+- Bank account verification.
+- Partner data protection.
+- Supplier agreements.
+- Backup and recovery.
+- Monitoring.
+- Remove demo role switcher.
+- Remove demo transactions.
+
+========================================================
+42. IMPLEMENTATION PRIORITY
+========================================================
+
+P0 – FIX EXISTING BUSINESS LOGIC
+
+- Organization Isolation.
+- Quotation Conversion.
+- Payment Status.
+- Subscription Renewal.
+- Commission Reversal.
+- Partner Balance.
+- Payout Reservation.
+- QR Generator.
+
+P1 – SALES PARTNER NETWORK
+
+- Partner Registration.
+- Partner Approval.
+- Collaborator Portal.
+- Referral Engine.
+- Lead Registration.
+- Partner Mini Store.
+- Commission Rules.
+- Partner Ledger.
+- Settlement.
+
+P2 – SERVICE DELIVERY NETWORK
+
+- Professional Profiles.
+- Partner Directory.
+- Service Job Board.
+- Matching Engine.
+- Proposals.
+- Work Orders.
+- Deliverables.
+- Acceptance.
+- Partner Income.
+
+P3 – BUSINESS OPERATIONS
+
+- Supplier Management.
+- Purchase Costs.
+- Project Profitability.
+- Reseller Pricing.
+- Agency Team Management.
+- Partner Academy.
+- Sales Materials.
+
+P4 – QUALITY
+
+- Mobile UI.
+- Permissions.
+- Data Migration.
+- Automated Tests.
+- Build Verification.
+- Documentation.
+
+Không dừng sau khi chỉ hoàn thành P0.
+
+Tiếp tục triển khai các nhóm công việc theo thứ tự
+trong phạm vi môi trường cho phép.
+
+========================================================
+43. DOCUMENTATION
+========================================================
+
+Cập nhật hoặc tạo:
+
+- README.md.
+- CHANGELOG.md.
+- docs/FEATURE_STATUS.md.
+- docs/V1.1_AUDIT.md.
+- docs/PARTNER_NETWORK.md.
+- docs/PARTNER_ROLES.md.
+- docs/COMMISSION_ENGINE.md.
+- docs/SETTLEMENT_RULES.md.
+- docs/SERVICE_DELIVERY.md.
+- docs/SUPPLIER_MANAGEMENT.md.
+- docs/BUSINESS_WORKFLOWS.md.
+- docs/DATABASE.md.
+- docs/TEST_SCENARIOS.md.
+- docs/PRODUCTION_READINESS.md.
+
+FEATURE_STATUS phải phân biệt:
+
+- Implemented & Tested.
+- Implemented – Not Yet Tested.
+- Partial.
+- Demo Only.
+- UI Only.
+- Planned.
+- Requires External Integration.
+
+Không đánh dấu Implemented & Tested khi chỉ có giao diện.
+
+========================================================
+44. FINAL EXECUTION INSTRUCTION
+========================================================
+
+Bắt đầu nâng cấp trực tiếp source code NEXO ONE.
+
+Không chỉ trả lời bằng kế hoạch.
+
+Không chỉ tạo thêm menu.
+
+Không tạo các trang trống để thể hiện đã hoàn thành.
+
+Mọi nút hành động chính phải hoạt động
+hoặc có trạng thái chưa khả dụng rõ ràng.
+
+Mọi dữ liệu báo cáo phải lấy từ nghiệp vụ liên kết.
+
+Không làm mất các chức năng hiện tại.
+
+Không thay đổi framework một cách không cần thiết.
+
+Không yêu cầu API Key để chạy ứng dụng Demo.
+
+Ưu tiên thực hiện trọn vẹn các luồng nghiệp vụ.
+
+Sau khi hoàn thành:
+
+1. Chạy kiểm tra TypeScript.
+2. Chạy automated tests.
+3. Chạy production build.
+4. Sửa lỗi phát hiện.
+5. Kiểm tra navigation.
+6. Kiểm tra mobile.
+7. Kiểm tra dữ liệu sau refresh.
+8. Kiểm tra các vai trò Demo.
+9. Ghi nhận trạng thái từng module.
+10. Cập nhật tài liệu phiên bản V1.1.
+
+Mục tiêu cuối cùng:
+
+NEXO ONE V1.1 trở thành nền tảng có thể vận hành
+đồng thời hoạt động bán hàng trực tiếp,
+bán hàng qua cộng tác viên, phân phối qua đại lý,
+cung cấp dịch vụ qua Freelancer và Agency,
+quản lý chi phí, hoa hồng, đối soát và lợi nhuận
+trên cùng một hệ thống.
+
+START IMPLEMENTATION NOW.

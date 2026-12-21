@@ -11,6 +11,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { useNexoStore } from '../../stores/useNexoStore';
+import { v11Actions } from '../../stores/useV11Store';
 import { formatDate, formatMoney } from '../../utils/format';
 import { StatusText } from '../../components/common/StatusText';
 import { ROLE_DEFINITIONS } from '../../config/roles';
@@ -164,6 +165,40 @@ export const AdminOrdersPage: React.FC = () => {
           </tbody>
         </table>
       </div>
+      <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
+        <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800 font-bold text-sm">Lịch thanh toán nhiều đợt / Milestones (40% · 30% · 20% · 10%)</div>
+        <table className="w-full text-xs border-collapse min-w-[700px]">
+          <thead>
+            <tr className="bg-[#F7F9FC] dark:bg-slate-800/60 border-b border-[#E4E7EC] dark:border-slate-700 text-left">
+              <th className="p-3">Đơn hàng</th>
+              <th className="p-3">Đợt thanh toán</th>
+              <th className="p-3 text-right">Dự kiến</th>
+              <th className="p-3 text-right">Đã thu</th>
+              <th className="p-3">Trạng thái</th>
+              <th className="p-3 text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
+            {db.v11.paymentSchedules.slice(0, 12).map((pm) => {
+              const ord = db.orders.find((o) => o.id === pm.orderId);
+              return (
+                <tr key={pm.id}>
+                  <td className="p-3 font-mono text-[#155EEF]">{ord?.code || pm.orderId}</td>
+                  <td className="p-3">{pm.label}</td>
+                  <td className="p-3 text-right font-mono tabular-nums">{formatMoney(pm.expectedAmount)}</td>
+                  <td className="p-3 text-right font-mono tabular-nums font-semibold">{formatMoney(pm.receivedAmount)}</td>
+                  <td className="p-3"><StatusText status={pm.paymentStatus} /></td>
+                  <td className="p-3 text-right">
+                    {pm.paymentStatus !== 'paid' && (
+                      <button onClick={() => v11Actions.payOrderMilestone(pm.id)} className="px-2.5 py-1 bg-[#155EEF] text-white rounded">Thu Demo</button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 };
@@ -217,7 +252,12 @@ export const AdminPartnersPage: React.FC = () => {
                 <td className="p-3 font-mono font-semibold">{formatMoney(p.amount)}</td>
                 <td className="p-3"><StatusText status={p.payoutStatus} /></td>
                 <td className="p-3 text-right space-x-1.5">
-                  {p.payoutStatus === 'pending' && <button onClick={() => updatePayout(p.id, 'paid')} className="px-2.5 py-1 bg-[#16A34A] text-white rounded">Xác nhận chi trả</button>}
+                  {p.payoutStatus === 'pending' && (
+                    <>
+                      <button onClick={() => updatePayout(p.id, 'paid')} className="px-2.5 py-1 bg-[#16A34A] text-white rounded">Xác nhận chi trả</button>
+                      <button onClick={() => updatePayout(p.id, 'rejected')} className="px-2.5 py-1 border border-[#DC2626] text-[#DC2626] rounded">Từ chối (hoàn số dư)</button>
+                    </>
+                  )}
                 </td>
               </tr>
             ))}
