@@ -1,5 +1,8 @@
 rules_version = '2';
 
+// DRAFT FIRESTORE RULES — PRE-COMMERCIAL V1.0 HARDENING
+// Do NOT deploy over a live database containing real data without emulator/staging testing first.
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -8,7 +11,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // 2. Helper predicates
+    // 2. Shared helpers
     function isSignedIn() {
       return request.auth != null;
     }
@@ -17,9 +20,12 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
     function isSuperAdmin() {
-      return isSignedIn() &&
-        request.auth.token.email_verified == true &&
+      return isVerifiedUser() &&
         request.auth.token.email in [
           'taminhnghia.com@gmail.com',
           'unicoffee.vn@gmail.com'
@@ -28,7 +34,7 @@ service cloud.firestore {
 
     function isAdmin() {
       return isSuperAdmin() || (
-        isSignedIn() &&
+        isVerifiedUser() &&
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -48,38 +54,29 @@ service cloud.firestore {
       return email is string && email.size() >= 3 && email.size() <= 254 && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
     }
 
-    function isValidMemberKeys(data) {
-      return data.keys().hasAll([
-        'uid',
-        'email',
-        'displayName',
-        'photoURL',
-        'provider',
-        'role',
-        'phone',
-        'companyName',
-        'createdAt',
-        'updatedAt'
-      ]) && data.keys().hasOnly([
-        'uid',
-        'email',
-        'displayName',
-        'photoURL',
-        'provider',
-        'role',
-        'phone',
-        'companyName',
-        'createdAt',
-        'updatedAt'
-      ]);
+    function incoming() {
+      return request.resource.data;
     }
 
-    function isValidMemberFields(data) {
-      return isValidId(data.uid) &&
+    function existing() {
+      return resource.data;
+    }
+
+    // 3. Entity validators
+    function isValidMember(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'photoURL', 'provider',
+          'role', 'phone', 'companyName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'provider',
+          'role', 'phone', 'companyName', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
         isValidEmail(data.email) &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
         isValidPhotoUrl(data.photoURL) &&
-        data.provider in ['google', 'facebook'] &&
+        data.provider in ['google', 'facebook', 'password'] &&
         data.role in ['member', 'admin'] &&
         data.phone is string && data.phone.size() <= 32 &&
         data.companyName is string && data.companyName.size() <= 160 &&
@@ -87,66 +84,236 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
-    // 3. Private member profiles (strictly owner or verified admin/super admin)
+    function isValidLead(data) {
+      return data.keys().hasAll(['code', 'fullName', 'email', 'phone', 'subject', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['code', 'fullName', 'email', 'phone', 'companyName', 'subject', 'message', 'status', 'createdAt']) &&
+        data.code is string && data.code.size() >= 4 && data.code.size() <= 32 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        isValidEmail(data.email) &&
+        data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 32 &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 200 &&
+        (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 160)) &&
+        (!('message' in data) || (data.message is string && data.message.size() <= 3000)) &&
+        data.status in ['new', 'contacted', 'qualified', 'won', 'lost'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidQuote(data) {
+      return data.keys().hasAll(['code', 'ownerUid', 'title', 'customerEmail', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['code', 'ownerUid', 'title', 'customerEmail', 'status', 'totalAmount', 'createdAt', 'updatedAt']) &&
+        data.code is string && data.code.size() >= 4 && data.code.size() <= 32 &&
+        isValidId(data.ownerUid) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 240 &&
+        isValidEmail(data.customerEmail) &&
+        data.status in ['requested', 'sent', 'approved', 'rejected', 'expired'] &&
+        (!('totalAmount' in data) || (data.totalAmount is number && data.totalAmount >= 0)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['code', 'ownerUid', 'orderStatus', 'paymentStatus', 'totalFirstPayment', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['code', 'ownerUid', 'orderStatus', 'paymentStatus', 'totalFirstPayment', 'createdAt', 'updatedAt']) &&
+        data.code is string && data.code.size() >= 4 && data.code.size() <= 32 &&
+        isValidId(data.ownerUid) &&
+        data.orderStatus in ['pending_review', 'confirmed', 'in_progress', 'completed', 'cancelled'] &&
+        data.paymentStatus in ['unpaid', 'pending', 'paid', 'refunded'] &&
+        data.totalFirstPayment is number && data.totalFirstPayment >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTicket(data) {
+      return data.keys().hasAll(['code', 'ownerUid', 'subject', 'status', 'priority', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['code', 'ownerUid', 'subject', 'description', 'status', 'priority', 'createdAt', 'updatedAt']) &&
+        data.code is string && data.code.size() >= 4 && data.code.size() <= 32 &&
+        isValidId(data.ownerUid) &&
+        data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 200 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 4000)) &&
+        data.status in ['open', 'in_progress', 'waiting_customer', 'resolved', 'closed'] &&
+        data.priority in ['low', 'medium', 'high', 'urgent'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrg(data) {
+      return data.keys().hasAll(['ownerUid', 'name', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerUid', 'name', 'taxCode', 'email', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerUid) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 160 &&
+        (!('taxCode' in data) || (data.taxCode is string && data.taxCode.size() <= 40)) &&
+        isValidEmail(data.email) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorUid', 'action', 'createdAt']) &&
+        data.keys().hasOnly(['actorUid', 'action', 'detail', 'createdAt']) &&
+        isValidId(data.actorUid) &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 120 &&
+        (!('detail' in data) || (data.detail is string && data.detail.size() <= 1000)) &&
+        data.createdAt is timestamp;
+    }
+
+    // 4. Users (PII strictly owner or admin)
     match /users/{userId} {
-      allow get: if isOwner(userId) || isAdmin();
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
 
       allow create: if isOwner(userId) &&
         isValidId(userId) &&
-        isValidMemberKeys(request.resource.data) &&
-        isValidMemberFields(request.resource.data) &&
-        request.resource.data.uid == request.auth.uid &&
-        request.resource.data.email == request.auth.token.email &&
-        request.resource.data.role == 'member' &&
-        request.resource.data.createdAt == request.time &&
-        request.resource.data.updatedAt == request.time;
+        isValidMember(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().role == 'member' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
 
-      allow update: if (
+      allow update: if isValidId(userId) && isValidMember(incoming()) && (
         (
           isOwner(userId) &&
-          isValidMemberKeys(request.resource.data) &&
-          isValidMemberFields(request.resource.data) &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'displayName',
-            'photoURL',
-            'phone',
-            'companyName',
-            'updatedAt'
-          ]) &&
-          request.resource.data.uid == resource.data.uid &&
-          request.resource.data.email == resource.data.email &&
-          request.resource.data.provider == resource.data.provider &&
-          request.resource.data.role == resource.data.role &&
-          request.resource.data.createdAt == resource.data.createdAt &&
-          request.resource.data.updatedAt == request.time
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'phone', 'companyName', 'updatedAt']) &&
+          incoming().uid == existing().uid &&
+          incoming().email == existing().email &&
+          incoming().provider == existing().provider &&
+          incoming().role == existing().role &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time
         ) ||
         (
           isSuperAdmin() &&
-          isValidMemberKeys(request.resource.data) &&
-          isValidMemberFields(request.resource.data) &&
-          request.resource.data.uid == resource.data.uid &&
-          request.resource.data.email == resource.data.email &&
-          request.resource.data.provider == resource.data.provider &&
-          request.resource.data.createdAt == resource.data.createdAt &&
-          request.resource.data.updatedAt == request.time
+          incoming().uid == existing().uid &&
+          incoming().email == existing().email &&
+          incoming().provider == existing().provider &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time
         )
       );
 
-      allow delete: if isOwner(userId) || isSuperAdmin();
+      allow delete: if isValidId(userId) && (isOwner(userId) || isSuperAdmin());
     }
 
-    // 4. Admin marker registry (super admin manages roles; regular users read only own marker)
+    // 5. Admin markers
     match /admins/{userId} {
-      allow get: if isOwner(userId) || isAdmin();
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
       allow create, update: if isSuperAdmin() &&
         isValidId(userId) &&
-        request.resource.data.keys().hasAll(['role', 'grantedAt']) &&
-        request.resource.data.keys().hasOnly(['role', 'grantedAt']) &&
-        request.resource.data.role == 'admin' &&
-        request.resource.data.grantedAt == request.time;
-      allow delete: if isSuperAdmin();
+        incoming().keys().hasAll(['role', 'grantedAt']) &&
+        incoming().keys().hasOnly(['role', 'grantedAt']) &&
+        incoming().role == 'admin' &&
+        incoming().grantedAt == request.time;
+      allow delete: if isValidId(userId) && isSuperAdmin();
+    }
+
+    // 6. Organizations (tenant-isolated)
+    match /organizations/{orgId} {
+      allow get: if isValidId(orgId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(orgId) && isVerifiedUser() && isValidOrg(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(orgId) && isValidOrg(incoming()) && (
+        isAdmin() || (
+          isVerifiedUser() &&
+          existing().ownerUid == request.auth.uid &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'taxCode', 'email', 'updatedAt']) &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow delete: if isValidId(orgId) && isSuperAdmin();
+    }
+
+    // 7. Leads (strictly admin-read; create must have status='new' and server timestamp)
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(leadId) && isVerifiedUser() && isValidLead(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(leadId) && isValidLead(incoming()) && isAdmin();
+      allow delete: if isValidId(leadId) && isSuperAdmin();
+    }
+
+    // 8. Quotes (owner or admin)
+    match /quotes/{quoteId} {
+      allow get: if isValidId(quoteId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(quoteId) && isVerifiedUser() && isValidQuote(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'requested' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(quoteId) && isValidQuote(incoming()) && isAdmin() &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(quoteId) && isSuperAdmin();
+    }
+
+    // 9. Orders (client CANNOT set paid/refunded or modify paymentStatus!)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(orderId) && isVerifiedUser() && isValidOrder(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().orderStatus == 'pending_review' &&
+        incoming().paymentStatus == 'unpaid' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(orderId) && isValidOrder(incoming()) && isAdmin() &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(orderId) && isSuperAdmin();
+    }
+
+    // 10. Support Tickets (owner or admin)
+    match /supportTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && (isAdmin() || (isSignedIn() && existing().ownerUid == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isValidId(ticketId) && isVerifiedUser() && isValidTicket(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(ticketId) && isValidTicket(incoming()) && (
+        isAdmin() || (
+          isVerifiedUser() &&
+          existing().ownerUid == request.auth.uid &&
+          existing().status != 'closed' &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['description', 'updatedAt']) &&
+          incoming().updatedAt == request.time
+        )
+      );
+      allow delete: if isValidId(ticketId) && isSuperAdmin();
+    }
+
+    // 11. System Settings (admin-only writes, never store secrets here)
+    match /systemSettings/{settingId} {
+      allow get: if isValidId(settingId) && isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId) && isSuperAdmin() &&
+        incoming().keys().hasAll(['key', 'updatedAt']) &&
+        incoming().key is string && incoming().key.size() <= 64 &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(settingId) && isSuperAdmin();
+    }
+
+    // 12. Audit Logs (append-only for admins)
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidAuditLog(incoming()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
   }
 }

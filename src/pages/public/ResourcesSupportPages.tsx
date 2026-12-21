@@ -7,6 +7,7 @@ import { formatDate, matchesSearch } from '../../utils/format';
 import { DEMO_ROLE_LIST } from '../../config/roles';
 import { contactSchema } from '../../utils/validators';
 import { StatusText } from '../../components/common/StatusText';
+import { CLIENT_ENV } from '../../config/env';
 
 export const SupportCenterPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -329,6 +330,9 @@ export const ContactPage: React.FC = () => {
   });
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false);
+  const [leadCode, setLeadCode] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
 
   useEffect(() => {
     const next = resolvePrefill();
@@ -341,7 +345,7 @@ export const ContactPage: React.FC = () => {
     }
   }, [params]);
 
-  const onSubmit = (e: React.FormEvent) => {
+  const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const res = contactSchema.safeParse(form);
     if (!res.success) {
@@ -349,6 +353,22 @@ export const ContactPage: React.FC = () => {
       return;
     }
     setErr('');
+    setSubmitting(true);
+    try {
+      const resp = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, website: honeypot }),
+      });
+      if (resp.ok) {
+        const data = (await resp.json()) as { leadCode?: string };
+        if (data.leadCode) setLeadCode(data.leadCode);
+      }
+    } catch {
+      // Keep local CRM recording fallback so user submission isn't lost in offline demo
+    } finally {
+      setSubmitting(false);
+    }
     createLead({
       name: form.fullName,
       companyName: form.company || 'Khách hàng liên hệ',
@@ -367,12 +387,14 @@ export const ContactPage: React.FC = () => {
       {done ? (
         <div className="bg-white border border-[#E4E7EC] rounded-lg p-8 text-center space-y-3">
           <CheckCircle2 className="w-10 h-10 text-[#16A34A] mx-auto" />
-          <p className="text-base font-bold text-[#081B33]">Đã ghi nhận yêu cầu liên hệ (Demo)</p>
-          <p className="text-xs text-[#667085]">Yêu cầu đã được tự động chuyển vào CRM Pipeline trong Employee Workspace.</p>
-          <Link to="/workspace" className="inline-block px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] rounded-md">Xem trong Workspace</Link>
+          <p className="text-base font-bold text-[#081B33]">Đã tiếp nhận yêu cầu liên hệ</p>
+          {leadCode && <p className="text-xs font-mono font-semibold text-[#155EEF]">Mã tiếp nhận: {leadCode}</p>}
+          <p className="text-xs text-[#667085]">Đội ngũ NEXO ONE sẽ phản hồi qua email hoặc số điện thoại bạn cung cấp.</p>
+          <Link to="/" className="inline-block px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] rounded-md">Quay về trang chủ</Link>
         </div>
       ) : (
-        <form onSubmit={onSubmit} className="bg-white border border-[#E4E7EC] rounded-lg p-6 space-y-4 text-sm">
+        <form onSubmit={(e) => { void onSubmit(e); }} className="bg-white border border-[#E4E7EC] rounded-lg p-6 space-y-4 text-sm">
+          <input type="text" name="website" value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="hidden" tabIndex={-1} autoComplete="off" aria-hidden="true" />
           {err && <p className="p-3 bg-red-50 text-[#DC2626] text-xs rounded-md">{err}</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <input placeholder="Họ tên *" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="px-3 py-2 border border-[#E4E7EC] rounded-md" />
@@ -382,7 +404,9 @@ export const ContactPage: React.FC = () => {
           </div>
           <input placeholder="Chủ đề quan tâm *" value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} className="w-full px-3 py-2 border border-[#E4E7EC] rounded-md" />
           <textarea rows={4} placeholder="Nội dung cần tư vấn *" value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className="w-full px-3 py-2 border border-[#E4E7EC] rounded-md" />
-          <button type="submit" className="px-5 py-2.5 text-sm font-semibold text-white bg-[#155EEF] rounded-md">Gửi yêu cầu</button>
+          <button type="submit" disabled={submitting} className="px-5 py-2.5 text-sm font-semibold text-white bg-[#155EEF] rounded-md disabled:opacity-60">
+            {submitting ? 'Đang gửi...' : 'Gửi yêu cầu'}
+          </button>
         </form>
       )}
     </div>
@@ -395,12 +419,18 @@ export const AuthDemoPage: React.FC<{ mode: 'login' | 'register' | 'forgot' }> =
   const {
     authLoading,
     authError,
+    authNotice,
     clearAuthError,
+    clearAuthNotice,
     member,
     isSuperAdmin,
     facebookStatus,
     signInWithGoogle,
     signInWithFacebook,
+    signInWithEmail,
+    signUpWithEmail,
+    sendResetPassword,
+    resendEmailVerification,
     updateMemberDetails,
     signOutAll,
   } = useAuth();
@@ -410,6 +440,9 @@ export const AuthDemoPage: React.FC<{ mode: 'login' | 'register' | 'forgot' }> =
   const [displayName, setDisplayName] = useState('');
   const [phone, setPhone] = useState('');
   const [companyName, setCompanyName] = useState('');
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [fullNameInput, setFullNameInput] = useState('');
 
   useEffect(() => {
     if (member) {
@@ -429,6 +462,19 @@ export const AuthDemoPage: React.FC<{ mode: 'login' | 'register' | 'forgot' }> =
     }
   };
 
+  const handleEmailAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (mode === 'forgot') {
+      await sendResetPassword(emailInput);
+      return;
+    }
+    if (mode === 'register') {
+      await signUpWithEmail(emailInput, passwordInput, fullNameInput);
+      return;
+    }
+    await signInWithEmail(emailInput, passwordInput);
+  };
+
   return (
     <div className="max-w-[580px] mx-auto px-4 py-12">
       <div className="bg-white border border-[#E4E7EC] rounded-lg p-6 sm:p-8 space-y-6">
@@ -440,13 +486,13 @@ export const AuthDemoPage: React.FC<{ mode: 'login' | 'register' | 'forgot' }> =
               : mode === 'register'
                 ? 'Đăng ký thành viên mới'
                 : mode === 'forgot'
-                  ? 'Đăng nhập bằng ID liên kết'
+                  ? 'Khôi phục mật khẩu'
                   : 'Đăng nhập NEXO ONE'}
           </h1>
           <p className="text-xs text-[#667085] mt-1.5 leading-relaxed">
             {mode === 'forgot'
-              ? 'NEXO ONE sử dụng đăng nhập trực tiếp qua Google ID hoặc Facebook ID nên không cần mật khẩu riêng.'
-              : 'Đăng ký hoặc đăng nhập nhanh chỉ bằng một chạm với Google ID (Firebase Auth) hoặc Facebook ID (OAuth 2.0).'}
+              ? 'Nhập địa chỉ email đã đăng ký để nhận liên kết đặt lại mật khẩu từ Firebase Auth.'
+              : 'Đăng nhập an toàn bằng Email/Mật khẩu, Google ID (Firebase Auth) hoặc Facebook OAuth khi đã cấu hình.'}
           </p>
         </div>
 
@@ -459,8 +505,31 @@ export const AuthDemoPage: React.FC<{ mode: 'login' | 'register' | 'forgot' }> =
           </div>
         )}
 
+        {authNotice && (
+          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-md flex items-start justify-between gap-3">
+            <p className="text-xs text-[#16A34A] leading-relaxed">{authNotice}</p>
+            <button type="button" onClick={clearAuthNotice} className="text-xs font-semibold text-[#16A34A] shrink-0">
+              Đóng
+            </button>
+          </div>
+        )}
+
         {member ? (
           <div className="space-y-5">
+            {!member.emailVerified && member.provider === 'password' && (
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-md flex flex-wrap items-center justify-between gap-2 text-xs text-[#92400E]">
+                <span>Email tài khoản chưa được xác thực. Vui lòng kiểm tra hộp thư của bạn.</span>
+                <button
+                  type="button"
+                  disabled={authLoading}
+                  onClick={() => { void resendEmailVerification(); }}
+                  className="font-semibold underline whitespace-nowrap"
+                >
+                  Gửi lại email xác thực
+                </button>
+              </div>
+            )}
+
             <div className="flex items-center gap-4 p-4 bg-[#F7F9FC] border border-[#E4E7EC] rounded-lg">
               {member.photoURL ? (
                 <img
@@ -486,14 +555,21 @@ export const AuthDemoPage: React.FC<{ mode: 'login' | 'register' | 'forgot' }> =
                   ) : (
                     <>
                       <UserCheck className="w-3.5 h-3.5" />
-                      <span>Xác thực qua {member.provider === 'google' ? 'Google ID' : 'Facebook ID'}</span>
+                      <span>
+                        Xác thực qua{' '}
+                        {member.provider === 'google'
+                          ? 'Google ID'
+                          : member.provider === 'facebook'
+                            ? 'Facebook ID'
+                            : 'Email / Mật khẩu'}
+                      </span>
                     </>
                   )}
                 </p>
               </div>
             </div>
 
-            <form onSubmit={handleSaveProfile} className="space-y-3 text-sm">
+            <form onSubmit={(e) => { void handleSaveProfile(e); }} className="space-y-3 text-sm">
               <div>
                 <label className="block text-xs font-medium text-[#344054] mb-1">Họ và tên hiển thị</label>
                 <input
@@ -539,15 +615,15 @@ export const AuthDemoPage: React.FC<{ mode: 'login' | 'register' | 'forgot' }> =
                 </Link>
                 {isSuperAdmin && (
                   <Link
-                    to="/admin"
+                    to="/admin/system/readiness"
                     className="px-4 py-2 text-xs font-semibold text-[#155EEF] bg-[#EFF5FF] hover:bg-blue-100 rounded-md"
                   >
-                    Admin Console
+                    Readiness Center
                   </Link>
                 )}
                 <button
                   type="button"
-                  onClick={signOutAll}
+                  onClick={() => { void signOutAll(); }}
                   className="ml-auto inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-[#DC2626] hover:bg-red-50 rounded-md"
                 >
                   <LogOut className="w-3.5 h-3.5" /> Đăng xuất
@@ -556,38 +632,113 @@ export const AuthDemoPage: React.FC<{ mode: 'login' | 'register' | 'forgot' }> =
             </form>
           </div>
         ) : (
-          <div className="space-y-3">
-            <button
-              type="button"
-              disabled={authLoading}
-              onClick={signInWithGoogle}
-              className="w-full flex items-center justify-center gap-3 px-4 py-3 text-sm font-semibold text-[#081B33] bg-white border border-[#D0D5DD] hover:border-[#155EEF] hover:bg-[#F7F9FC] rounded-md transition-colors disabled:opacity-60"
-            >
-              <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#EA4335" d="M12 5.04c1.9 0 3.6.66 4.94 1.94l3.7-3.7C18.4 1.19 15.48 0 12 0 7.31 0 3.25 2.69 1.28 6.61l4.3 3.34C6.6 6.89 9.08 5.04 12 5.04z" />
-                <path fill="#4285F4" d="M23.49 12.27c0-.85-.08-1.67-.22-2.46H12v4.65h6.44a5.5 5.5 0 0 1-2.39 3.61l3.85 2.98c2.25-2.08 3.59-5.14 3.59-8.78z" />
-                <path fill="#FBBC05" d="M5.58 14.05A7.2 7.2 0 0 1 5.2 12c0-.71.13-1.4.38-2.05L1.28 6.61A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4.3-3.34z" />
-                <path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.85-2.98c-1.07.72-2.44 1.15-4.1 1.15-2.92 0-5.4-1.85-6.42-4.44l-4.3 3.34C3.25 21.31 7.31 24 12 24z" />
-              </svg>
-              <span>{authLoading ? 'Đang xác thực...' : 'Tiếp tục với Google ID'}</span>
-            </button>
+          <div className="space-y-4">
+            <form onSubmit={(e) => { void handleEmailAuth(e); }} className="space-y-3 text-sm">
+              {mode === 'register' && (
+                <div>
+                  <label className="block text-xs font-semibold text-[#344054] mb-1">Họ và tên</label>
+                  <input
+                    required
+                    value={fullNameInput}
+                    onChange={(e) => setFullNameInput(e.target.value)}
+                    placeholder="Nguyễn Văn A"
+                    className="w-full px-3 py-2.5 border border-[#E4E7EC] rounded-md"
+                  />
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-semibold text-[#344054] mb-1">Email</label>
+                <input
+                  required
+                  type="email"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="ten@congty.vn"
+                  className="w-full px-3 py-2.5 border border-[#E4E7EC] rounded-md"
+                />
+              </div>
+              {mode !== 'forgot' && (
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-semibold text-[#344054]">Mật khẩu</label>
+                    {mode === 'login' && (
+                      <Link to="/auth/forgot-password" className="text-xs text-[#155EEF] hover:underline">
+                        Quên mật khẩu?
+                      </Link>
+                    )}
+                  </div>
+                  <input
+                    required
+                    type="password"
+                    minLength={6}
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    placeholder="Tối thiểu 6 ký tự"
+                    className="w-full px-3 py-2.5 border border-[#E4E7EC] rounded-md"
+                  />
+                </div>
+              )}
+              <button
+                type="submit"
+                disabled={authLoading}
+                className="w-full py-2.5 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md disabled:opacity-60"
+              >
+                {authLoading
+                  ? 'Đang xử lý...'
+                  : mode === 'register'
+                    ? 'Đăng ký tài khoản'
+                    : mode === 'forgot'
+                      ? 'Gửi email đặt lại mật khẩu'
+                      : 'Đăng nhập bằng Email'}
+              </button>
+            </form>
 
-            <button
-              type="button"
-              disabled={authLoading}
-              onClick={signInWithFacebook}
-              className="w-full flex items-center justify-center gap-3 px-4 py-3 text-sm font-semibold text-white bg-[#1877F2] hover:bg-[#166FE5] rounded-md transition-colors disabled:opacity-60"
-            >
-              <svg className="w-5 h-5 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-              </svg>
-              <span>{authLoading ? 'Đang mở cửa sổ...' : 'Tiếp tục với Facebook ID'}</span>
-            </button>
+            {mode !== 'forgot' && (
+              <>
+                <div className="relative py-1">
+                  <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t border-[#E4E7EC]" />
+                  </div>
+                  <div className="relative flex justify-center text-[11px]">
+                    <span className="bg-white px-2 text-[#667085]">Hoặc tiếp tục bằng</span>
+                  </div>
+                </div>
 
-            {!facebookStatus.configured && (
-              <p className="text-[11px] text-[#B54708] bg-amber-50 border border-amber-200 rounded-md p-2.5 leading-relaxed">
-                Đăng nhập Facebook cần cấu hình <strong>FACEBOOK_CLIENT_ID</strong> và <strong>FACEBOOK_CLIENT_SECRET</strong> trong <strong>Settings &gt; Secrets</strong>. Google ID đã sẵn sàng hoạt động ngay.
-              </p>
+                <div className="space-y-2.5">
+                  <button
+                    type="button"
+                    disabled={authLoading}
+                    onClick={() => { void signInWithGoogle(); }}
+                    className="w-full flex items-center justify-center gap-3 px-4 py-2.5 text-sm font-semibold text-[#081B33] bg-white border border-[#D0D5DD] hover:border-[#155EEF] hover:bg-[#F7F9FC] rounded-md transition-colors disabled:opacity-60"
+                  >
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                      <path fill="#EA4335" d="M12 5.04c1.9 0 3.6.66 4.94 1.94l3.7-3.7C18.4 1.19 15.48 0 12 0 7.31 0 3.25 2.69 1.28 6.61l4.3 3.34C6.6 6.89 9.08 5.04 12 5.04z" />
+                      <path fill="#4285F4" d="M23.49 12.27c0-.85-.08-1.67-.22-2.46H12v4.65h6.44a5.5 5.5 0 0 1-2.39 3.61l3.85 2.98c2.25-2.08 3.59-5.14 3.59-8.78z" />
+                      <path fill="#FBBC05" d="M5.58 14.05A7.2 7.2 0 0 1 5.2 12c0-.71.13-1.4.38-2.05L1.28 6.61A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4.3-3.34z" />
+                      <path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.85-2.98c-1.07.72-2.44 1.15-4.1 1.15-2.92 0-5.4-1.85-6.42-4.44l-4.3 3.34C3.25 21.31 7.31 24 12 24z" />
+                    </svg>
+                    <span>Tiếp tục với Google ID</span>
+                  </button>
+
+                  {facebookStatus.configured ? (
+                    <button
+                      type="button"
+                      disabled={authLoading}
+                      onClick={() => { void signInWithFacebook(); }}
+                      className="w-full flex items-center justify-center gap-3 px-4 py-2.5 text-sm font-semibold text-white bg-[#1877F2] hover:bg-[#166FE5] rounded-md transition-colors disabled:opacity-60"
+                    >
+                      <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                      </svg>
+                      <span>Tiếp tục với Facebook ID</span>
+                    </button>
+                  ) : (
+                    <p className="text-[11px] text-[#667085] bg-[#F7F9FC] border border-[#E4E7EC] rounded-md p-2.5 text-center">
+                      Đăng nhập Facebook hiện chưa kích hoạt trên máy chủ này. Vui lòng dùng Email hoặc Google ID.
+                    </p>
+                  )}
+                </div>
+              </>
             )}
 
             <div className="pt-2 text-center text-xs text-[#667085]">
@@ -610,37 +761,39 @@ export const AuthDemoPage: React.FC<{ mode: 'login' | 'register' | 'forgot' }> =
           </div>
         )}
 
-        <div className="pt-4 border-t border-[#E4E7EC]">
-          <button
-            type="button"
-            onClick={() => setDemoOpen((o) => !o)}
-            className="w-full flex items-center justify-between text-xs font-semibold text-[#667085] hover:text-[#081B33]"
-          >
-            <span>Chuyển nhanh vai trò Demo (12 phân hệ)</span>
-            {demoOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </button>
+        {(CLIENT_ENV.showDemoRoleSwitcher || isSuperAdmin) && (
+          <div className="pt-4 border-t border-[#E4E7EC]">
+            <button
+              type="button"
+              onClick={() => setDemoOpen((o) => !o)}
+              className="w-full flex items-center justify-between text-xs font-semibold text-[#667085] hover:text-[#081B33]"
+            >
+              <span>Chuyển nhanh vai trò (Kiểm thử nội bộ)</span>
+              {demoOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            </button>
 
-          {demoOpen && (
-            <div className="space-y-2 mt-3 max-h-[300px] overflow-y-auto">
-              {DEMO_ROLE_LIST.filter((r) => r.key !== 'visitor').map((r) => (
-                <button
-                  key={r.key}
-                  onClick={() => {
-                    setActiveRole(r.key);
-                    navigate(r.defaultRoute);
-                  }}
-                  className="w-full text-left p-3 border border-[#E4E7EC] rounded-md hover:border-[#155EEF] hover:bg-[#EFF5FF]/40 flex items-center justify-between gap-3"
-                >
-                  <div>
-                    <p className="text-xs font-semibold text-[#081B33]">{r.label}</p>
-                    <p className="text-[11px] text-[#667085]">{r.description}</p>
-                  </div>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#155EEF] shrink-0" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+            {demoOpen && (
+              <div className="space-y-2 mt-3 max-h-[300px] overflow-y-auto">
+                {DEMO_ROLE_LIST.filter((r) => r.key !== 'visitor').map((r) => (
+                  <button
+                    key={r.key}
+                    onClick={() => {
+                      setActiveRole(r.key);
+                      navigate(r.defaultRoute);
+                    }}
+                    className="w-full text-left p-3 border border-[#E4E7EC] rounded-md hover:border-[#155EEF] hover:bg-[#EFF5FF]/40 flex items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="text-xs font-semibold text-[#081B33]">{r.label}</p>
+                      <p className="text-[11px] text-[#667085]">{r.description}</p>
+                    </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#155EEF] shrink-0" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

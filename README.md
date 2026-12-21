@@ -1,46 +1,44 @@
-# NEXO ONE V1.1 — Business Operations & Partner Network
+# NEXO ONE — Pre-Commercial Production Documentation
 
-Nền tảng All-in-One kết nối dịch vụ công nghệ số, giải pháp doanh nghiệp, SaaS Marketplace, 30 công cụ miễn phí, mạng lưới đối tác bán hàng & triển khai dịch vụ (PT01–PT15), và cổng vận hành khách hàng / đối tác / nhân sự / quản trị — chạy ngay lập tức ở **Demo Mode** không cần API key hay backend bên ngoài.
+Phiên bản hiện tại: **V1.0 Pre-Commercial Production**
+Website đích: `https://nexo-one-drab.vercel.app`
+Kho mã nguồn: `https://github.com/taminhnghia/NEXO-One.git`
 
-## Chạy cục bộ & Kiểm thử
+## Chế độ vận hành mặc định
+- `APP_ENV=production`
+- `BUSINESS_MODE=precommercial`
+- SEO: `<meta name="robots" content="noindex, nofollow" />` (chỉ bật index khi chuyển sang `commercial`).
+- Tra cứu tên miền trực tiếp (`GET /api/domain-check`) chạy **LIVE** qua RDAP/DoH.
+- Không giả lập thanh toán thành công hoặc hóa đơn thuế điện tử trong chế độ Pre-Commercial.
+
+## Các API Serverless (Vercel & Express dùng chung handler)
+- `GET /api/health` — Kiểm tra trạng thái dịch vụ và các tích hợp (không trả về secret).
+- `GET /api/config/public` — Trả về mode, trạng thái tích hợp và 24 Feature Flags.
+- `GET /api/domain-check?domain=...` — Tra cứu tên miền trực tiếp qua RDAP + DoH.
+- `POST /api/contact` — Tiếp nhận liên hệ (Zod validation, honeypot, rate limit, mã `NEXO-LEAD-YYYY-NNNNNN`).
+- `POST /api/leads` — Tiếp nhận Lead CRM.
+- `POST /api/quotes` — Tiếp nhận yêu cầu báo giá (`NEXO-QT-YYYY-NNNNNN`).
+- `POST /api/orders` — Tiếp nhận đơn đặt hàng (`NEXO-ORD-YYYY-NNNNNN`), tính lại giá phía server, chặn fake payment.
+- `POST /api/tickets` — Tiếp nhận yêu cầu hỗ trợ (`NEXO-TKT-YYYY-NNNNNN`).
+- `POST /api/ai/recommend` — Tư vấn giải pháp dual-mode (Gemini server-side nếu có `GEMINI_API_KEY`, fallback Rule-based Engine).
+- `GET /api/auth/facebook/status`, `GET /api/auth/facebook/url`, `POST /api/auth/facebook/logout`, `GET /auth/callback` — Facebook OAuth stateless HMAC cookie.
+
+## Kiểm thử & Build
 ```bash
-npm install
-npm run dev
 npm run typecheck
 npm run test:run
 npm run build
+npx eslint DRAFT_firestore.rules
 ```
 
-## Chuyển đổi vai trò (Demo Role Switcher)
-Sử dụng nút **Demo Role** nổi ở góc dưới bên phải để chuyển nhanh giữa 12 vai trò RBAC (`org_owner`, `partner`, `sales_executive`, `admin`, `super_admin`, ...) và kiểm tra quyền truy cập từng khu vực:
-- `/` — Public Website & Mega Menu
-- `/services`, `/marketplace`, `/tools` (30 công cụ + QR chuẩn ISO PNG/SVG), `/ai-advisor`, `/solution-builder`, `/domain-search`
-- `/partners`, `/partners/register`, `/experts`, `/agencies`, `/service-providers`, `/p/:partnerSlug` — Trung tâm Đối tác, Danh bạ Chuyên gia & Mini Store
-- `/account` — Customer Portal (kèm Organization Switcher cách ly nghiêm ngặt, Renewal Center)
-- `/partner` — Partner Portal (bắt mã `?ref=CODE`, Lead Registration, Ví 6 trạng thái & Sổ cái bất biến, Job Board, Work Orders, Mini Store, Academy, Sales Kit)
-- `/workspace` — Employee Workspace (CRM, Ticket SLA, Kanban Task, Marketing)
-- `/admin` — Admin Console (Executive Dashboard, Orders 40/30/20/10, Partner Network, Commission Simulator, Matching Engine, Dual Acceptance, Suppliers & Profitability, Reset Demo Data)
-- `/super-admin` — Super Admin Console (Audit Log, Feature Flags, Maintenance Mode)
-
-## Dữ liệu, Migration & Đặt lại Demo
-Toàn bộ dữ liệu Demo được lưu trên `localStorage` (`nexo_one_db_v1`) qua `LocalDemoRepository` (`SCHEMA_VERSION = 2`). Khi nâng cấp từ V1.0, bản sao lưu gốc được tự động lưu vào `nexo_one_db_v1_backup_before_v2`. Có thể xuất/nhập JSON hoặc nhấn **Reset Demo Data** tại `/admin/system`.
-
-## Tài liệu kèm theo
-- `CHANGELOG.md`
-- `docs/V1.1_AUDIT.md`
-- `docs/ARCHITECTURE.md`
-- `docs/BUSINESS_RULES.md`
-- `docs/BUSINESS_WORKFLOWS.md`
-- `docs/PARTNER_NETWORK.md`
-- `docs/PARTNER_ROLES.md`
-- `docs/COMMISSION_ENGINE.md`
-- `docs/SETTLEMENT_RULES.md`
-- `docs/SERVICE_DELIVERY.md`
-- `docs/SUPPLIER_MANAGEMENT.md`
-- `docs/DATABASE.md`
-- `docs/TEST_SCENARIOS.md`
-- `docs/FEATURE_STATUS.md`
-- `docs/PRODUCTION_READINESS.md`
-- `database/migrations/001_initial_schema.sql`
-- `database/migrations/002_v11_partner_network.sql`
-- `database/policies/rls_policies.sql`
+## Tài liệu liên quan
+- [PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md)
+- [VERCEL_DEPLOYMENT.md](docs/VERCEL_DEPLOYMENT.md)
+- [FIREBASE_SETUP.md](docs/FIREBASE_SETUP.md)
+- [AUTHENTICATION_SETUP.md](docs/AUTHENTICATION_SETUP.md)
+- [ADMIN_SETUP.md](docs/ADMIN_SETUP.md)
+- [DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md)
+- [FEATURE_FLAGS.md](docs/FEATURE_FLAGS.md)
+- [INTEGRATION_STATUS.md](docs/INTEGRATION_STATUS.md)
+- [TEST_REPORT.md](docs/TEST_REPORT.md)
+- [COMMERCIAL_LAUNCH_CHECKLIST.md](docs/COMMERCIAL_LAUNCH_CHECKLIST.md)

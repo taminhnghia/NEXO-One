@@ -23,30 +23,68 @@ export const AiAdvisorPage: React.FC = () => {
   const [generated, setGenerated] = useState(Boolean(params.get('q')));
   const [removedIds, setRemovedIds] = useState<string[]>([]);
   const [doc, setDoc] = useState<A4DocumentData | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiMode, setAiMode] = useState<'rule_based' | 'rule_based_fallback' | 'gemini_live'>('rule_based');
+  const [aiSummary, setAiSummary] = useState('');
+  const [serverIds, setServerIds] = useState<string[] | null>(null);
 
   const toggleGoal = (g: string) =>
     setGoals((prev) => (prev.includes(g) ? prev.filter((x) => x !== g) : [...prev, g]));
 
+  const runAnalysis = async () => {
+    setRemovedIds([]);
+    setGenerated(true);
+    setAiLoading(true);
+    try {
+      const resp = await fetch('/api/ai/recommend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ industry, scale, employees, budget, goals, freeText }),
+      });
+      if (resp.ok) {
+        const data = (await resp.json()) as {
+          mode?: 'rule_based' | 'rule_based_fallback' | 'gemini_live';
+          recommendedIds?: string[];
+          summary?: string;
+        };
+        if (Array.isArray(data.recommendedIds) && data.recommendedIds.length > 0) {
+          setServerIds(data.recommendedIds);
+        }
+        setAiMode(data.mode || 'rule_based');
+        setAiSummary(data.summary || '');
+      } else {
+        setServerIds(null);
+        setAiMode('rule_based');
+      }
+    } catch {
+      setServerIds(null);
+      setAiMode('rule_based_fallback');
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
   const recommendations = useMemo(() => {
     const ids = new Set<string>();
-    const text = freeText.toLowerCase();
-
-    // Always recommend foundation email & hosting
-    ids.add('PRD-005'); // Business Hosting
-    ids.add('PRD-021'); // Business Email
-
-    if (goals.includes('website') || text.includes('web') || text.includes('cà phê')) ids.add('PRD-031');
-    if (goals.includes('erp') || scale === 'enterprise' || employees >= 25 || text.includes('erp')) ids.add('PRD-051');
-    if (goals.includes('marketing') || text.includes('marketing') || text.includes('ads')) ids.add('PRD-071');
-    if (goals.includes('ai') || text.includes('ai') || text.includes('chatbot') || text.includes('n8n')) {
-      ids.add('PRD-061');
-      ids.add('PRD-067');
+    if (serverIds && serverIds.length > 0) {
+      serverIds.forEach((id) => ids.add(id));
+    } else {
+      const text = freeText.toLowerCase();
+      ids.add('PRD-005'); // Business Hosting
+      ids.add('PRD-021'); // Business Email
+      if (goals.includes('website') || text.includes('web') || text.includes('cà phê')) ids.add('PRD-031');
+      if (goals.includes('erp') || scale === 'enterprise' || employees >= 25 || text.includes('erp')) ids.add('PRD-051');
+      if (goals.includes('marketing') || text.includes('marketing') || text.includes('ads')) ids.add('PRD-071');
+      if (goals.includes('ai') || text.includes('ai') || text.includes('chatbot') || text.includes('n8n')) {
+        ids.add('PRD-061');
+        ids.add('PRD-067');
+      }
+      if (goals.includes('ecommerce') || text.includes('sàn') || text.includes('shopee') || text.includes('bán hàng')) {
+        ids.add('PRD-032');
+        ids.add('PRD-093');
+      }
+      if (budget === 'high' || scale === 'enterprise') ids.add('PRD-101');
     }
-    if (goals.includes('ecommerce') || text.includes('sàn') || text.includes('shopee') || text.includes('bán hàng')) {
-      ids.add('PRD-032');
-      ids.add('PRD-093');
-    }
-    if (budget === 'high' || scale === 'enterprise') ids.add('PRD-101'); // Outsourced IT
 
     return Array.from(ids)
       .filter((id) => !removedIds.includes(id))
@@ -57,7 +95,7 @@ export const AiAdvisorPage: React.FC = () => {
         phase: idx < 3 ? 'Triển khai ngay (Giai đoạn 1)' : 'Mở rộng sau (Giai đoạn 2)',
         reason: `Phù hợp với ngành ${industry} (${employees} nhân sự) và mục tiêu bạn đã chọn.`,
       }));
-  }, [goals, scale, employees, budget, freeText, industry, removedIds, db.products]);
+  }, [serverIds, goals, scale, employees, budget, freeText, industry, removedIds, db.products]);
 
   const totalSetup = recommendations.reduce((s, r) => s + r.product.setupFee + (r.product.serviceType === 'PROJECT' ? r.product.basePrice : 0), 0);
   const totalMonthly = recommendations.reduce((s, r) => s + (r.product.serviceType === 'PROJECT' ? 0 : r.product.basePrice), 0);
@@ -140,11 +178,14 @@ export const AiAdvisorPage: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[#155EEF] inline-flex items-center gap-1.5">
-            <Cpu className="w-4 h-4" /> Rule-based Recommendation Engine (Demo Mode)
+            <Cpu className="w-4 h-4" />{' '}
+            {aiMode === 'gemini_live'
+              ? 'Gemini AI Server Proxy (Đang hoạt động)'
+              : 'Rule-based Recommendation Engine (Không yêu cầu API trả phí)'}
           </p>
           <h1 className="text-3xl font-bold text-[#081B33] mt-1">AI Solution Advisor</h1>
           <p className="text-sm text-[#667085] mt-1">
-            Phân tích nhu cầu theo quy tắc trực tiếp từ danh mục 120 dịch vụ thật của ứng dụng (sẵn sàng chuyển sang Gemini API Adapter ở Production).
+            Phân tích nhu cầu trực tiếp từ danh mục dịch vụ của NEXO ONE. Tự động sử dụng Gemini server-side khi được cấu hình hoặc fallback sang Rule-based Engine.
           </p>
         </div>
       </div>
@@ -220,10 +261,11 @@ export const AiAdvisorPage: React.FC = () => {
           </div>
 
           <button
-            onClick={() => { setRemovedIds([]); setGenerated(true); }}
-            className="w-full py-3 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md"
+            onClick={() => { void runAnalysis(); }}
+            disabled={aiLoading}
+            className="w-full py-3 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md disabled:opacity-60"
           >
-            Phân tích & Đề xuất giải pháp
+            {aiLoading ? 'Đang phân tích nhu cầu...' : 'Phân tích & Đề xuất giải pháp'}
           </button>
         </div>
 
@@ -241,6 +283,7 @@ export const AiAdvisorPage: React.FC = () => {
                 <div>
                   <h2 className="text-lg font-bold text-[#081B33]">Lộ trình đề xuất cho ngành {industry}</h2>
                   <p className="text-xs text-[#667085] mt-0.5">Quy mô {employees} nhân sự · {recommendations.length} hạng mục được chọn</p>
+                  {aiSummary && <p className="text-xs text-[#344054] mt-1.5">{aiSummary}</p>}
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-[#667085]">Dự toán khởi tạo / dự án</p>

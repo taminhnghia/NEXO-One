@@ -1,15 +1,20 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut as firebaseSignOut,
+  updateProfile,
   type User as FirebaseUser,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType, testConnection } from '../lib/firebase';
 import { useNexoStore } from '../stores/useNexoStore';
 
-export type MemberProvider = 'google' | 'facebook';
+export type MemberProvider = 'google' | 'facebook' | 'password';
 
 export const SUPER_ADMIN_EMAILS = ['taminhnghia.com@gmail.com', 'unicoffee.vn@gmail.com'] as const;
 
@@ -22,6 +27,7 @@ export function isVerifiedSuperAdminEmail(email: string | null | undefined, emai
 export interface MemberProfile {
   uid: string;
   email: string;
+  emailVerified: boolean;
   displayName: string;
   photoURL: string;
   provider: MemberProvider;
@@ -34,6 +40,7 @@ export interface MemberProfile {
 export interface FacebookStatus {
   configured: boolean;
   connected: boolean;
+  status?: 'ready' | 'connected' | 'not_configured';
   profile?: {
     id: string;
     name: string;
@@ -46,13 +53,19 @@ interface AuthContextValue {
   authReady: boolean;
   authLoading: boolean;
   authError: string | null;
+  authNotice: string | null;
   clearAuthError: () => void;
+  clearAuthNotice: () => void;
   firebaseUser: FirebaseUser | null;
   member: MemberProfile | null;
   isSuperAdmin: boolean;
   facebookStatus: FacebookStatus;
   signInWithGoogle: () => Promise<boolean>;
   signInWithFacebook: () => Promise<boolean>;
+  signInWithEmail: (email: string, password: string) => Promise<boolean>;
+  signUpWithEmail: (email: string, password: string, displayName: string) => Promise<boolean>;
+  sendResetPassword: (email: string) => Promise<boolean>;
+  resendEmailVerification: () => Promise<boolean>;
   updateMemberDetails: (details: { displayName: string; phone: string; companyName: string }) => Promise<void>;
   signOutAll: () => Promise<void>;
   refreshFacebookStatus: () => Promise<void>;
@@ -65,6 +78,41 @@ function sanitizePhotoUrl(url: string | null | undefined): string {
   return url.startsWith('https://') ? url.slice(0, 1000) : '';
 }
 
+function resolveFirebaseProvider(user: FirebaseUser): MemberProvider {
+  const pid = user.providerData[0]?.providerId || '';
+  if (pid === 'google.com') return 'google';
+  if (pid === 'facebook.com') return 'facebook';
+  return 'password';
+}
+
+function mapAuthErrorMessage(code: string): string {
+  switch (code) {
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Bạn đã đóng cửa sổ đăng nhập.';
+    case 'auth/popup-blocked':
+      return 'Trình duyệt đã chặn cửa sổ bật lên. Vui lòng cho phép popup cho trang này.';
+    case 'auth/unauthorized-domain':
+      return 'Tên miền hiện tại chưa được thêm vào Authorized Domains trong Firebase Auth.';
+    case 'auth/email-already-in-use':
+      return 'Email này đã được đăng ký. Vui lòng đăng nhập hoặc sử dụng Quên mật khẩu.';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Email hoặc mật khẩu chưa chính xác.';
+    case 'auth/weak-password':
+      return 'Mật khẩu phải có ít nhất 6 ký tự.';
+    case 'auth/invalid-email':
+      return 'Địa chỉ email không hợp lệ.';
+    case 'auth/too-many-requests':
+      return 'Tài khoản tạm bị giới hạn do quá nhiều lần thử. Vui lòng thử lại sau ít phút.';
+    case 'auth/operation-not-allowed':
+      return 'Phương thức đăng nhập Email/Mật khẩu chưa được bật trong Firebase Console > Authentication.';
+    default:
+      return 'Không thể xác thực tài khoản lúc này. Vui lòng thử lại.';
+  }
+}
+
 function getFacebookStorageKey(id: string): string {
   return `nexo_fb_extra_${id}`;
 }
@@ -73,9 +121,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [authReady, setAuthReady] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
-  const [googleMember, setGoogleMember] = useState<MemberProfile | null>(null);
-  const [facebookStatus, setFacebookStatus] = useState<FacebookStatus>({ configured: true, connected: false });
+  const [firebaseMember, setFirebaseMember] = useState<MemberProfile | null>(null);
+  // Default to false until server confirms Facebook OAuth env vars exist.
+  const [facebookStatus, setFacebookStatus] = useState<FacebookStatus>({
+    configured: false,
+    connected: false,
+    status: 'not_configured',
+  });
   const [fbExtra, setFbExtra] = useState<{ phone: string; companyName: string }>({ phone: '', companyName: '' });
 
   const popupRef = useRef<Window | null>(null);
@@ -84,10 +138,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const activeRole = useNexoStore((s) => s.activeRole);
   const addToast = useNexoStore((s) => s.addToast);
 
-  const loadOrCreateGoogleProfile = useCallback(async (user: FirebaseUser): Promise<MemberProfile | null> => {
+  const loadOrCreateFirebaseProfile = useCallback(async (user: FirebaseUser): Promise<MemberProfile | null> => {
     const path = `users/${user.uid}`;
     const ref = doc(db, 'users', user.uid);
     const superAdmin = isVerifiedSuperAdminEmail(user.email, user.emailVerified);
+    const detectedProvider = resolveFirebaseProvider(user);
+
     try {
       const snap = await getDoc(ref);
       if (snap.exists()) {
@@ -100,9 +156,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return {
           uid: String(data.uid || user.uid),
           email: String(data.email || user.email || ''),
+          emailVerified: Boolean(user.emailVerified),
           displayName: String(data.displayName || user.displayName || 'Thành viên NEXO ONE'),
           photoURL: sanitizePhotoUrl(typeof data.photoURL === 'string' ? data.photoURL : user.photoURL),
-          provider: 'google',
+          provider: detectedProvider,
           role: resolvedRole,
           phone: typeof data.phone === 'string' ? data.phone : '',
           companyName: typeof data.companyName === 'string' ? data.companyName : '',
@@ -116,32 +173,50 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const displayName = (user.displayName || user.email.split('@')[0] || 'Thành viên NEXO ONE').slice(0, 120);
       const photoURL = sanitizePhotoUrl(user.photoURL);
-      const newDoc = {
-        uid: user.uid,
-        email: user.email,
-        displayName,
-        photoURL,
-        provider: 'google' as const,
-        // Self-registration in Firestore is locked to 'member'; Super Admin elevation is verified by email token.
-        role: 'member' as const,
-        phone: '',
-        companyName: '',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      };
-      await setDoc(ref, newDoc);
+      // Note: Existing live firestore.rules allows provider in ['google', 'facebook'].
+      // Avoid throwing rules errors for 'password' sign-ups until updated rules are deployed.
+      if (detectedProvider === 'google' || detectedProvider === 'facebook') {
+        const newDoc = {
+          uid: user.uid,
+          email: user.email,
+          displayName,
+          photoURL,
+          provider: detectedProvider,
+          role: 'member' as const,
+          phone: '',
+          companyName: '',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        await setDoc(ref, newDoc);
+      }
       return {
         uid: user.uid,
         email: user.email,
+        emailVerified: Boolean(user.emailVerified),
         displayName,
         photoURL,
-        provider: 'google',
+        provider: detectedProvider,
         role: superAdmin ? 'super_admin' : 'member',
         phone: '',
         companyName: '',
         isSuperAdmin: superAdmin,
       };
     } catch (err) {
+      if (detectedProvider === 'password') {
+        return {
+          uid: user.uid,
+          email: user.email || '',
+          emailVerified: Boolean(user.emailVerified),
+          displayName: (user.displayName || user.email?.split('@')[0] || 'Thành viên NEXO ONE').slice(0, 120),
+          photoURL: sanitizePhotoUrl(user.photoURL),
+          provider: 'password',
+          role: superAdmin ? 'super_admin' : 'member',
+          phone: '',
+          companyName: '',
+          isSuperAdmin: superAdmin,
+        };
+      }
       handleFirestoreError(err, OperationType.WRITE, path);
     }
   }, []);
@@ -149,7 +224,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshFacebookStatus = useCallback(async () => {
     try {
       const resp = await fetch('/api/auth/facebook/status', { credentials: 'include' });
-      if (!resp.ok) return;
+      if (!resp.ok) {
+        setFacebookStatus({ configured: false, connected: false, status: 'not_configured' });
+        return;
+      }
       const data = (await resp.json()) as FacebookStatus;
       setFacebookStatus(data);
       if (data.connected && data.profile?.id) {
@@ -167,7 +245,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
       }
     } catch {
-      // ignore transient network errors
+      setFacebookStatus({ configured: false, connected: false, status: 'not_configured' });
     }
   }, []);
 
@@ -180,17 +258,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (user) {
         const superAdmin = isVerifiedSuperAdminEmail(user.email, user.emailVerified);
         try {
-          const profile = await loadOrCreateGoogleProfile(user);
-          setGoogleMember(profile);
+          const profile = await loadOrCreateFirebaseProfile(user);
+          setFirebaseMember(profile);
         } catch {
-          setGoogleMember(
+          setFirebaseMember(
             user.email
               ? {
                   uid: user.uid,
                   email: user.email,
+                  emailVerified: Boolean(user.emailVerified),
                   displayName: user.displayName || user.email.split('@')[0] || 'Thành viên NEXO ONE',
                   photoURL: sanitizePhotoUrl(user.photoURL),
-                  provider: 'google',
+                  provider: resolveFirebaseProvider(user),
                   role: superAdmin ? 'super_admin' : 'member',
                   phone: '',
                   companyName: '',
@@ -200,7 +279,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           );
         }
       } else {
-        setGoogleMember(null);
+        setFirebaseMember(null);
       }
       setAuthReady(true);
     });
@@ -211,7 +290,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         window.clearInterval(pollTimerRef.current);
       }
     };
-  }, [loadOrCreateGoogleProfile, refreshFacebookStatus]);
+  }, [loadOrCreateFirebaseProfile, refreshFacebookStatus]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -247,11 +326,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signInWithGoogle = useCallback(async (): Promise<boolean> => {
     setAuthError(null);
+    setAuthNotice(null);
     setAuthLoading(true);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
-      const profile = await loadOrCreateGoogleProfile(cred.user);
-      setGoogleMember(profile);
+      const profile = await loadOrCreateFirebaseProfile(cred.user);
+      setFirebaseMember(profile);
       if (profile?.isSuperAdmin) {
         setActiveRole('super_admin');
         addToast({
@@ -260,9 +340,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           message: `Tài khoản ${profile.email} có quyền quản lý cao nhất (Super Admin).`,
         });
       } else {
-        if (activeRole === 'visitor') {
-          setActiveRole('personal_customer');
-        }
+        if (activeRole === 'visitor') setActiveRole('personal_customer');
         addToast({
           type: 'success',
           title: 'Đăng nhập Google thành công',
@@ -272,31 +350,126 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return true;
     } catch (err) {
       const code = typeof err === 'object' && err && 'code' in err ? String((err as { code?: string }).code) : '';
-      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-        setAuthError('Bạn đã đóng cửa sổ đăng nhập Google.');
-      } else if (code === 'auth/popup-blocked') {
-        setAuthError('Trình duyệt đã chặn cửa sổ bật lên. Vui lòng cho phép popup cho trang này.');
-      } else if (code === 'auth/unauthorized-domain') {
-        setAuthError('Tên miền hiện tại chưa được thêm vào Authorized Domains trong Firebase Auth.');
-      } else {
-        setAuthError('Không thể đăng nhập bằng Google lúc này. Vui lòng thử lại.');
-      }
+      setAuthError(mapAuthErrorMessage(code));
       return false;
     } finally {
       setAuthLoading(false);
     }
-  }, [activeRole, addToast, loadOrCreateGoogleProfile, setActiveRole]);
+  }, [activeRole, addToast, loadOrCreateFirebaseProfile, setActiveRole]);
+
+  const signInWithEmail = useCallback(
+    async (email: string, password: string): Promise<boolean> => {
+      setAuthError(null);
+      setAuthNotice(null);
+      setAuthLoading(true);
+      try {
+        const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+        const profile = await loadOrCreateFirebaseProfile(cred.user);
+        setFirebaseMember(profile);
+        if (profile?.isSuperAdmin) {
+          setActiveRole('super_admin');
+        } else if (activeRole === 'visitor') {
+          setActiveRole('personal_customer');
+        }
+        addToast({
+          type: 'success',
+          title: 'Đăng nhập thành công',
+          message: cred.user.emailVerified
+            ? `Chào mừng ${profile?.displayName || cred.user.email}.`
+            : 'Vui lòng xác thực địa chỉ email để mở đầy đủ quyền tài khoản.',
+        });
+        return true;
+      } catch (err) {
+        const code = typeof err === 'object' && err && 'code' in err ? String((err as { code?: string }).code) : '';
+        setAuthError(mapAuthErrorMessage(code));
+        return false;
+      } finally {
+        setAuthLoading(false);
+      }
+    },
+    [activeRole, addToast, loadOrCreateFirebaseProfile, setActiveRole]
+  );
+
+  const signUpWithEmail = useCallback(
+    async (email: string, password: string, displayName: string): Promise<boolean> => {
+      setAuthError(null);
+      setAuthNotice(null);
+      setAuthLoading(true);
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        const cleanName = displayName.trim().slice(0, 120);
+        if (cleanName) {
+          await updateProfile(cred.user, { displayName: cleanName }).catch(() => {});
+        }
+        await sendEmailVerification(cred.user).catch(() => {});
+        const profile = await loadOrCreateFirebaseProfile(cred.user);
+        setFirebaseMember(profile);
+        if (activeRole === 'visitor') setActiveRole('personal_customer');
+        setAuthNotice('Tài khoản đã được tạo. Chúng tôi đã gửi email xác thực đến hộp thư của bạn.');
+        addToast({
+          type: 'success',
+          title: 'Đăng ký thành công',
+          message: 'Vui lòng kiểm tra email để xác thực tài khoản.',
+        });
+        return true;
+      } catch (err) {
+        const code = typeof err === 'object' && err && 'code' in err ? String((err as { code?: string }).code) : '';
+        setAuthError(mapAuthErrorMessage(code));
+        return false;
+      } finally {
+        setAuthLoading(false);
+      }
+    },
+    [activeRole, addToast, loadOrCreateFirebaseProfile, setActiveRole]
+  );
+
+  const sendResetPassword = useCallback(async (email: string): Promise<boolean> => {
+    setAuthError(null);
+    setAuthNotice(null);
+    setAuthLoading(true);
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      setAuthNotice('Nếu email tồn tại trên hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi.');
+      return true;
+    } catch (err) {
+      const code = typeof err === 'object' && err && 'code' in err ? String((err as { code?: string }).code) : '';
+      if (code === 'auth/user-not-found') {
+        setAuthNotice('Nếu email tồn tại trên hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi.');
+        return true;
+      }
+      setAuthError(mapAuthErrorMessage(code));
+      return false;
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
+
+  const resendEmailVerification = useCallback(async (): Promise<boolean> => {
+    if (!auth.currentUser) return false;
+    setAuthError(null);
+    setAuthNotice(null);
+    setAuthLoading(true);
+    try {
+      await sendEmailVerification(auth.currentUser);
+      setAuthNotice('Đã gửi lại email xác thực. Vui lòng kiểm tra hộp thư (kể cả thư mục Spam).');
+      return true;
+    } catch {
+      setAuthError('Chưa thể gửi lại email xác thực lúc này. Vui lòng thử lại sau.');
+      return false;
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
 
   const signInWithFacebook = useCallback(async (): Promise<boolean> => {
     setAuthError(null);
+    setAuthNotice(null);
     setAuthLoading(true);
     try {
       const resp = await fetch('/api/auth/facebook/url', { credentials: 'include' });
       const data = (await resp.json()) as { url?: string; error?: string };
       if (!resp.ok || !data.url) {
-        setAuthError(
-          data.error || 'Chưa cấu hình Facebook OAuth. Vui lòng thêm FACEBOOK_CLIENT_ID và FACEBOOK_CLIENT_SECRET trong Settings > Secrets.'
-        );
+        setAuthError(data.error || 'Facebook OAuth chưa được cấu hình trên máy chủ.');
         setAuthLoading(false);
         return false;
       }
@@ -337,11 +510,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const member = useMemo<MemberProfile | null>(() => {
-    if (googleMember) return googleMember;
+    if (firebaseMember) return firebaseMember;
     if (facebookStatus.connected && facebookStatus.profile) {
       return {
         uid: `fb_${facebookStatus.profile.id}`,
         email: facebookStatus.profile.email || '',
+        emailVerified: Boolean(facebookStatus.profile.email),
         displayName: facebookStatus.profile.name,
         photoURL: sanitizePhotoUrl(facebookStatus.profile.photoURL),
         provider: 'facebook',
@@ -352,7 +526,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
     }
     return null;
-  }, [facebookStatus, fbExtra.companyName, fbExtra.phone, googleMember]);
+  }, [facebookStatus, fbExtra.companyName, fbExtra.phone, firebaseMember]);
 
   const isSuperAdmin = Boolean(member?.isSuperAdmin);
 
@@ -363,7 +537,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const cleanPhone = details.phone.trim().slice(0, 32);
       const cleanCompany = details.companyName.trim().slice(0, 160);
 
-      if (member.provider === 'google' && firebaseUser) {
+      if ((member.provider === 'google' || member.provider === 'password') && firebaseUser) {
+        if (member.provider === 'password') {
+          await updateProfile(firebaseUser, { displayName: cleanName }).catch(() => {});
+          setFirebaseMember((prev) =>
+            prev ? { ...prev, displayName: cleanName, phone: cleanPhone, companyName: cleanCompany } : prev
+          );
+          addToast({ type: 'success', title: 'Đã cập nhật hồ sơ thành viên.' });
+          return;
+        }
         const path = `users/${firebaseUser.uid}`;
         try {
           await updateDoc(doc(db, 'users', firebaseUser.uid), {
@@ -373,15 +555,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             companyName: cleanCompany,
             updatedAt: serverTimestamp(),
           });
-          setGoogleMember((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  displayName: cleanName,
-                  phone: cleanPhone,
-                  companyName: cleanCompany,
-                }
-              : prev
+          setFirebaseMember((prev) =>
+            prev ? { ...prev, displayName: cleanName, phone: cleanPhone, companyName: cleanCompany } : prev
           );
           addToast({ type: 'success', title: 'Đã lưu thông tin thành viên vào Firestore.' });
         } catch (err) {
@@ -403,9 +578,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOutAll = useCallback(async () => {
     setAuthError(null);
+    setAuthNotice(null);
     if (firebaseUser) {
       await firebaseSignOut(auth);
-      setGoogleMember(null);
+      setFirebaseMember(null);
     }
     if (facebookStatus.connected) {
       try {
@@ -423,13 +599,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       authReady,
       authLoading,
       authError,
+      authNotice,
       clearAuthError: () => setAuthError(null),
+      clearAuthNotice: () => setAuthNotice(null),
       firebaseUser,
       member,
       isSuperAdmin,
       facebookStatus,
       signInWithGoogle,
       signInWithFacebook,
+      signInWithEmail,
+      signUpWithEmail,
+      sendResetPassword,
+      resendEmailVerification,
       updateMemberDetails,
       signOutAll,
       refreshFacebookStatus,
@@ -438,12 +620,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       authReady,
       authLoading,
       authError,
+      authNotice,
       firebaseUser,
       member,
       isSuperAdmin,
       facebookStatus,
       signInWithGoogle,
       signInWithFacebook,
+      signInWithEmail,
+      signUpWithEmail,
+      sendResetPassword,
+      resendEmailVerification,
       updateMemberDetails,
       signOutAll,
       refreshFacebookStatus,

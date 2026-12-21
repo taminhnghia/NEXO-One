@@ -5,93 +5,139 @@
       "description": "Private authenticated member profile stored under users/{uid}.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "description": "Immutable Firebase Auth UID matching document ID."
-        },
-        "email": {
-          "type": "string",
-          "format": "email",
-          "description": "Verified account email from Firebase Auth token."
-        },
-        "displayName": {
-          "type": "string",
-          "description": "Member display name (max 120 chars)."
-        },
-        "photoURL": {
-          "type": "string",
-          "description": "Optional HTTPS avatar URL or empty string (max 1000 chars)."
-        },
-        "provider": {
-          "type": "string",
-          "enum": ["google", "facebook"],
-          "description": "Identity provider used to create the member profile."
-        },
-        "role": {
-          "type": "string",
-          "enum": ["member", "admin"],
-          "description": "Authorization role. Self-registration is locked to 'member'."
-        },
-        "phone": {
-          "type": "string",
-          "description": "Optional phone number supplied by the member (max 32 chars)."
-        },
-        "companyName": {
-          "type": "string",
-          "description": "Optional company or organization name (max 160 chars)."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when the profile was created."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when the profile was last updated."
-        }
+        "uid": { "type": "string", "description": "Immutable Firebase Auth UID matching document ID." },
+        "email": { "type": "string", "format": "email", "description": "Account email from Firebase Auth token." },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 1000 },
+        "provider": { "type": "string", "enum": ["google", "facebook", "password"] },
+        "role": { "type": "string", "enum": ["member", "admin"] },
+        "phone": { "type": "string", "maxLength": 32 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "uid",
-        "email",
-        "displayName",
-        "photoURL",
-        "provider",
-        "role",
-        "phone",
-        "companyName",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["uid", "email", "displayName", "photoURL", "provider", "role", "phone", "companyName", "createdAt", "updatedAt"]
     },
     "AdminMarker": {
       "title": "AdminMarker",
       "description": "Read-only client marker document granting admin role when present.",
       "type": "object",
       "properties": {
-        "role": {
-          "type": "string",
-          "enum": ["admin"]
-        },
-        "grantedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "role": { "type": "string", "enum": ["admin"] },
+        "grantedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["role", "grantedAt"]
+    },
+    "Organization": {
+      "title": "Organization",
+      "description": "Tenant organization profile.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "name": { "type": "string", "maxLength": 160 },
+        "taxCode": { "type": "string", "maxLength": 40 },
+        "email": { "type": "string", "format": "email" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "name", "email", "createdAt", "updatedAt"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Public contact / consultation lead record.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 32 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string", "maxLength": 32 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "subject": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 3000 },
+        "status": { "type": "string", "enum": ["new", "contacted", "qualified", "won", "lost"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "fullName", "email", "phone", "subject", "status", "createdAt"]
+    },
+    "Quote": {
+      "title": "Quote",
+      "description": "Customer quote request record scoped to ownerUid.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 32 },
+        "ownerUid": { "type": "string" },
+        "title": { "type": "string", "maxLength": 240 },
+        "customerEmail": { "type": "string", "format": "email" },
+        "status": { "type": "string", "enum": ["requested", "sent", "approved", "rejected", "expired"] },
+        "totalAmount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "ownerUid", "title", "customerEmail", "status", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order record. Payment status and taxInvoiceIssued are server/admin-only fields.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 32 },
+        "ownerUid": { "type": "string" },
+        "orderStatus": { "type": "string", "enum": ["pending_review", "confirmed", "in_progress", "completed", "cancelled"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "pending", "paid", "refunded"] },
+        "totalFirstPayment": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "ownerUid", "orderStatus", "paymentStatus", "totalFirstPayment", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Support ticket scoped to ownerUid or admin.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 32 },
+        "ownerUid": { "type": "string" },
+        "subject": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "waiting_customer", "resolved", "closed"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high", "urgent"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "ownerUid", "subject", "status", "priority", "createdAt", "updatedAt"]
+    },
+    "SystemSetting": {
+      "title": "SystemSetting",
+      "description": "Admin-managed public company configuration and non-secret feature flags.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["key", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only administrative audit trail.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string" },
+        "action": { "type": "string", "maxLength": 120 },
+        "detail": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "action", "createdAt"]
     }
-  },
-  "auth": {
-    "providers": ["google.com"]
   },
   "firestore": {
-    "users/{userId}": {
-      "schema": { "$ref": "#/entities/MemberProfile" },
-      "description": "Private member profiles accessible only to the owning user or verified admins."
-    },
-    "admins/{userId}": {
-      "schema": { "$ref": "#/entities/AdminMarker" },
-      "description": "Server-managed admin registry. Client writes are denied."
-    }
+    "users/{userId}": { "schema": { "$ref": "#/entities/MemberProfile" }, "description": "Private member profiles." },
+    "admins/{userId}": { "schema": { "$ref": "#/entities/AdminMarker" }, "description": "Admin role markers." },
+    "organizations/{orgId}": { "schema": { "$ref": "#/entities/Organization" }, "description": "Tenant organizations." },
+    "leads/{leadId}": { "schema": { "$ref": "#/entities/Lead" }, "description": "Public contact & CRM leads (admin-only reads)." },
+    "quotes/{quoteId}": { "schema": { "$ref": "#/entities/Quote" }, "description": "Owner/admin quote requests." },
+    "orders/{orderId}": { "schema": { "$ref": "#/entities/Order" }, "description": "Owner/admin orders with locked payment status." },
+    "supportTickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" }, "description": "Owner/admin support tickets." },
+    "systemSettings/{settingId}": { "schema": { "$ref": "#/entities/SystemSetting" }, "description": "Admin-only system & feature flag settings." },
+    "auditLogs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable admin audit logs." }
   }
 }

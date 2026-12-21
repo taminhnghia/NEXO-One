@@ -1,0 +1,1443 @@
+You are a Principal Software Architect, Senior Full-stack
+Engineer, SaaS Product Architect, DevOps Engineer and QA Lead.
+
+PROJECT: NEXO ONE
+REPOSITORY: taminhnghia/NEXO-One
+CURRENT WEBSITE: https://nexo-one-drab.vercel.app/
+VERSION TARGET: V1.0 Pre-Commercial Production
+
+==================================================
+01. MỤC TIÊU NÂNG CẤP
+==================================================
+
+Nâng cấp toàn bộ NEXO ONE từ hệ thống đang có nhiều
+chức năng Demo thành nền tảng có khả năng vận hành
+thực tế trên Vercel.
+
+Website phải có thể sử dụng như môi trường Production
+trước khi chính thức gắn tên miền thương mại.
+
+YÊU CẦU BẮT BUỘC:
+
+- Đọc toàn bộ source code hiện tại trước khi sửa.
+- Kiểm tra cấu trúc dữ liệu và dependencies.
+- Kế thừa toàn bộ chức năng đã phát triển.
+- Không tạo lại dự án từ đầu.
+- Không làm mất dữ liệu hiện có.
+- Không tự ý thay đổi bộ nhận diện thương hiệu.
+- Không thay đổi logo, màu sắc chủ đạo.
+- Không xóa các module đã có.
+- Không tạo giao diện trùng lặp.
+- Không tạo tính năng chỉ có giao diện.
+- Không tạo nút bấm không hoạt động.
+- Không dùng dữ liệu giả để biểu diễn giao dịch thật.
+- Không tự mua hoặc kết nối tên miền thương mại.
+- Không thay đổi DNS.
+- Không tự kích hoạt dịch vụ trả phí.
+- Không yêu cầu API trả phí để website khởi động.
+- Không đưa secrets vào frontend.
+- Không hardcode tài khoản quản trị.
+- Phải tương thích với Vercel Production.
+
+Ưu tiên sử dụng hạ tầng hiện tại.
+
+==================================================
+02. SOURCE CODE AUDIT
+==================================================
+
+Kiểm tra kỹ các file và thư mục hiện có, đặc biệt:
+
+- package.json
+- vite.config.ts
+- vercel.json
+- server.ts
+- server/oauthHelpers.ts
+- api/domain-check.ts
+- src/lib/firebase.ts
+- src/services/domainPricingService.ts
+- src/services/workOrderStateMachine.ts
+- src/utils/pricing.ts
+- firestore.rules
+- DRAFT_firestore.rules
+- firebase-blueprint.json
+- firebase-applet-config.json
+- .env.example
+- src/
+- server/
+- database/
+- tests/
+- docs/
+
+Xây dựng bảng đánh giá từng module với trạng thái:
+
+- LIVE
+- PARTIAL
+- DEMO
+- NOT_CONFIGURED
+- BROKEN
+- DISABLED
+
+Xác định rõ:
+
+- Module nào đã có backend thật.
+- Module nào đang sử dụng mock data.
+- Module nào sử dụng localStorage.
+- Module nào chưa kết nối Firestore.
+- Module nào chưa có phân quyền.
+- Module nào thiếu API.
+- Module nào không hoạt động trên Vercel.
+- Module nào chỉ chạy được trên AI Studio.
+- Module nào cần dịch vụ bên thứ ba.
+
+Sau khi audit phải tiến hành sửa trực tiếp.
+Không dừng lại ở việc viết báo cáo.
+
+==================================================
+03. ENVIRONMENT & FEATURE FLAGS
+==================================================
+
+Thiết lập hệ thống quản lý môi trường tập trung.
+
+APP_ENV:
+- development
+- preview
+- production
+
+BUSINESS_MODE:
+- demo
+- precommercial
+- commercial
+
+Cấu hình mục tiêu:
+
+APP_ENV=production
+BUSINESS_MODE=precommercial
+APP_URL=https://nexo-one-drab.vercel.app
+
+Xây dựng Feature Flag Manager cho các chức năng:
+
+- Email Authentication
+- Google Authentication
+- Facebook Authentication
+- Customer Registration
+- Customer Portal
+- Domain Search
+- Domain Registration
+- Product Catalog
+- Shopping Cart
+- Checkout
+- Payment Gateway
+- Bank Transfer
+- Customer Support
+- AI Assistant
+- Email Notification
+- SMS Notification
+- Zalo Notification
+- Marketplace
+- Affiliate
+- Partner Portal
+- Subscription
+- Invoice
+- Analytics
+- Maintenance Mode
+
+Mỗi chức năng có trạng thái:
+
+- Enabled
+- Disabled
+- Not Configured
+- Maintenance
+
+Phân biệt rõ:
+
+- Chưa cấu hình dịch vụ.
+- Đã cấu hình nhưng đang tắt.
+- Đang hoạt động.
+- Đang gặp sự cố.
+
+Các chức năng nhạy cảm phải được kiểm soát
+tại backend, không chỉ ẩn trên giao diện.
+
+Khi chưa có API key hoặc dịch vụ bên ngoài:
+
+- Website vẫn khởi động bình thường.
+- Các module độc lập vẫn hoạt động.
+- Không phát sinh lỗi trắng trang.
+- Không giả lập giao dịch thành công.
+- Hiển thị phương án thay thế phù hợp.
+
+==================================================
+04. VERCEL PRODUCTION ARCHITECTURE
+==================================================
+
+Rà soát toàn bộ backend Express hiện tại.
+
+Đảm bảo mọi API cần thiết hoạt động trên Vercel
+Serverless Functions.
+
+Không phụ thuộc vào việc server.ts chạy liên tục
+bằng app.listen trong môi trường Vercel.
+
+Kiểm tra và triển khai phù hợp:
+
+/api/domain-check
+/api/auth/facebook/status
+/api/auth/facebook/url
+/auth/callback
+/api/auth/facebook/logout
+/api/health
+/api/config/public
+/api/contact
+/api/leads
+/api/orders
+/api/quotes
+/api/tickets
+
+Tái sử dụng các API và logic hiện tại.
+
+Có thể sử dụng shared server handlers hoặc
+serverless entry point phù hợp để tránh trùng code.
+
+Bắt buộc:
+
+- API không bị SPA rewrite trả về index.html.
+- OAuth callback phải đến đúng backend.
+- Refresh các trang con không bị lỗi 404.
+- Dynamic routes hoạt động.
+- Static assets load chính xác.
+- Không lưu session quan trọng trong Map hoặc
+  bộ nhớ RAM của serverless instance.
+- Không lưu dữ liệu nghiệp vụ vào filesystem tạm.
+- Sử dụng persistent storage cho dữ liệu cần duy trì.
+- Kiểm tra timeout và giới hạn tài nguyên.
+- Cấu hình error handling tập trung.
+- Kiểm tra tương thích Node.js, Vite và TypeScript.
+- Giữ khả năng chạy local development.
+- Giữ khả năng chạy trong AI Studio.
+
+Tạo health check:
+
+GET /api/health
+
+Trả về trạng thái dịch vụ tối thiểu,
+không công khai secrets hoặc thông tin nội bộ.
+
+==================================================
+05. FIREBASE & DATABASE
+==================================================
+
+Tận dụng hệ thống Firebase hiện tại.
+
+Không tạo Firebase project mới nếu không cần thiết.
+
+Kiểm tra đúng Firebase project, database ID,
+Authentication và Firestore.
+
+Rà soát cấu trúc collection hiện tại trước khi
+tạo hoặc bổ sung các collection sau:
+
+- users
+- admins
+- organizations
+- organizationMembers
+- customers
+- customerContacts
+- leads
+- opportunities
+- products
+- services
+- categories
+- pricingPlans
+- priceLists
+- domainPricing
+- carts
+- quotes
+- orders
+- orderItems
+- subscriptions
+- workOrders
+- invoices
+- payments
+- supportTickets
+- ticketMessages
+- notifications
+- partners
+- commissions
+- promotions
+- contentPages
+- blogPosts
+- resources
+- systemSettings
+- featureFlags
+- auditLogs
+
+Không tạo collection trùng chức năng nếu hệ thống
+đã có cấu trúc tương đương.
+
+Chuẩn hóa các trường phù hợp:
+
+- id
+- code
+- organizationId
+- ownerId
+- status
+- createdAt
+- updatedAt
+- createdBy
+- updatedBy
+- archivedAt
+- version
+
+Áp dụng:
+
+- Server timestamp.
+- Pagination.
+- Validation.
+- Transaction khi cần thiết.
+- Idempotency cho các thao tác tạo đơn.
+- Soft delete cho dữ liệu phù hợp.
+- Index cho các truy vấn cần thiết.
+- Migration có thể chạy lại an toàn.
+- Không tự động ghi đè dữ liệu hiện có.
+
+Không sử dụng localStorage làm nguồn dữ liệu chính
+cho khách hàng, đơn hàng, thanh toán và phân quyền.
+
+localStorage chỉ được sử dụng phù hợp cho:
+
+- Giao diện.
+- Ngôn ngữ.
+- Theme.
+- Giỏ hàng khách chưa đăng nhập.
+- Bản nháp không chứa thông tin nhạy cảm.
+
+==================================================
+06. AUTHENTICATION & ACCOUNT
+==================================================
+
+Hoàn thiện hệ thống tài khoản thực tế.
+
+Hỗ trợ:
+
+- Đăng ký email và mật khẩu.
+- Đăng nhập email và mật khẩu.
+- Google Login.
+- Facebook Login khi đã cấu hình.
+- Xác minh email.
+- Quên mật khẩu.
+- Đặt lại mật khẩu.
+- Đăng xuất.
+- Quản lý phiên đăng nhập.
+- Cập nhật hồ sơ.
+- Avatar.
+- Thông tin cá nhân.
+- Thông tin doanh nghiệp.
+- Địa chỉ liên hệ.
+- Thông tin xuất hóa đơn.
+- Tùy chọn nhận thông báo.
+
+Kiểm tra Google OAuth trên domain vercel.app.
+
+Kiểm tra Facebook OAuth hiện tại trong server.ts
+và server/oauthHelpers.ts.
+
+Đảm bảo OAuth state, nonce, callback và session
+hoạt động trong môi trường serverless.
+
+Ưu tiên hợp nhất danh tính về Firebase Authentication
+nếu phù hợp với kiến trúc hiện tại.
+
+Không tạo nhiều tài khoản trùng lặp khi người dùng
+đăng nhập bằng các phương thức khác nhau.
+
+Không tự liên kết tài khoản chỉ dựa vào email
+chưa được xác minh.
+
+Nếu Facebook chưa có credentials:
+
+- Tắt hoặc ẩn nút Facebook Login.
+- Không làm hỏng Email Login và Google Login.
+- Ghi chú cấu hình cần bổ sung trong tài liệu.
+
+==================================================
+07. ROLE-BASED ACCESS CONTROL
+==================================================
+
+Chuẩn hóa hệ thống phân quyền:
+
+- Super Admin
+- System Admin
+- Business Manager
+- Sales Manager
+- Sales Staff
+- Customer Support
+- Technical Staff
+- Finance
+- Content Editor
+- Partner
+- Affiliate
+- Business Customer
+- Individual Customer
+- Guest
+
+Phân quyền theo từng module và hành động:
+
+- View
+- Create
+- Update
+- Archive
+- Approve
+- Export
+- Manage
+- Assign
+
+Kiểm soát quyền tại backend và Firestore Rules.
+
+Người dùng không được tự nâng cấp quyền admin.
+
+Không dựa vào role do frontend gửi lên.
+
+Khách hàng chỉ được xem dữ liệu mà họ có quyền.
+
+Tài khoản của doanh nghiệp A không được truy cập
+dữ liệu riêng của doanh nghiệp B.
+
+Thiết lập quy trình khởi tạo Super Admin an toàn
+bằng phương thức quản trị được xác thực.
+
+Không hardcode email hoặc mật khẩu Super Admin.
+
+==================================================
+08. CUSTOMER PORTAL – MY NEXO
+==================================================
+
+Nâng cấp khu vực khách hàng thành MY NEXO.
+
+Tận dụng các trang hiện có.
+
+Menu đề xuất:
+
+01. Tổng quan
+02. Hồ sơ cá nhân
+03. Doanh nghiệp của tôi
+04. Sản phẩm của tôi
+05. Dịch vụ của tôi
+06. Tên miền của tôi
+07. Website của tôi
+08. Phần mềm của tôi
+09. Đơn hàng
+10. Báo giá
+11. Hợp đồng
+12. Hóa đơn
+13. Thanh toán
+14. Gia hạn dịch vụ
+15. Yêu cầu hỗ trợ
+16. Tài nguyên đã tải
+17. Thông báo
+18. Cài đặt tài khoản
+
+Dashboard hiển thị dữ liệu thật:
+
+- Tổng dịch vụ đang hoạt động.
+- Dịch vụ sắp hết hạn.
+- Đơn hàng đang xử lý.
+- Báo giá chờ xác nhận.
+- Công việc đang triển khai.
+- Yêu cầu hỗ trợ.
+- Khoản cần thanh toán.
+- Hoạt động gần đây.
+
+Khách hàng mới chưa có dữ liệu phải hiển thị
+empty state đẹp, rõ ràng, có CTA phù hợp.
+
+Không hiển thị số liệu Demo cho khách hàng thật.
+
+==================================================
+09. PRODUCT & SERVICE MANAGEMENT
+==================================================
+
+Hoàn thiện quản trị sản phẩm và dịch vụ.
+
+Hỗ trợ các nhóm sản phẩm hiện có:
+
+- Tên miền.
+- Hosting.
+- Cloud.
+- VPS.
+- SSL.
+- Email doanh nghiệp.
+- Thiết kế website.
+- Thương mại điện tử.
+- ERP.
+- CRM.
+- HRM.
+- Quản lý bán hàng.
+- Quản lý kho.
+- Kế toán.
+- Văn phòng số.
+- AI Automation.
+- Digital Marketing.
+- Marketplace.
+- Template.
+- Tài nguyên số.
+- Tư vấn triển khai.
+- Bảo trì và hỗ trợ.
+
+Mỗi sản phẩm có:
+
+- SKU.
+- Tên sản phẩm.
+- Slug.
+- Danh mục.
+- Mô tả ngắn.
+- Mô tả chi tiết.
+- Hình ảnh.
+- Tính năng.
+- Thông số.
+- Đối tượng sử dụng.
+- Lợi ích.
+- Gói dịch vụ.
+- Giá bán.
+- Chi phí khởi tạo.
+- Chu kỳ thanh toán.
+- Giá gia hạn.
+- Add-on.
+- FAQ.
+- Điều kiện sử dụng.
+- Sản phẩm liên quan.
+- Trạng thái xuất bản.
+- SEO metadata.
+
+Hỗ trợ mô hình giá:
+
+- Miễn phí.
+- Mua một lần.
+- Theo tháng.
+- Theo quý.
+- Theo năm.
+- Theo người dùng.
+- Theo chi nhánh.
+- Theo dung lượng.
+- Theo mức sử dụng.
+- Liên hệ báo giá.
+- Tùy chỉnh theo dự án.
+
+Giá chưa được quản trị viên phê duyệt phải
+hiển thị "Liên hệ báo giá".
+
+Không tự biến giá Demo thành giá thương mại.
+
+==================================================
+10. DOMAIN SEARCH & DOMAIN BUSINESS
+==================================================
+
+Giữ nguyên và nâng cấp công cụ kiểm tra tên miền.
+
+Kiểm tra hoạt động của:
+
+- RDAP.
+- DNS lookup.
+- Domain suggestions.
+- Domain pricing.
+- Domain comparison.
+- Domain favorites.
+- Domain history.
+- Domain cart.
+
+Phân loại kết quả chính xác:
+
+- Registered.
+- Available khi có nguồn xác nhận phù hợp.
+- Unknown.
+- Reserved.
+- Premium khi có dữ liệu từ nhà cung cấp.
+- Unsupported.
+- Rate Limited.
+
+Không kết luận tên miền còn trống chỉ vì
+không tìm thấy DNS.
+
+Hỗ trợ tra cứu các đuôi phổ biến:
+
+.com
+.vn
+.com.vn
+.net
+.org
+.asia
+.io
+.ai
+.app
+.tech
+.store
+.shop
+.online
+.site
+.cloud
+.dev
+.co
+.biz
+
+Chỉ hiển thị kết quả theo khả năng xác minh
+của nguồn dữ liệu thực tế.
+
+Khi chưa có Registrar API:
+
+- Cho phép tra cứu.
+- Cho phép lưu tên miền yêu thích.
+- Cho phép thêm vào giỏ hàng dưới dạng yêu cầu.
+- Cho phép gửi yêu cầu đăng ký.
+- Cho phép nhân viên tiếp nhận và báo giá.
+- Không tự đăng ký tên miền.
+- Không xác nhận khách hàng đã sở hữu tên miền.
+- Không thu tiền tự động.
+
+Chuẩn bị adapter để tích hợp nhà đăng ký
+tên miền trong tương lai.
+
+==================================================
+11. CART, QUOTATION & CHECKOUT
+==================================================
+
+Hoàn thiện quy trình mua hàng và báo giá.
+
+Hỗ trợ hai hành trình:
+
+A. MUA DỊCH VỤ CÓ GIÁ CÔNG KHAI
+
+Sản phẩm
+→ Chọn gói
+→ Cấu hình
+→ Giỏ hàng
+→ Thông tin khách hàng
+→ Xác nhận yêu cầu
+→ Tạo đơn hàng
+→ Nhân viên xử lý
+
+B. DỊCH VỤ CẦN TƯ VẤN
+
+Sản phẩm
+→ Gửi yêu cầu
+→ Tạo Lead
+→ Tư vấn
+→ Tạo báo giá
+→ Khách hàng xác nhận
+→ Tạo đơn hàng
+→ Triển khai
+
+Giỏ hàng hỗ trợ:
+
+- Nhiều loại sản phẩm.
+- Nhiều chu kỳ thanh toán.
+- Add-on.
+- Điều chỉnh số lượng.
+- Xóa sản phẩm.
+- Lưu giỏ hàng.
+- Đồng bộ giỏ hàng sau đăng nhập.
+- Mã khuyến mại khi đã cấu hình.
+- Tổng tiền minh bạch.
+- Phân biệt phí khởi tạo và phí định kỳ.
+
+Backend phải tính lại giá từ dữ liệu được duyệt.
+
+Không tin tưởng giá tiền do frontend gửi lên.
+
+Tạo mã đơn hàng duy nhất.
+
+Ví dụ:
+
+NEXO-ORD-2026-000001
+NEXO-QT-2026-000001
+NEXO-LEAD-2026-000001
+
+Năm phải lấy động theo thời gian thực.
+
+Ngăn tạo đơn trùng khi người dùng bấm nhiều lần
+hoặc khi request được gửi lại.
+
+Trong giai đoạn precommercial:
+
+- Cho phép tạo đơn yêu cầu thật.
+- Cho phép gửi yêu cầu báo giá thật.
+- Không tự xác nhận thanh toán.
+- Không tự kích hoạt dịch vụ chưa được cung cấp.
+- Không phát hành hóa đơn thuế giả.
+
+==================================================
+12. CRM & SALES PIPELINE
+==================================================
+
+Hoàn thiện CRM nội bộ cho NEXO ONE.
+
+Tất cả form có nhu cầu tư vấn phải có khả năng
+tạo Lead thực tế trong database.
+
+Nguồn Lead:
+
+- Contact Form.
+- Product Inquiry.
+- Domain Search.
+- Request Quote.
+- Website Consultation.
+- ERP Consultation.
+- AI Consultation.
+- Marketplace Inquiry.
+- Partner Registration.
+- Support Conversion.
+
+Sales Pipeline:
+
+- New
+- Assigned
+- Contacted
+- Qualified
+- Consulting
+- Quotation Sent
+- Negotiation
+- Won
+- Lost
+- Follow-up
+
+Chức năng:
+
+- Phân công nhân viên.
+- Ghi chú.
+- Lịch sử liên hệ.
+- Nhắc việc.
+- Lịch hẹn.
+- Chuyển Lead thành Customer.
+- Chuyển Opportunity thành Quote.
+- Chuyển Quote thành Order.
+- Theo dõi nguồn khách hàng.
+- Lọc và tìm kiếm.
+- Export CSV theo quyền.
+- Chống trùng dữ liệu khách hàng.
+
+Mọi form phải có:
+
+- Validation.
+- Loading state.
+- Success state sau khi lưu thành công.
+- Error state.
+- Retry hợp lý.
+- Chống spam.
+- Rate limiting phù hợp.
+- Thông báo xử lý dữ liệu cá nhân.
+
+==================================================
+13. ORDER & SERVICE DELIVERY
+==================================================
+
+Kế thừa workOrderStateMachine.ts hiện có.
+
+Hoàn thiện quy trình xử lý đơn hàng và triển khai.
+
+Order Status:
+
+- Draft
+- Submitted
+- Pending Review
+- Confirmed
+- Awaiting Payment
+- Paid
+- Processing
+- Delivering
+- Completed
+- Cancelled
+- Refunded
+
+Service Status:
+
+- Requested
+- Pending Activation
+- Provisioning
+- Active
+- Expiring Soon
+- Expired
+- Suspended
+- Cancelled
+
+Work Order:
+
+- Assigned
+- In Progress
+- Waiting Customer
+- Testing
+- Customer Review
+- Delivered
+- Closed
+
+Có kiểm soát chuyển trạng thái hợp lệ.
+
+Mỗi lần thay đổi phải lưu:
+
+- Người thực hiện.
+- Thời gian.
+- Trạng thái trước.
+- Trạng thái sau.
+- Ghi chú.
+
+Không cho phép khách hàng tự xác nhận thanh toán
+hoặc tự kích hoạt dịch vụ.
+
+==================================================
+14. ADMIN CONTROL CENTER
+==================================================
+
+Nâng cấp trang quản trị thành trung tâm vận hành.
+
+Các nhóm menu:
+
+A. OVERVIEW
+- Executive Dashboard
+- Business KPI
+- Recent Activities
+- System Health
+
+B. SALES
+- Leads
+- Customers
+- Opportunities
+- Quotations
+- Orders
+- Promotions
+
+C. PRODUCTS
+- Categories
+- Products
+- Services
+- Pricing
+- Domain Pricing
+- Packages
+- Add-ons
+
+D. OPERATIONS
+- Work Orders
+- Project Delivery
+- Service Activation
+- Subscriptions
+- Renewals
+- Support Tickets
+
+E. FINANCE
+- Payment Requests
+- Payments
+- Invoices
+- Receivables
+- Revenue Reports
+
+F. MARKETING
+- Landing Pages
+- Blog
+- Resources
+- Banners
+- SEO
+- Campaigns
+
+G. PARTNERS
+- Partners
+- Affiliates
+- Referrals
+- Commissions
+
+H. SYSTEM
+- Users
+- Roles
+- Permissions
+- Company Profile
+- Business Settings
+- Integrations
+- Feature Flags
+- Audit Logs
+- System Health
+- Deployment Checklist
+
+Không tạo lại module nếu đã tồn tại.
+
+Dashboard phải lấy dữ liệu thật.
+
+Không có dữ liệu thì hiển thị 0 hoặc empty state.
+
+Phân biệt doanh thu đã thu, giá trị đơn hàng,
+giá trị báo giá và công nợ.
+
+Không cộng đơn hàng chưa thanh toán vào doanh thu
+đã thu.
+
+==================================================
+15. COMPANY & BUSINESS SETTINGS
+==================================================
+
+Tạo trang quản lý thông tin doanh nghiệp tập trung.
+
+Cho phép quản trị viên cấu hình:
+
+- Brand Name.
+- Company Name.
+- Legal Name.
+- Business Registration Number.
+- Tax Code.
+- Address.
+- Hotline.
+- Support Email.
+- Sales Email.
+- Website.
+- Facebook.
+- Zalo.
+- LinkedIn.
+- YouTube.
+- Working Hours.
+- Bank Information.
+- Invoice Information.
+- Logo.
+- Favicon.
+- SEO.
+- Default Currency.
+- Default Language.
+- Timezone.
+
+Rà soát và xử lý toàn bộ thông tin placeholder:
+
+- support@example.com
+- Hotline: Chưa cấu hình (Demo)
+- Demo Mode
+- Sample Data
+- Mock Data
+- Test Account
+- Giá minh họa
+- Lorem Ipsum
+
+Không tự bịa email, số điện thoại, địa chỉ,
+thông tin pháp nhân hoặc tài khoản ngân hàng.
+
+Nếu chưa có thông tin:
+
+- Ẩn thành phần chưa cấu hình trên website công khai.
+- Hiển thị cảnh báo trong Admin.
+- Cho phép sử dụng Contact Form khi hoạt động.
+- Không để giao diện bị khoảng trống bất hợp lý.
+
+Không chỉ xóa chữ Demo để tạo cảm giác
+chức năng đã hoạt động thật.
+
+==================================================
+16. NEXO ECOSYSTEM
+==================================================
+
+Nâng cấp khu vực giới thiệu hệ sinh thái.
+
+Chuẩn bị khả năng quản lý và liên kết các sản phẩm:
+
+- NEXO ONE
+- NEXO ERP
+- VinaOffice
+- Các sản phẩm khác trong hệ sinh thái
+  đã được định nghĩa trong source code.
+
+Mỗi sản phẩm có:
+
+- Logo.
+- Tên sản phẩm.
+- Mô tả.
+- Website.
+- Tính năng.
+- Ngành nghề.
+- Gói dịch vụ.
+- Link trải nghiệm.
+- Link đăng ký.
+- Link tư vấn.
+- Trạng thái tích hợp.
+
+Phân biệt:
+
+- External Website.
+- API Integrated.
+- SSO Integrated.
+- Coming Soon.
+
+Không giả định các hệ thống đã có SSO hoặc
+đồng bộ dữ liệu nếu chưa tích hợp thực tế.
+
+Không sửa source code của dự án khác.
+
+==================================================
+17. AI ASSISTANT
+==================================================
+
+Rà soát toàn bộ AI Assistant và Recommendation Engine.
+
+Cho phép hoạt động theo hai chế độ:
+
+1. Rule-based Recommendation
+2. AI-powered Recommendation
+
+Khi chưa có GEMINI_API_KEY:
+
+- Hệ thống tư vấn theo quy tắc vẫn hoạt động.
+- Khách hàng có thể chọn nhu cầu.
+- Đề xuất sản phẩm dựa trên dữ liệu thực.
+- Có thể gửi yêu cầu tư vấn.
+- Không phát sinh lỗi.
+- Không tuyên bố đang sử dụng AI nếu chỉ chạy rules.
+
+Khi Gemini đã được cấu hình:
+
+- Gọi API thông qua backend.
+- Giới hạn request.
+- Kiểm soát chi phí sử dụng.
+- Bảo vệ API key.
+- Không tự động gửi dữ liệu nhạy cảm.
+- Có fallback khi API gặp lỗi.
+- Không tự quyết định giá, thanh toán hoặc cấp quyền.
+
+==================================================
+18. UI/UX PRODUCTION POLISH
+==================================================
+
+Giữ phong cách nhận diện NEXO ONE hiện tại.
+
+Nâng cấp trải nghiệm:
+
+- Desktop.
+- Laptop.
+- Tablet.
+- Mobile.
+- Responsive navigation.
+- Sticky header.
+- Mobile menu.
+- Breadcrumb.
+- Search.
+- Form.
+- Modal.
+- Dropdown.
+- Tables.
+- Pagination.
+- Loading skeleton.
+- Empty state.
+- Error state.
+- Toast notifications.
+- Confirmation dialogs.
+- 404 page.
+- 500 page.
+- Maintenance page.
+
+Rà soát toàn bộ CTA.
+
+Không để tồn tại:
+
+- Link chết.
+- href="#" không có chức năng.
+- Button không hoạt động.
+- Trang trắng.
+- Modal không đóng được.
+- Tràn màn hình mobile.
+- Nội dung tiếng Việt sai dấu.
+- Dữ liệu giả gây hiểu nhầm.
+- Component hiển thị lỗi undefined hoặc NaN.
+
+Giữ các ngôn ngữ hiện có.
+
+Đảm bảo tiếng Việt là ngôn ngữ mặc định nếu
+chưa có lựa chọn khác của người dùng.
+
+==================================================
+19. SECURITY & PRIVACY
+==================================================
+
+Hoàn thiện bảo mật theo hướng phòng thủ.
+
+- Firestore Rules theo nguyên tắc tối thiểu.
+- Authentication verification.
+- Server-side authorization.
+- Input validation.
+- Output escaping.
+- Secure cookies.
+- CSRF protection khi dùng cookie authentication.
+- CORS allowlist.
+- Rate limiting.
+- Secret management.
+- Audit logs.
+- Safe error messages.
+- File upload validation nếu có.
+- Personal data protection.
+- Không log mật khẩu, token hoặc secrets.
+- Không để API key bí mật trong bundle frontend.
+- Không cho client tự ghi trạng thái thanh toán.
+- Không cho client tự cấp quyền.
+- Không công khai thông tin khách hàng.
+
+Rà soát firestore.rules hiện tại và các file
+DRAFT trước khi hợp nhất.
+
+Tạo bộ test Firebase Emulator cho:
+
+- Guest.
+- Customer.
+- Staff.
+- Admin.
+- Cross-organization access.
+
+Không tự triển khai thay đổi Rules lên database
+đang chứa dữ liệu thật nếu chưa kiểm thử đầy đủ.
+
+==================================================
+20. PERFORMANCE & SEO
+==================================================
+
+Tối ưu:
+
+- Route-level code splitting.
+- Lazy loading.
+- Image optimization.
+- WebP hoặc AVIF khi phù hợp.
+- Font loading.
+- Bundle size.
+- Caching.
+- Firestore query.
+- Pagination.
+- React rendering.
+- Core Web Vitals.
+- Accessibility.
+
+Mục tiêu Lighthouse:
+
+- Performance >= 90.
+- Accessibility >= 90.
+- Best Practices >= 90.
+- SEO >= 90 khi mở thương mại.
+
+Chỉ báo cáo điểm thực tế sau khi đo.
+
+Trong giai đoạn precommercial:
+
+- Thiết lập noindex cho website thử nghiệm.
+- Không gửi sitemap lên Google.
+- Không hardcode canonical tên miền thương mại.
+- Không index Admin, Customer Portal, Checkout.
+- Chuẩn bị chức năng chuyển sang commercial SEO
+  khi tên miền chính thức được cấu hình.
+
+==================================================
+21. REAL BUSINESS FLOW TESTING
+==================================================
+
+Viết và chạy kiểm thử các kịch bản sau:
+
+TEST 01:
+Khách truy cập → Xem sản phẩm → Gửi tư vấn
+→ Lead được lưu → Admin nhìn thấy Lead.
+
+TEST 02:
+Đăng ký → Xác minh email → Đăng nhập
+→ Cập nhật hồ sơ → Đăng xuất → Đăng nhập lại.
+
+TEST 03:
+Tìm tên miền → Xem kết quả → Lưu yêu thích
+→ Gửi yêu cầu đăng ký.
+
+TEST 04:
+Chọn dịch vụ → Chọn gói → Thêm giỏ hàng
+→ Gửi đơn → Admin tiếp nhận.
+
+TEST 05:
+Lead → Báo giá → Khách xác nhận
+→ Đơn hàng → Work Order.
+
+TEST 06:
+Khách tạo Ticket → Nhân viên trả lời
+→ Khách xem phản hồi → Đóng Ticket.
+
+TEST 07:
+Admin cập nhật giá → Website hiển thị đúng
+giá đã được phê duyệt.
+
+TEST 08:
+Refresh trang con trên Vercel
+→ Không lỗi 404.
+
+TEST 09:
+Không có GEMINI_API_KEY
+→ Website vẫn chạy bình thường.
+
+TEST 10:
+Không có Facebook credentials
+→ Email Login và các chức năng khác vẫn chạy.
+
+TEST 11:
+Customer A không xem được dữ liệu Customer B.
+
+TEST 12:
+Khách gửi yêu cầu nhiều lần
+→ Không tạo đơn hàng trùng.
+
+TEST 13:
+Mất kết nối database
+→ Hiển thị thông báo lỗi phù hợp
+→ Không báo lưu thành công giả.
+
+TEST 14:
+Chưa có Payment Gateway
+→ Không cho thanh toán giả
+→ Vẫn gửi yêu cầu đặt dịch vụ được.
+
+TEST 15:
+Mobile 360px, 390px, 430px
+→ Không tràn layout và sử dụng được đầy đủ.
+
+Sử dụng emulator, test fixtures hoặc môi trường
+kiểm thử phù hợp.
+
+Không tạo giao dịch thật trên tài khoản khách hàng.
+
+==================================================
+22. BUILD & DEPLOYMENT
+==================================================
+
+Kiểm tra package manager và lockfile hiện có.
+
+Chạy các lệnh tương ứng:
+
+- Install dependencies
+- TypeScript typecheck
+- Unit tests
+- Integration tests
+- Production build
+
+Tận dụng các scripts hiện tại:
+
+npm run typecheck
+npm run test:run
+npm run build
+
+Hoặc lệnh tương đương của package manager
+đang được dự án sử dụng.
+
+Sửa toàn bộ lỗi phát sinh trong phạm vi nâng cấp.
+
+Không bỏ qua lỗi TypeScript bằng cách tắt kiểm tra.
+
+Không xóa test chỉ để build thành công.
+
+Không nâng cấp hàng loạt dependencies nếu
+không thực sự cần thiết.
+
+Kiểm tra cấu hình Vercel:
+
+Framework: Vite, xác nhận theo source thực tế.
+Build Command: npm run build hoặc tương đương.
+Output Directory: dist nếu đúng với build hiện tại.
+Production Branch: main.
+Domain: sử dụng .vercel.app hiện có.
+
+Không tạo Vercel project trùng lặp.
+
+Không gắn custom domain.
+
+Không thay đổi DNS.
+
+Không tự động kích hoạt dịch vụ trả phí.
+
+==================================================
+23. PRODUCTION READINESS CENTER
+==================================================
+
+Tạo trang dành riêng cho Admin:
+
+/admin/system/readiness
+
+Hiển thị danh sách kiểm tra:
+
+- Database Connection.
+- Authentication.
+- Email Login.
+- Google Login.
+- Facebook Login.
+- Firestore Rules.
+- Admin Permissions.
+- Customer Portal.
+- Product Catalog.
+- Domain Search.
+- CRM.
+- Order Management.
+- Quotation.
+- Customer Support.
+- Payment Gateway.
+- Email Service.
+- AI Service.
+- Registrar API.
+- Company Information.
+- Legal Pages.
+- Backup.
+- Analytics.
+- Custom Domain.
+- SEO Indexing.
+- SSL.
+- Error Monitoring.
+
+Trạng thái:
+
+🟢 Ready
+🟡 Configuration Required
+🔴 Error
+⚪ Disabled
+🔵 Manual Verification Required
+
+Chỉ đánh dấu Ready khi có căn cứ xác minh.
+
+Tách thành hai nhóm:
+
+A. Required for Pre-Commercial Production.
+B. Required for Commercial Launch.
+
+Không coi tên miền thương mại, payment gateway
+và dịch vụ trả phí là điều kiện bắt buộc để
+chạy precommercial.
+
+Không hiển thị secret values trên trang này.
+
+==================================================
+24. DOCUMENTATION
+==================================================
+
+Tạo hoặc cập nhật:
+
+README.md
+CHANGELOG.md
+.env.example
+
+docs/PRODUCTION_READINESS.md
+docs/VERCEL_DEPLOYMENT.md
+docs/FIREBASE_SETUP.md
+docs/AUTHENTICATION_SETUP.md
+docs/ADMIN_SETUP.md
+docs/DATABASE_SCHEMA.md
+docs/FEATURE_FLAGS.md
+docs/INTEGRATION_STATUS.md
+docs/TEST_REPORT.md
+docs/COMMERCIAL_LAUNCH_CHECKLIST.md
+
+Trong tài liệu phân biệt rõ:
+
+1. Đã hoạt động thực tế.
+2. Đã viết code nhưng chưa kiểm thử.
+3. Đang sử dụng Demo.
+4. Cần cấu hình tài khoản.
+5. Cần API key.
+6. Cần dịch vụ trả phí.
+7. Cần thực hiện khi gắn tên miền thương mại.
+
+Không ghi credentials thật vào tài liệu.
+
+==================================================
+25. COMMERCIAL LAUNCH – FUTURE ONLY
+==================================================
+
+Chỉ chuẩn bị kiến trúc và hướng dẫn cho:
+
+- Custom Domain.
+- DNS.
+- Google Search Console.
+- Commercial SEO.
+- Google Analytics.
+- Meta Pixel.
+- Facebook OAuth Production.
+- Transactional Email.
+- Zalo OA.
+- SMS OTP.
+- Payment Gateway.
+- VietQR.
+- VNPay.
+- MoMo.
+- Registrar API.
+- Electronic Invoice.
+- Production Backup.
+- Error Monitoring.
+- Commercial Legal Policies.
+
+KHÔNG kích hoạt các dịch vụ trên nếu chưa có
+cấu hình và phê duyệt phù hợp.
+
+==================================================
+26. IMPLEMENTATION PRIORITY
+==================================================
+
+Thực hiện theo thứ tự:
+
+P0 – bắt buộc hoàn thành trước:
+
+- Vercel routing.
+- Serverless API.
+- Firebase connection.
+- Authentication.
+- Firestore security.
+- Admin permissions.
+- Xử lý lỗi build.
+- Loại bỏ placeholder gây hiểu nhầm.
+
+P1 – vận hành kinh doanh:
+
+- Customer Portal.
+- Product Management.
+- Pricing Management.
+- CRM.
+- Contact Form.
+- Quotation.
+- Cart.
+- Order Management.
+- Work Orders.
+- Support Tickets.
+- Business Settings.
+
+P2 – nâng cao:
+
+- AI Assistant.
+- Partner Management.
+- Affiliate.
+- Marketplace.
+- Analytics.
+- Performance.
+- Readiness Center.
+
+Nếu giới hạn thời gian hoặc context,
+ưu tiên hoàn thành P0 và các luồng P1 end-to-end.
+
+Không tạo hàng loạt giao diện rỗng để tuyên bố
+hoàn thành tất cả module.
+
+==================================================
+27. FINAL DELIVERY
+==================================================
+
+Sau khi hoàn thành phải cung cấp:
+
+1. Danh sách file đã thay đổi.
+2. Danh sách file tạo mới.
+3. Danh sách chức năng đã hoàn thiện.
+4. Danh sách API hoạt động.
+5. Danh sách collection và index cần thiết.
+6. Các thay đổi Firestore Rules.
+7. Kết quả typecheck.
+8. Kết quả test.
+9. Kết quả production build.
+10. Các biến môi trường cần bổ sung.
+11. Các bước cấu hình thủ công còn lại.
+12. Các dịch vụ có thể phát sinh chi phí.
+13. Danh sách chức năng chưa hoàn thành.
+14. Hướng dẫn kiểm tra sau deploy Vercel.
+15. Hướng dẫn rollback khi có sự cố.
+
+Không báo cáo thành công nếu chưa chạy kiểm thử.
+
+Không tuyên bố Production Ready nếu còn lỗi
+ngăn cản nghiệp vụ chính.
+
+Không tuyên bố đã deploy nếu chưa thực sự deploy.
+
+Hãy bắt đầu bằng việc đọc source code hiện tại,
+sau đó trực tiếp thực hiện nâng cấp toàn diện.
+
+DO NOT JUST PROVIDE A PLAN.
+IMPLEMENT THE ACTUAL CODE.
+PRESERVE EXISTING FEATURES.
+MAKE NEXO ONE OPERATIONAL ON VERCEL.
+DO NOT CONNECT A CUSTOM DOMAIN.

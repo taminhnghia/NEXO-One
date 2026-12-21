@@ -8,62 +8,119 @@ export interface FacebookMemberProfile {
   photoURL: string;
 }
 
-interface PendingStateEntry {
+interface SignedStatePayload {
+  state: string;
   nonce: string;
-  expiresAt: number;
+  exp: number;
 }
 
-interface SessionEntry {
+interface SignedSessionPayload {
   profile: FacebookMemberProfile;
-  expiresAt: number;
+  exp: number;
 }
 
 const STATE_TTL_MS = 10 * 60 * 1000;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_STORE_SIZE = 1000;
 
 export const OAUTH_NONCE_COOKIE = 'oauth_state_nonce';
 export const OAUTH_SESSION_COOKIE = 'oauth_session';
 
-const globalStore = globalThis as typeof globalThis & {
-  __nexoOAuthStates?: Map<string, PendingStateEntry>;
-  __nexoOAuthSessions?: Map<string, SessionEntry>;
-};
+const g = globalThis as typeof globalThis & { __nexoEphemeralSecret?: string };
 
-const pendingStates = globalStore.__nexoOAuthStates ?? new Map<string, PendingStateEntry>();
-globalStore.__nexoOAuthStates = pendingStates;
-
-const sessions = globalStore.__nexoOAuthSessions ?? new Map<string, SessionEntry>();
-globalStore.__nexoOAuthSessions = sessions;
-
-function pruneExpired<T extends { expiresAt: number }>(map: Map<string, T>) {
-  const now = Date.now();
-  for (const [k, v] of map.entries()) {
-    if (v.expiresAt <= now) {
-      map.delete(k);
-    }
+function getSigningSecret(): string {
+  const configured = (
+    process.env.SESSION_SECRET ||
+    process.env.OAUTH_SESSION_SECRET ||
+    process.env.FACEBOOK_CLIENT_SECRET ||
+    ''
+  ).trim();
+  if (configured && configured.length >= 12) return configured;
+  if (!g.__nexoEphemeralSecret) {
+    g.__nexoEphemeralSecret = crypto.randomBytes(32).toString('hex');
   }
-  while (map.size >= MAX_STORE_SIZE) {
-    const oldestKey = map.keys().next().value;
-    if (!oldestKey) break;
-    map.delete(oldestKey);
-  }
+  return g.__nexoEphemeralSecret;
 }
 
-export function getAppOrigin(): string | null {
-  const raw = process.env.APP_URL?.trim();
-  if (!raw) return null;
+function base64UrlEncode(input: string): string {
+  return Buffer.from(input, 'utf8').toString('base64url');
+}
+
+function base64UrlDecode(input: string): string | null {
   try {
-    const url = new URL(raw);
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-    return url.origin;
+    return Buffer.from(input, 'base64url').toString('utf8');
   } catch {
     return null;
   }
 }
 
-export function getOAuthRedirectUri(): string | null {
-  const origin = getAppOrigin();
+function signToken<T>(payload: T): string {
+  const encoded = base64UrlEncode(JSON.stringify(payload));
+  const sig = crypto
+    .createHmac('sha256', getSigningSecret())
+    .update(encoded)
+    .digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function safeEqualString(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function verifyToken<T>(token: string | undefined): T | null {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  if (!encoded || !sig) return null;
+  const expectedSig = crypto
+    .createHmac('sha256', getSigningSecret())
+    .update(encoded)
+    .digest('base64url');
+  if (!safeEqualString(sig, expectedSig)) return null;
+  const decoded = base64UrlDecode(encoded);
+  if (!decoded) return null;
+  try {
+    return JSON.parse(decoded) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function getAppOrigin(req?: Request): string | null {
+  const raw = process.env.APP_URL?.trim();
+  if (raw) {
+    try {
+      const url = new URL(raw);
+      if (url.protocol === 'https:' || url.protocol === 'http:') return url.origin;
+    } catch {
+      // fall through
+    }
+  }
+  const vercelUrl = process.env.VERCEL_URL?.trim();
+  if (vercelUrl) {
+    return `https://${vercelUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
+  }
+  if (req) {
+    const host = (req.headers['x-forwarded-host'] || req.headers.host || '')
+      .toString()
+      .split(',')[0]
+      .trim();
+    const proto = (req.headers['x-forwarded-proto'] || 'https')
+      .toString()
+      .split(',')[0]
+      .trim();
+    if (host && (host.includes('localhost') || host.includes('127.0.0.1') || host.endsWith('.vercel.app'))) {
+      return `${proto === 'http' ? 'http' : 'https'}://${host}`;
+    }
+  }
+  return null;
+}
+
+export function getOAuthRedirectUri(req?: Request): string | null {
+  const origin = getAppOrigin(req);
   if (!origin) return null;
   return `${origin}/auth/callback`;
 }
@@ -78,11 +135,48 @@ export function getCookieOptions(maxAgeMs: number): CookieOptions {
   };
 }
 
+export function parseCookieHeader(req: Request, name: string): string | undefined {
+  const cookies = (req as Request & { cookies?: Record<string, string> }).cookies;
+  if (cookies && typeof cookies[name] === 'string') {
+    return cookies[name];
+  }
+  const rawHeader = req.headers.cookie;
+  if (!rawHeader || typeof rawHeader !== 'string') return undefined;
+  const segments = rawHeader.split(';');
+  for (const seg of segments) {
+    const eqIdx = seg.indexOf('=');
+    if (eqIdx === -1) continue;
+    const k = seg.slice(0, eqIdx).trim();
+    if (k === name) {
+      return decodeURIComponent(seg.slice(eqIdx + 1).trim());
+    }
+  }
+  return undefined;
+}
+
+export function serializeCookie(
+  name: string,
+  value: string,
+  options: { maxAgeMs: number; clear?: boolean }
+): string {
+  const maxAgeSec = options.clear ? 0 : Math.max(0, Math.floor(options.maxAgeMs / 1000));
+  const parts = [
+    `${name}=${encodeURIComponent(value)}`,
+    'Path=/',
+    `Max-Age=${maxAgeSec}`,
+    'HttpOnly',
+    'Secure',
+    'SameSite=None',
+    'Partitioned',
+  ];
+  return parts.join('; ');
+}
+
 export function isAllowedRequestOrigin(req: Request): boolean {
-  const allowedOrigin = getAppOrigin();
+  const allowedOrigin = getAppOrigin(req);
   if (!allowedOrigin) return false;
-  const originHeader = req.get('origin');
-  if (!originHeader) return false;
+  const originHeader = req.headers.origin;
+  if (!originHeader || typeof originHeader !== 'string') return false;
   try {
     return new URL(originHeader).origin === allowedOrigin;
   } catch {
@@ -90,51 +184,49 @@ export function isAllowedRequestOrigin(req: Request): boolean {
   }
 }
 
-export function createOAuthState(): { state: string; nonce: string; maxAgeMs: number } {
-  pruneExpired(pendingStates);
-  const state = crypto.randomBytes(32).toString('hex');
-  const nonce = crypto.randomBytes(32).toString('hex');
-  pendingStates.set(state, { nonce, expiresAt: Date.now() + STATE_TTL_MS });
-  return { state, nonce, maxAgeMs: STATE_TTL_MS };
+export function createOAuthState(): { state: string; nonceCookieValue: string; maxAgeMs: number } {
+  const state = crypto.randomBytes(24).toString('hex');
+  const nonce = crypto.randomBytes(24).toString('hex');
+  const payload: SignedStatePayload = {
+    state,
+    nonce,
+    exp: Date.now() + STATE_TTL_MS,
+  };
+  return {
+    state,
+    nonceCookieValue: signToken(payload),
+    maxAgeMs: STATE_TTL_MS,
+  };
 }
 
-function safeEqualHex(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
+export function consumeOAuthState(state: string, cookieValue: string | undefined): boolean {
+  if (!state || !cookieValue) return false;
+  const payload = verifyToken<SignedStatePayload>(cookieValue);
+  if (!payload) return false;
+  if (payload.exp <= Date.now()) return false;
+  return safeEqualString(payload.state, state);
 }
 
-export function consumeOAuthState(state: string, cookieNonce: string | undefined): boolean {
-  if (!state || !cookieNonce) return false;
-  const entry = pendingStates.get(state);
-  pendingStates.delete(state); // single-use regardless of outcome
-  if (!entry) return false;
-  if (entry.expiresAt <= Date.now()) return false;
-  return safeEqualHex(entry.nonce, cookieNonce);
+export function createMemberSession(profile: FacebookMemberProfile): {
+  sessionToken: string;
+  maxAgeMs: number;
+} {
+  const payload: SignedSessionPayload = {
+    profile,
+    exp: Date.now() + SESSION_TTL_MS,
+  };
+  return {
+    sessionToken: signToken(payload),
+    maxAgeMs: SESSION_TTL_MS,
+  };
 }
 
-export function createMemberSession(profile: FacebookMemberProfile): { sessionId: string; maxAgeMs: number } {
-  pruneExpired(sessions);
-  const sessionId = crypto.randomBytes(32).toString('hex');
-  sessions.set(sessionId, { profile, expiresAt: Date.now() + SESSION_TTL_MS });
-  return { sessionId, maxAgeMs: SESSION_TTL_MS };
-}
-
-export function getMemberSession(sessionId: string | undefined): FacebookMemberProfile | null {
-  if (!sessionId) return null;
-  const entry = sessions.get(sessionId);
-  if (!entry) return null;
-  if (entry.expiresAt <= Date.now()) {
-    sessions.delete(sessionId);
-    return null;
-  }
-  return entry.profile;
-}
-
-export function deleteMemberSession(sessionId: string | undefined): void {
-  if (!sessionId) return;
-  sessions.delete(sessionId);
+export function getMemberSession(sessionToken: string | undefined): FacebookMemberProfile | null {
+  const payload = verifyToken<SignedSessionPayload>(sessionToken);
+  if (!payload) return null;
+  if (payload.exp <= Date.now()) return null;
+  if (!payload.profile?.id) return null;
+  return payload.profile;
 }
 
 export function escapeHtml(str: string): string {
@@ -149,9 +241,10 @@ export function escapeHtml(str: string): string {
 export function renderOAuthCallbackHtml(options: {
   ok: boolean;
   provider: 'facebook';
+  targetOrigin?: string;
   errorMessage?: string;
 }): string {
-  const targetOrigin = getAppOrigin() || '';
+  const targetOrigin = options.targetOrigin || getAppOrigin() || '';
   const payload = options.ok
     ? { type: 'OAUTH_AUTH_SUCCESS', provider: options.provider }
     : {

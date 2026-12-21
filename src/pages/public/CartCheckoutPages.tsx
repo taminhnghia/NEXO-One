@@ -6,6 +6,7 @@ import { calculateCartPricing } from '../../utils/pricing';
 import { formatMoney, genId } from '../../utils/format';
 import { checkoutSchema } from '../../utils/validators';
 import { demoPaymentAdapter, type PaymentOutcome } from '../../repositories/adapters';
+import { CLIENT_ENV } from '../../config/env';
 
 export const CartPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -225,6 +226,67 @@ export const CheckoutPage: React.FC = () => {
       return;
     }
     setErrorMsg('');
+    if (!CLIENT_ENV.isDemo) {
+      try {
+        const resp = await fetch('/api/orders', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': `checkout-${Date.now()}-${billableItems.length}`,
+          },
+          body: JSON.stringify({
+            customerType,
+            fullName,
+            email,
+            phone,
+            companyName,
+            taxCode,
+            billingAddress,
+            deploymentNotes,
+            paymentMethod: paymentMethod === 'demo_sim' ? 'quote_only' : paymentMethod,
+            taxEnabled: db.taxSettings.enabled,
+            taxRate: db.taxSettings.defaultVatRate,
+            items: billableItems.map((i) => ({
+              productId: i.productId,
+              name: i.productName,
+              quantity: i.quantity,
+              unitPrice: i.unitPrice,
+              setupFee: i.setupFee,
+              billingCycle: i.billingCycle,
+            })),
+          }),
+        });
+        const data = (await resp.json()) as { ok?: boolean; orderCode?: string; error?: string };
+        if (!resp.ok || !data.ok) {
+          setErrorMsg(data.error || 'Chưa thể tạo đơn hàng lúc này. Vui lòng thử lại hoặc gửi yêu cầu báo giá.');
+          return;
+        }
+        const order = placeDemoOrder({
+          customerType,
+          fullName,
+          email,
+          phone,
+          companyName,
+          taxCode,
+          billingAddress,
+          deploymentNotes,
+          paymentMethod: 'bank_transfer',
+          simulatedOutcome: 'pending',
+          pricing,
+          items: billableItems,
+        });
+        addToast({
+          type: 'success',
+          title: `Đã tiếp nhận đơn ${data.orderCode || order.code} (Chờ xác nhận thanh toán)`,
+        });
+        navigate(`/order-success?order=${data.orderCode || order.code}&status=pending`);
+        return;
+      } catch {
+        setErrorMsg('Không thể kết nối máy chủ đặt hàng. Vui lòng thử lại.');
+        return;
+      }
+    }
+
     const result = await demoPaymentAdapter.processPayment({
       orderCode: 'PREVIEW',
       amountVnd: pricing.totalFirstPayment,

@@ -1,0 +1,166 @@
+import {
+  FEATURE_FLAG_REGISTRY,
+  type FeatureFlagKey,
+  type FeatureFlagStateMap,
+  type FeatureFlagStatus,
+} from '../src/config/featureFlags.js';
+
+export type ServerAppEnv = 'development' | 'preview' | 'production';
+export type ServerBusinessMode = 'demo' | 'precommercial' | 'commercial';
+
+function isConfiguredSecret(val: string | undefined): boolean {
+  const trimmed = (val || '').trim();
+  if (!trimmed) return false;
+  const upper = trimmed.toUpperCase();
+  if (
+    upper.startsWith('MY_') ||
+    upper === 'REPLACE_ME' ||
+    upper === 'CHANGEME' ||
+    upper === 'YOUR_KEY_HERE' ||
+    upper.includes('PLACEHOLDER')
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function getServerAppEnv(): ServerAppEnv {
+  const raw = (process.env.APP_ENV || process.env.VERCEL_ENV || '').trim().toLowerCase();
+  if (raw === 'production' || raw === 'prod') return 'production';
+  if (raw === 'preview' || raw === 'staging') return 'preview';
+  return process.env.NODE_ENV === 'production' ? 'production' : 'development';
+}
+
+export function getServerBusinessMode(): ServerBusinessMode {
+  const raw = (process.env.BUSINESS_MODE || '').trim().toLowerCase();
+  if (raw === 'commercial') return 'commercial';
+  if (raw === 'demo') return 'demo';
+  return 'precommercial';
+}
+
+export function getServerAppUrl(): string {
+  const raw = (process.env.APP_URL || '').trim();
+  if (raw) {
+    try {
+      return new URL(raw).origin;
+    } catch {
+      // fall through
+    }
+  }
+  const vercelUrl = (process.env.VERCEL_URL || '').trim();
+  if (vercelUrl) {
+    return `https://${vercelUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
+  }
+  return 'https://nexo-one-drab.vercel.app';
+}
+
+export interface ServerIntegrationBooleans {
+  facebookOauthConfigured: boolean;
+  geminiConfigured: boolean;
+  sessionSecretConfigured: boolean;
+  vnpayConfigured: boolean;
+  payosConfigured: boolean;
+  einvoiceConfigured: boolean;
+  emailProviderConfigured: boolean;
+  registrarConfigured: boolean;
+  companyBankConfigured: boolean;
+  sentryConfigured: boolean;
+  redisRateLimitConfigured: boolean;
+  firebaseAdminConfigured: boolean;
+}
+
+export function getServerIntegrationBooleans(): ServerIntegrationBooleans {
+  return {
+    facebookOauthConfigured:
+      isConfiguredSecret(process.env.FACEBOOK_CLIENT_ID) &&
+      isConfiguredSecret(process.env.FACEBOOK_CLIENT_SECRET),
+    geminiConfigured: isConfiguredSecret(process.env.GEMINI_API_KEY),
+    sessionSecretConfigured:
+      isConfiguredSecret(process.env.SESSION_SECRET) ||
+      isConfiguredSecret(process.env.OAUTH_SESSION_SECRET),
+    vnpayConfigured:
+      isConfiguredSecret(process.env.VNPAY_TMN_CODE) &&
+      isConfiguredSecret(process.env.VNPAY_HASH_SECRET),
+    payosConfigured:
+      isConfiguredSecret(process.env.PAYOS_CLIENT_ID) &&
+      isConfiguredSecret(process.env.PAYOS_API_KEY) &&
+      isConfiguredSecret(process.env.PAYOS_CHECKSUM_KEY),
+    einvoiceConfigured: isConfiguredSecret(process.env.EINVOICE_PROVIDER_API_KEY),
+    emailProviderConfigured:
+      isConfiguredSecret(process.env.EMAIL_PROVIDER_API_KEY) &&
+      isConfiguredSecret(process.env.EMAIL_FROM),
+    registrarConfigured:
+      isConfiguredSecret(process.env.DOMAIN_REGISTRAR_API_KEY) &&
+      isConfiguredSecret(process.env.DOMAIN_REGISTRAR_ENDPOINT),
+    companyBankConfigured: isConfiguredSecret(process.env.COMPANY_BANK_ACCOUNT),
+    sentryConfigured: isConfiguredSecret(process.env.SENTRY_DSN),
+    redisRateLimitConfigured: isConfiguredSecret(process.env.UPSTASH_REDIS_REST_URL),
+    firebaseAdminConfigured: isConfiguredSecret(process.env.FIREBASE_SERVICE_ACCOUNT_JSON),
+  };
+}
+
+export function getServerFeatureFlags(): FeatureFlagStateMap {
+  const mode = getServerBusinessMode();
+  const env = getServerAppEnv();
+  const ints = getServerIntegrationBooleans();
+  const flags = {} as FeatureFlagStateMap;
+
+  for (const def of FEATURE_FLAG_REGISTRY) {
+    flags[def.key] = def.defaultStatus;
+  }
+
+  const overrideFlag = (key: FeatureFlagKey, status: FeatureFlagStatus) => {
+    flags[key] = status;
+  };
+
+  overrideFlag('auth_facebook', ints.facebookOauthConfigured ? 'enabled' : 'not_configured');
+  overrideFlag('ai_advisor_gemini', ints.geminiConfigured ? 'enabled' : 'not_configured');
+  overrideFlag('online_payment_vnpay', ints.vnpayConfigured ? 'enabled' : 'not_configured');
+  overrideFlag('online_payment_payos', ints.payosConfigured ? 'enabled' : 'not_configured');
+  overrideFlag('tax_invoice_einvoice', ints.einvoiceConfigured ? 'enabled' : 'not_configured');
+  overrideFlag('email_notifications_smtp', ints.emailProviderConfigured ? 'enabled' : 'not_configured');
+  overrideFlag('domain_registrar_live', ints.registrarConfigured ? 'enabled' : 'not_configured');
+  overrideFlag('bank_transfer_manual', ints.companyBankConfigured ? 'enabled' : 'not_configured');
+  overrideFlag(
+    'seo_public_indexing',
+    mode === 'commercial' && env === 'production' ? 'enabled' : 'disabled'
+  );
+  overrideFlag('demo_role_switcher', mode === 'demo' ? 'enabled' : 'disabled');
+
+  return flags;
+}
+
+export function getPublicRuntimeConfig() {
+  const appEnv = getServerAppEnv();
+  const businessMode = getServerBusinessMode();
+  const integrations = getServerIntegrationBooleans();
+  const featureFlags = getServerFeatureFlags();
+
+  return {
+    appName: 'NEXO ONE',
+    version: 'V1.0-precommercial',
+    appEnv,
+    businessMode,
+    appUrl: getServerAppUrl(),
+    allowSeoIndexing: businessMode === 'commercial' && appEnv === 'production',
+    runtime: process.env.VERCEL ? 'vercel-serverless' : 'node-express',
+    integrations: {
+      domainLookup: 'live',
+      firebaseClient: 'configured',
+      firebaseAdminServer: integrations.firebaseAdminConfigured ? 'configured' : 'not_configured',
+      facebookOauth: integrations.facebookOauthConfigured ? 'configured' : 'not_configured',
+      geminiAi: integrations.geminiConfigured ? 'configured' : 'not_configured',
+      sessionSigning: integrations.sessionSecretConfigured ? 'configured' : 'ephemeral_fallback',
+      vnpay: integrations.vnpayConfigured ? 'configured' : 'not_configured',
+      payos: integrations.payosConfigured ? 'configured' : 'not_configured',
+      bankTransferManual: integrations.companyBankConfigured ? 'configured' : 'not_configured',
+      eInvoice: integrations.einvoiceConfigured ? 'configured' : 'not_configured',
+      emailProvider: integrations.emailProviderConfigured ? 'configured' : 'not_configured',
+      domainRegistrar: integrations.registrarConfigured ? 'configured' : 'not_configured',
+      errorMonitoring: integrations.sentryConfigured ? 'configured' : 'not_configured',
+      distributedRateLimit: integrations.redisRateLimitConfigured ? 'configured' : 'in_memory_fallback',
+    },
+    featureFlags,
+    checkedAt: new Date().toISOString(),
+  };
+}

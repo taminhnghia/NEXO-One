@@ -26,6 +26,7 @@ import { useNexoStore } from '../stores/useNexoStore';
 import { useAuth } from '../contexts/AuthContext';
 import { useDict } from '../data/translations';
 import { ROLE_DEFINITIONS } from '../config/roles';
+import { isPlaceholderContactValue } from '../config/env';
 import type { CurrencyCode, Locale } from '../types';
 
 export const CATEGORY_ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -82,9 +83,18 @@ export const PublicLayout: React.FC = () => {
       <div className="no-print bg-[#081B33] text-slate-200 text-xs">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-9 flex items-center justify-between gap-4 overflow-x-auto">
           <div className="flex items-center gap-4 whitespace-nowrap shrink-0">
-            <span>Hotline: {db.cms.hotline}</span>
-            <span className="text-slate-600" aria-hidden="true">|</span>
-            <span>{db.cms.supportEmail}</span>
+            {!isPlaceholderContactValue(db.cms.hotline) && (
+              <span>Hotline: {db.cms.hotline}</span>
+            )}
+            {!isPlaceholderContactValue(db.cms.hotline) && !isPlaceholderContactValue(db.cms.supportEmail) && (
+              <span className="text-slate-600" aria-hidden="true">|</span>
+            )}
+            {!isPlaceholderContactValue(db.cms.supportEmail) && (
+              <span>{db.cms.supportEmail}</span>
+            )}
+            {isPlaceholderContactValue(db.cms.hotline) && isPlaceholderContactValue(db.cms.supportEmail) && (
+              <span className="text-slate-300">NEXO ONE — Pre-Commercial Platform</span>
+            )}
           </div>
           <div className="flex items-center gap-4 whitespace-nowrap shrink-0">
             <Link to="/support" className="hover:text-white transition-colors">

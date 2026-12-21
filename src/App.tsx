@@ -36,6 +36,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import { PublicLayout } from './layouts/PublicLayout';
 import { PortalLayout, type PortalNavItem } from './layouts/PortalLayout';
 import { useNexoStore } from './stores/useNexoStore';
+import { applySeoRobotsPolicy, CLIENT_ENV } from './config/env';
 
 // Public Pages
 import { HomePage } from './pages/public/HomePage';
@@ -148,6 +149,7 @@ import {
   AdminMarketplaceOrdersPage,
   AdminMasterDataPage,
 } from './pages/admin/AdminV12MasterDataPages';
+import { AdminSystemReadinessPage } from './pages/admin/AdminSystemReadinessPage';
 
 // V1.2.1 Commercial Storefronts, Solutions & Marketplace
 import {
@@ -268,10 +270,12 @@ const ADMIN_NAV: PortalNavItem[] = [
   { label: 'Nội dung & Tri thức', to: '/admin/content', icon: FileText },
   { label: 'Tích hợp API', to: '/admin/integrations', icon: Plug },
   { label: 'Hệ thống & Demo DB', to: '/admin/system', icon: Activity },
+  { label: 'Readiness Center', to: '/admin/system/readiness', icon: Activity },
 ];
 
 const SUPER_ADMIN_NAV: PortalNavItem[] = [
   { label: 'Hệ thống & Audit Log', to: '/super-admin', icon: Activity, end: true },
+  { label: 'Readiness Center', to: '/super-admin/readiness', icon: Activity },
   { label: 'Điều hành tổng quan', to: '/super-admin/executive', icon: LayoutDashboard },
   { label: 'Đơn hàng & Review', to: '/super-admin/orders', icon: ShoppingBag },
   { label: 'Tích hợp & Webhook', to: '/super-admin/integrations', icon: Plug },
@@ -287,6 +291,10 @@ const RouteEffects: React.FC = () => {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [pathname]);
+
+  useEffect(() => {
+    applySeoRobotsPolicy(CLIENT_ENV.allowSeoIndexing);
+  }, []);
 
   useEffect(() => {
     const ref = params.get('ref');
@@ -595,6 +603,7 @@ export function App() {
             <Route path="content" element={<AdminContentPage />} />
             <Route path="integrations" element={<AdminIntegrationsPage />} />
             <Route path="system" element={<AdminSystemDemoPage />} />
+            <Route path="system/readiness" element={<AdminSystemReadinessPage />} />
           </Route>
 
           {/* Super Admin Console */}
@@ -609,6 +618,7 @@ export function App() {
             }
           >
             <Route index element={<AdminSystemDemoPage />} />
+            <Route path="readiness" element={<AdminSystemReadinessPage />} />
             <Route path="executive" element={<AdminExecutiveDashboard />} />
             <Route path="orders" element={<AdminOrdersPage />} />
             <Route path="orders/:orderId" element={<AdminOrdersPage />} />
@@ -618,7 +628,7 @@ export function App() {
         </Routes>
 
         <ToastContainer />
-        <DemoRoleSwitcher />
+        {CLIENT_ENV.showDemoRoleSwitcher && <DemoRoleSwitcher />}
       </BrowserRouter>
       </AuthProvider>
     </ErrorBoundary>
