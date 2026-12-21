@@ -1,0 +1,6 @@
+{
+  "name": "NEXO ONE",
+  "description": "Một nền tảng. Mọi giải pháp. Nền tảng giải pháp công nghệ toàn diện, dịch vụ số, SaaS Marketplace, quản trị khách hàng và hệ sinh thái doanh nghiệp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

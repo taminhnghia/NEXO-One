@@ -1,0 +1,827 @@
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  Search,
+  ChevronDown,
+  ChevronUp,
+  Globe,
+  Server,
+  Mail,
+  Layout,
+  Cpu,
+  TrendingUp,
+  Check,
+  ShieldCheck,
+  Layers,
+  Headphones,
+  Wallet,
+  Compass,
+  Package,
+  BarChart3,
+  Building2,
+} from 'lucide-react';
+import { useNexoStore } from '../../stores/useNexoStore';
+import { useDict } from '../../data/translations';
+import { CATEGORY_ICON_MAP } from '../../layouts/PublicLayout';
+import { FREE_TOOLS_CATALOG } from '../../data/seeds/contentSeed';
+import { DOMAIN_EXTENSIONS } from '../../utils/validators';
+import { formatMoney } from '../../utils/format';
+import { StatusText } from '../../components/common/StatusText';
+
+export const HomePage: React.FC = () => {
+  const db = useNexoStore((s) => s.db);
+  const locale = useNexoStore((s) => s.locale);
+  const currency = useNexoStore((s) => s.currency);
+  const dict = useDict(locale);
+  const navigate = useNavigate();
+
+  const [domainInput, setDomainInput] = useState('');
+  const [domainExt, setDomainExt] = useState<string>('.com');
+  const [billingView, setBillingView] = useState<'monthly' | 'quarterly' | 'annually' | 'project'>('monthly');
+  const [ecoFilter, setEcoFilter] = useState<string>('ALL');
+  const [openFaqId, setOpenFaqId] = useState<string | null>(db.faqs[0]?.id || null);
+  const [advisorPrompt, setAdvisorPrompt] = useState('');
+
+  const cms = db.cms;
+  const enabledSections = [...cms.sections].filter((s) => s.enabled).sort((a, b) => a.order - b.order);
+
+  const handleDomainSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = domainInput.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0].split('.')[0];
+    navigate(`/domain-search?q=${encodeURIComponent(cleaned || 'doanhnghiep')}&ext=${encodeURIComponent(domainExt)}`);
+  };
+
+  const handleAdvisorSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    navigate(`/ai-advisor?q=${encodeURIComponent(advisorPrompt.trim())}`);
+  };
+
+  const quickActions = [
+    { label: 'Mua tên miền', to: '/domain-search', icon: Globe },
+    { label: 'Thuê Hosting', to: '/services/domain-hosting', icon: Server },
+    { label: 'Tạo website', to: '/services/website-ecommerce', icon: Layout },
+    { label: 'Email doanh nghiệp', to: '/services/email-workspace', icon: Mail },
+    { label: 'Dùng thử ERP', to: '/services/erp-business-solutions', icon: Building2 },
+    { label: 'Thuê Marketing', to: '/services/digital-marketing', icon: TrendingUp },
+    { label: 'Tìm giải pháp AI', to: '/services/ai-automation', icon: Cpu },
+    { label: 'Tra cứu dịch vụ', to: '/services', icon: Search },
+  ];
+
+  const businessNeeds = [
+    { title: 'Tôi đang khởi nghiệp', desc: 'Tên miền, landing page, email và nhận diện cơ bản.', to: '/pricing' },
+    { title: 'Tôi cần xây dựng thương hiệu', desc: 'Logo, bộ nhận diện, website và tài liệu hồ sơ năng lực.', to: '/services/branding-creative' },
+    { title: 'Tôi muốn bán hàng online', desc: 'Website TMĐT, Shopee, Lazada, TikTok Shop đồng bộ.', to: '/services/ecommerce-operations' },
+    { title: 'Tôi cần quản trị doanh nghiệp', desc: 'NEXO ERP, CRM, nhân sự, kho và công nợ tập trung.', to: '/services/erp-business-solutions' },
+    { title: 'Tôi muốn tăng trưởng doanh thu', desc: 'SEO, Performance Ads, Content và báo cáo ROAS.', to: '/services/digital-marketing' },
+    { title: 'Tôi muốn tự động hóa', desc: 'AI Chatbot, AI Sales Assistant và quy trình n8n.', to: '/services/ai-automation' },
+    { title: 'Tôi cần bảo trì hệ thống', desc: 'IT thuê ngoài, sao lưu, giám sát uptime và Helpdesk.', to: '/services/it-managed-services' },
+    { title: 'Tôi muốn chuyển đổi số', desc: 'Đánh giá hiện trạng và lộ trình triển khai theo giai đoạn.', to: '/ai-advisor' },
+  ];
+
+  const filteredEco =
+    ecoFilter === 'ALL'
+      ? db.ecosystemProducts
+      : db.ecosystemProducts.filter((e) => e.productStatus === ecoFilter);
+
+  const marketplaceItems = db.products.filter((p) => p.categoryId === 'CAT-12').slice(0, 6);
+
+  const heroTitle = locale === 'vi' ? cms.heroTitle : dict.hero.title;
+  const heroSubtitle = locale === 'vi' ? cms.heroSubtitle : dict.hero.subtitle;
+
+  const renderSection = (key: string) => {
+    switch (key) {
+      case 'hero':
+        return (
+          <section key={key} className="bg-white border-b border-[#E4E7EC]">
+            <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
+              <div className="lg:col-span-6 flex flex-col justify-center">
+                {cms.announcementEnabled && (
+                  <p className="text-xs font-medium text-[#155EEF] mb-4">
+                    NEXO ONE V1.0 · {cms.tagline}
+                  </p>
+                )}
+                <h1 className="text-[clamp(2.15rem,4vw,3.5rem)] leading-[1.12] font-bold tracking-tight text-[#081B33] text-balance">
+                  {heroTitle}
+                </h1>
+                <p className="mt-5 text-base sm:text-lg text-[#344054] leading-relaxed max-w-xl">
+                  {heroSubtitle}
+                </p>
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <Link
+                    to="/services"
+                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md transition-colors whitespace-nowrap"
+                  >
+                    {locale === 'vi' ? cms.heroPrimaryCta : dict.hero.ctaPrimary}
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                  <Link
+                    to="/solution-builder"
+                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-[#081B33] bg-[#F7F9FC] hover:bg-[#EFF5FF] border border-[#E4E7EC] rounded-md transition-colors whitespace-nowrap"
+                  >
+                    {locale === 'vi' ? cms.heroSecondaryCta : dict.hero.ctaSecondary}
+                  </Link>
+                  <Link
+                    to="/ai-advisor"
+                    className="inline-flex items-center gap-1.5 px-3 py-3 text-sm font-semibold text-[#155EEF] hover:underline whitespace-nowrap"
+                  >
+                    {locale === 'vi' ? cms.heroTertiaryCta : dict.hero.ctaTertiary}
+                  </Link>
+                </div>
+                <div className="mt-8 pt-6 border-t border-[#E4E7EC] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[#667085]">
+                  <span>One Account</span>
+                  <span aria-hidden="true">·</span>
+                  <span>One Dashboard</span>
+                  <span aria-hidden="true">·</span>
+                  <span>One Marketplace</span>
+                  <span aria-hidden="true">·</span>
+                  <span>One Support</span>
+                  <span aria-hidden="true">·</span>
+                  <span>One Ecosystem</span>
+                </div>
+              </div>
+
+              {/* Crisp Flat Enterprise Dashboard Visual (Original SVG/UI Composition) */}
+              <div className="lg:col-span-6 flex items-center">
+                <div className="w-full bg-[#081B33] rounded-xl p-5 sm:p-6 text-white border border-slate-800">
+                  <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+                    <div>
+                      <p className="text-xs font-semibold text-[#00B8A9]">NEXO ONE Control Hub</p>
+                      <p className="text-sm font-semibold text-white mt-0.5">Tổng quan hệ sinh thái doanh nghiệp (Demo)</p>
+                    </div>
+                    <span className="text-[11px] font-mono text-slate-400">ORG: ROAR Coffee</span>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {[
+                      { k: 'Cloud & Web', v: 'Hoạt động', icon: Server },
+                      { k: 'ERP & CRM', v: 'Sẵn sàng', icon: Building2 },
+                      { k: 'AI & n8n', v: 'Tự động', icon: Cpu },
+                      { k: 'Marketing', v: 'Đa kênh', icon: TrendingUp },
+                    ].map((mod) => {
+                      const MIcon = mod.icon;
+                      return (
+                        <div key={mod.k} className="bg-[#0F2744] border border-slate-700/70 rounded-md p-3">
+                          <MIcon className="w-4 h-4 text-[#00B8A9]" />
+                          <p className="text-xs font-semibold text-white mt-2">{mod.k}</p>
+                          <p className="text-[11px] text-slate-400 mt-0.5">{mod.v}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Connecting Diagram */}
+                  <div className="mt-4 bg-[#0F2744] border border-slate-700/70 rounded-md p-4">
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="text-xs font-medium text-slate-300">Phân bổ danh mục trên một nền tảng</span>
+                      <span className="text-[11px] font-mono text-slate-400 tabular-nums">12 nhóm · 120 dịch vụ</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+                      {[
+                        ['Tên miền, Hosting & Email', '30 dịch vụ', 'w-[92%]'],
+                        ['Website, App & ERP', '30 dịch vụ', 'w-[86%]'],
+                        ['AI, Marketing & Sàn TMĐT', '30 dịch vụ', 'w-[78%]'],
+                        ['Branding, IT & Marketplace', '30 dịch vụ', 'w-[72%]'],
+                      ].map(([label, count, width]) => (
+                        <div key={label}>
+                          <div className="flex justify-between text-[11px] text-slate-300 mb-1">
+                            <span className="truncate pr-2">{label}</span>
+                            <span className="font-mono text-slate-400 shrink-0">{count}</span>
+                          </div>
+                          <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div className={`h-full bg-[#2970FF] ${width}`} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-3 gap-3 text-xs">
+                    <Link to="/account" className="bg-slate-900/70 hover:bg-[#155EEF] transition-colors border border-slate-700 rounded-md px-3 py-2.5 text-center font-medium">
+                      Customer Portal
+                    </Link>
+                    <Link to="/account/assets" className="bg-slate-900/70 hover:bg-[#155EEF] transition-colors border border-slate-700 rounded-md px-3 py-2.5 text-center font-medium">
+                      Quản lý tài sản
+                    </Link>
+                    <Link to="/support" className="bg-slate-900/70 hover:bg-[#155EEF] transition-colors border border-slate-700 rounded-md px-3 py-2.5 text-center font-medium">
+                      Support & SLA
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        );
+
+      case 'domain':
+        return (
+          <section key={key} className="bg-[#081B33] text-white">
+            <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div className="max-w-md">
+                  <h2 className="text-xl sm:text-2xl font-bold tracking-tight">{dict.sections.domainHeading}</h2>
+                  <p className="text-xs text-slate-300 mt-1.5">
+                    Trong Demo Mode, kết quả kiểm tra tên miền chỉ mang tính mô phỏng — chưa kết nối Registrar API thực tế.
+                  </p>
+                </div>
+                <form onSubmit={handleDomainSubmit} className="flex-1 max-w-2xl flex flex-col sm:flex-row gap-2">
+                  <input
+                    value={domainInput}
+                    onChange={(e) => setDomainInput(e.target.value)}
+                    placeholder={dict.sections.domainPlaceholder}
+                    className="flex-1 px-4 py-3 text-sm text-[#101828] bg-white rounded-md outline-none focus:ring-2 focus:ring-[#2970FF]"
+                  />
+                  <select
+                    aria-label="Chọn đuôi tên miền"
+                    value={domainExt}
+                    onChange={(e) => setDomainExt(e.target.value)}
+                    className="px-3 py-3 text-sm text-[#101828] bg-white rounded-md outline-none sm:w-28 font-mono"
+                  >
+                    {DOMAIN_EXTENSIONS.map((ext) => (
+                      <option key={ext} value={ext}>{ext}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="submit"
+                    className="px-5 py-3 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md whitespace-nowrap shrink-0"
+                  >
+                    {dict.sections.domainButton}
+                  </button>
+                </form>
+              </div>
+              <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-xs font-mono text-slate-300">
+                {DOMAIN_EXTENSIONS.map((ext) => (
+                  <button
+                    key={ext}
+                    type="button"
+                    onClick={() => setDomainExt(ext)}
+                    className={`hover:text-white ${domainExt === ext ? 'text-[#00B8A9] font-semibold underline underline-offset-4' : ''}`}
+                  >
+                    {ext}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+
+      case 'quick_actions':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-12">
+            <h2 className="text-lg font-bold text-[#101828] mb-4">{dict.sections.quickActions}</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+              {quickActions.map((qa) => {
+                const Icon = qa.icon;
+                return (
+                  <Link
+                    key={qa.label}
+                    to={qa.to}
+                    className="flex flex-col items-start gap-2.5 p-3.5 bg-white border border-[#E4E7EC] rounded-lg hover:border-[#155EEF] hover:bg-[#EFF5FF]/40 transition-colors"
+                  >
+                    <Icon className="w-4 h-4 text-[#155EEF]" />
+                    <span className="text-xs font-semibold text-[#101828] leading-snug">{qa.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        );
+
+      case 'by_need':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+              <div>
+                <h2 className="text-2xl font-bold text-[#101828] tracking-tight">{dict.sections.byNeed}</h2>
+                <p className="text-sm text-[#667085] mt-1">Chọn đúng mục tiêu hiện tại để xem nhóm giải pháp tương ứng.</p>
+              </div>
+              <Link to="/solutions" className="text-sm font-semibold text-[#155EEF] hover:underline inline-flex items-center gap-1">
+                {dict.common.viewAll} <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-px bg-[#E4E7EC] border border-[#E4E7EC] rounded-lg overflow-hidden">
+              {businessNeeds.map((n, idx) => (
+                <Link
+                  key={n.title}
+                  to={n.to}
+                  className="bg-white p-5 hover:bg-[#EFF5FF]/50 transition-colors flex flex-col justify-between gap-3"
+                >
+                  <div>
+                    <span className="text-xs font-mono text-[#667085]">0{idx + 1}.</span>
+                    <h3 className="text-sm font-semibold text-[#101828] mt-1.5">{n.title}</h3>
+                    <p className="text-xs text-[#667085] mt-1.5 leading-relaxed">{n.desc}</p>
+                  </div>
+                  <span className="text-xs font-medium text-[#155EEF] inline-flex items-center gap-1">
+                    Xem gợi ý <ArrowRight className="w-3.5 h-3.5" />
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        );
+
+      case 'categories':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+              <div>
+                <h2 className="text-2xl font-bold text-[#101828] tracking-tight">{dict.sections.serviceCategories}</h2>
+                <p className="text-sm text-[#667085] mt-1">
+                  Danh mục động gồm {db.products.length} dịch vụ & sản phẩm mẫu trên 12 ngành hàng.
+                </p>
+              </div>
+              <Link to="/services" className="text-sm font-semibold text-[#155EEF] hover:underline inline-flex items-center gap-1">
+                Khám phá tất cả <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {db.categories.filter((c) => c.isVisible).map((cat) => {
+                const Icon = CATEGORY_ICON_MAP[cat.icon] || Package;
+                const count = db.products.filter((p) => p.categoryId === cat.id && p.isPublished).length;
+                return (
+                  <Link
+                    key={cat.id}
+                    to={`/services/${cat.slug}`}
+                    className="group bg-white border border-[#E4E7EC] rounded-lg p-5 hover:border-[#155EEF] transition-colors flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <div className="w-9 h-9 rounded-md bg-[#EFF5FF] text-[#155EEF] flex items-center justify-center">
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <span className="text-xs font-mono tabular-nums text-[#667085]">{count} DV</span>
+                      </div>
+                      <h3 className="text-base font-semibold text-[#101828] mt-4 group-hover:text-[#155EEF]">{cat.name}</h3>
+                      <p className="text-xs text-[#667085] mt-1.5 leading-relaxed">{cat.description}</p>
+                    </div>
+                    <p className="text-xs font-medium text-[#155EEF] mt-4 inline-flex items-center gap-1">
+                      Xem danh mục <ArrowRight className="w-3.5 h-3.5" />
+                    </p>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        );
+
+      case 'ecosystem':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
+            <div className="bg-white border border-[#E4E7EC] rounded-xl p-6 sm:p-8">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-[#E4E7EC]">
+                <div>
+                  <h2 className="text-2xl font-bold text-[#101828] tracking-tight">{dict.sections.ecosystem}</h2>
+                  <p className="text-sm text-[#667085] mt-1">
+                    Các sản phẩm độc lập kết nối qua Integration Layer. Hiển thị đúng trạng thái thực tế (không tự tạo URL giả).
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1 p-1 bg-[#F7F9FC] border border-[#E4E7EC] rounded-lg">
+                  {['ALL', 'Beta', 'Coming Soon', 'Planned'].map((f) => (
+                    <button
+                      key={f}
+                      onClick={() => setEcoFilter(f)}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                        ecoFilter === f ? 'bg-[#081B33] text-white' : 'text-[#344054] hover:text-[#101828]'
+                      }`}
+                    >
+                      {f === 'ALL' ? 'Tất cả (9)' : f}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {filteredEco.map((eco) => (
+                  <div key={eco.id} className="border border-[#E4E7EC] rounded-lg p-5 flex flex-col justify-between bg-[#F7F9FC]/40">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-mono text-[#667085]">{eco.code}</span>
+                        <StatusText status={eco.productStatus} />
+                      </div>
+                      <h3 className="text-base font-bold text-[#081B33] mt-2">{eco.name}</h3>
+                      <p className="text-xs text-[#155EEF] font-medium mt-0.5">{eco.category} · {eco.market}</p>
+                      <p className="text-xs text-[#344054] mt-2.5 leading-relaxed">{eco.description}</p>
+                      <p className="text-xs text-[#667085] mt-3">
+                        Trạng thái tích hợp: <strong className="text-[#344054]">{eco.integrationStatus}</strong>
+                      </p>
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-[#E4E7EC] flex items-center justify-between text-xs">
+                      <span className="text-[#667085] truncate pr-2">{eco.pricingSummary}</span>
+                      <Link to="/ecosystem" className="font-semibold text-[#155EEF] hover:underline whitespace-nowrap shrink-0">
+                        Chi tiết
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+
+      case 'pricing':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+              <div>
+                <h2 className="text-2xl font-bold text-[#101828] tracking-tight">{dict.sections.featuredPricing}</h2>
+                <p className="text-sm text-[#667085] mt-1">
+                  Giá minh họa (Demo Mode) — Admin có thể chỉnh sửa trong Pricing Engine.
+                </p>
+              </div>
+              <div className="inline-flex p-1 bg-white border border-[#E4E7EC] rounded-lg self-start">
+                {[
+                  ['monthly', dict.common.monthly],
+                  ['quarterly', dict.common.quarterly],
+                  ['annually', dict.common.annually],
+                  ['project', dict.common.project],
+                ].map(([k, lbl]) => (
+                  <button
+                    key={k}
+                    onClick={() => setBillingView(k as typeof billingView)}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                      billingView === k ? 'bg-[#155EEF] text-white' : 'text-[#344054] hover:text-[#101828]'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+              {db.businessPackages.map((pkg) => {
+                const multiplier = billingView === 'quarterly' ? 3 * 0.95 : billingView === 'annually' ? 12 * 0.85 : 1;
+                const priceDisplay = pkg.customQuote
+                  ? 'Báo giá riêng'
+                  : billingView === 'project'
+                  ? formatMoney(pkg.setupFee, currency, db.currencies)
+                  : formatMoney(Math.round(pkg.monthlyFee * multiplier), currency, db.currencies);
+                const unitLabel = pkg.customQuote
+                  ? 'Theo phạm vi dự án'
+                  : billingView === 'project'
+                  ? 'Phí khởi tạo tham khảo'
+                  : billingView === 'quarterly'
+                  ? '/ quý (giảm 5%)'
+                  : billingView === 'annually'
+                  ? '/ năm (giảm 15%)'
+                  : '/ tháng';
+
+                return (
+                  <div
+                    key={pkg.id}
+                    className={`flex flex-col justify-between bg-white rounded-lg p-5 border ${
+                      pkg.isFeatured ? 'border-[#155EEF]' : 'border-[#E4E7EC]'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-sm font-bold text-[#081B33]">{pkg.name}</h3>
+                        {pkg.isFeatured && <span className="text-[11px] font-semibold text-[#155EEF]">Phổ biến</span>}
+                      </div>
+                      <p className="text-xs text-[#667085] mt-1.5 min-h-[32px]">{pkg.tagline}</p>
+                      <div className="mt-4 pt-4 border-t border-[#E4E7EC]">
+                        <p className="text-xl font-bold font-mono tabular-nums text-[#101828]">{priceDisplay}</p>
+                        <p className="text-[11px] text-[#667085] mt-0.5">{unitLabel}</p>
+                        {!pkg.customQuote && billingView !== 'project' && (
+                          <p className="text-[11px] text-[#667085] mt-1 font-mono tabular-nums">
+                            Setup: {formatMoney(pkg.setupFee, currency, db.currencies)}
+                          </p>
+                        )}
+                      </div>
+                      <ul className="mt-4 space-y-2 text-xs text-[#344054]">
+                        {pkg.includedServices.slice(0, 4).map((s) => (
+                          <li key={s} className="flex items-start gap-2">
+                            <Check className="w-3.5 h-3.5 text-[#16A34A] shrink-0 mt-0.5" />
+                            <span>{s}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <Link
+                      to={pkg.customQuote ? '/quote' : `/solution-builder?package=${pkg.slug}`}
+                      className={`mt-6 block text-center py-2.5 text-xs font-semibold rounded-md transition-colors ${
+                        pkg.isFeatured
+                          ? 'bg-[#155EEF] text-white hover:bg-[#2970FF]'
+                          : 'bg-[#F7F9FC] text-[#081B33] border border-[#E4E7EC] hover:border-[#155EEF]'
+                      }`}
+                    >
+                      {pkg.customQuote ? 'Yêu cầu báo giá' : 'Cấu hình gói này'}
+                    </Link>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+
+      case 'ai_advisor':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
+            <div className="bg-[#081B33] text-white rounded-xl p-6 sm:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+              <div className="lg:col-span-6">
+                <p className="text-xs font-semibold text-[#00B8A9]">Rule-based Recommendation Engine (Demo Mode)</p>
+                <h2 className="text-2xl sm:text-3xl font-bold mt-2 tracking-tight text-balance">
+                  Mô tả nhu cầu của bạn, nhận ngay lộ trình giải pháp & dự toán.
+                </h2>
+                <p className="text-sm text-slate-300 mt-3 leading-relaxed">
+                  Phiên bản V1.0 sử dụng bộ quy tắc thực tế dựa trên danh mục 120 dịch vụ NEXO ONE (chưa kết nối AI API ngoài). Sẵn sàng mở rộng sang Gemini Adapter trong Production.
+                </p>
+              </div>
+              <form onSubmit={handleAdvisorSubmit} className="lg:col-span-6 space-y-3">
+                <textarea
+                  rows={3}
+                  value={advisorPrompt}
+                  onChange={(e) => setAdvisorPrompt(e.target.value)}
+                  placeholder="Ví dụ: Tôi mở chuỗi cà phê 3 chi nhánh, cần website đặt hàng, email doanh nghiệp, quản lý tài sản số và chạy Marketing..."
+                  className="w-full px-4 py-3 text-sm text-[#101828] bg-white rounded-md outline-none focus:ring-2 focus:ring-[#00B8A9]"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs text-slate-400">Hỗ trợ xuất PDF & chuyển thành báo giá ngay</span>
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#081B33] bg-[#00B8A9] hover:bg-teal-300 rounded-md transition-colors"
+                  >
+                    Nhận đề xuất ngay <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </form>
+            </div>
+          </section>
+        );
+
+      case 'industries':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+              <div>
+                <h2 className="text-2xl font-bold text-[#101828] tracking-tight">{dict.sections.industries}</h2>
+                <p className="text-sm text-[#667085] mt-1">20 bộ giải pháp chuyên biệt theo đặc thù vận hành từng ngành.</p>
+              </div>
+              <Link to="/industries" className="text-sm font-semibold text-[#155EEF] hover:underline inline-flex items-center gap-1">
+                Xem cả 20 ngành <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
+              {db.industries.slice(0, 10).map((ind) => (
+                <Link
+                  key={ind.id}
+                  to={`/industries/${ind.slug}`}
+                  className="bg-white border border-[#E4E7EC] rounded-lg p-4 hover:border-[#155EEF] transition-colors"
+                >
+                  <p className="text-xs font-mono text-[#667085]">{ind.code}</p>
+                  <p className="text-sm font-semibold text-[#101828] mt-1">{ind.name}</p>
+                  <p className="text-xs text-[#667085] mt-1 line-clamp-2">{ind.summary}</p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        );
+
+      case 'marketplace':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+              <div>
+                <h2 className="text-2xl font-bold text-[#101828] tracking-tight">{dict.sections.marketplace}</h2>
+                <p className="text-sm text-[#667085] mt-1">Template, biểu mẫu Excel, workflow n8n & thư viện AI Prompt tải xuống ngay (Demo).</p>
+              </div>
+              <Link to="/marketplace" className="text-sm font-semibold text-[#155EEF] hover:underline inline-flex items-center gap-1">
+                Vào Marketplace <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {marketplaceItems.map((item) => (
+                <Link
+                  key={item.id}
+                  to={`/marketplace/${item.slug}`}
+                  className="bg-white border border-[#E4E7EC] rounded-lg p-5 hover:border-[#155EEF] transition-colors flex flex-col justify-between"
+                >
+                  <div>
+                    <p className="text-xs text-[#667085]">{item.subcategory} · {item.digitalMeta?.fileFormat}</p>
+                    <h3 className="text-base font-semibold text-[#101828] mt-2">{item.name}</h3>
+                    <p className="text-xs text-[#667085] mt-1.5 line-clamp-2">{item.shortDescription}</p>
+                  </div>
+                  <div className="mt-4 pt-3 border-t border-[#E4E7EC] flex items-center justify-between">
+                    <span className="text-sm font-bold font-mono tabular-nums text-[#155EEF]">
+                      {formatMoney(item.basePrice, currency, db.currencies)}
+                    </span>
+                    <span className="text-xs font-medium text-[#344054]">Chi tiết →</span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        );
+
+      case 'free_tools':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+              <div>
+                <h2 className="text-2xl font-bold text-[#101828] tracking-tight">{dict.sections.freeTools}</h2>
+                <p className="text-sm text-[#667085] mt-1">20 tiện ích miễn phí hỗ trợ tính chi phí, Marketing, thương hiệu và vận hành.</p>
+              </div>
+              <Link to="/tools" className="text-sm font-semibold text-[#155EEF] hover:underline inline-flex items-center gap-1">
+                Mở trung tâm công cụ <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {FREE_TOOLS_CATALOG.slice(0, 8).map((tool) => (
+                <Link
+                  key={tool.code}
+                  to={`/tools/${tool.slug}`}
+                  className="bg-white border border-[#E4E7EC] rounded-lg p-4 hover:border-[#155EEF] transition-colors"
+                >
+                  <p className="text-xs text-[#667085]">{tool.code} · {tool.category}</p>
+                  <p className="text-sm font-semibold text-[#101828] mt-1.5">{tool.name}</p>
+                  <p className="text-xs text-[#667085] mt-1 line-clamp-2">{tool.description}</p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        );
+
+      case 'portfolio':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+              <div>
+                <h2 className="text-2xl font-bold text-[#101828] tracking-tight">{dict.sections.portfolio}</h2>
+                <p className="text-sm text-[#667085] mt-1">Các kịch bản triển khai minh họa có gắn nhãn DEMO.</p>
+              </div>
+              <Link to="/portfolio" className="text-sm font-semibold text-[#155EEF] hover:underline inline-flex items-center gap-1">
+                Xem tất cả <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {db.portfolioItems.slice(0, 3).map((pt) => (
+                <Link
+                  key={pt.id}
+                  to={`/portfolio/${pt.slug}`}
+                  className="bg-white border border-[#E4E7EC] rounded-lg p-5 hover:border-[#155EEF] transition-colors"
+                >
+                  <p className="text-xs text-[#667085]">{pt.industry} · {pt.year} · DEMO</p>
+                  <h3 className="text-base font-semibold text-[#101828] mt-2">{pt.title}</h3>
+                  <p className="text-xs text-[#344054] mt-2 leading-relaxed">{pt.outcome}</p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        );
+
+      case 'process':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
+            <h2 className="text-2xl font-bold text-[#101828] tracking-tight mb-6">{dict.sections.process}</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+              {[
+                'Tiếp nhận nhu cầu',
+                'Phân tích và tư vấn',
+                'Báo giá minh bạch',
+                'Triển khai dự án',
+                'Nghiệm thu bàn giao',
+                'Hỗ trợ và phát triển',
+              ].map((step, i) => (
+                <div key={step} className="bg-white border border-[#E4E7EC] rounded-lg p-4">
+                  <p className="text-xs font-mono font-semibold text-[#155EEF]">0{i + 1}.</p>
+                  <p className="text-sm font-semibold text-[#101828] mt-2">{step}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+
+      case 'why_nexo':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
+            <h2 className="text-2xl font-bold text-[#101828] tracking-tight mb-6">{dict.sections.whyNexo}</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 bg-white border border-[#E4E7EC] rounded-xl p-6 sm:p-8">
+              {[
+                { icon: Compass, title: 'Một đầu mối công nghệ', desc: 'Không phải làm việc rời rạc với hàng chục nhà cung cấp nhỏ lẻ.' },
+                { icon: Wallet, title: 'Chi phí minh bạch', desc: 'Tách rõ phí khởi tạo, phí định kỳ, VAT và ngân sách quảng cáo.' },
+                { icon: Layers, title: 'Giải pháp có thể mở rộng', desc: 'Bắt đầu từ nhu cầu nhỏ, nâng cấp dần sang ERP & tự động hóa.' },
+                { icon: BarChart3, title: 'Quản lý dịch vụ tập trung', desc: 'Theo dõi tên miền, hosting, SSL, hợp đồng và lịch gia hạn tại một nơi.' },
+                { icon: ShieldCheck, title: 'Hệ sinh thái kết nối', desc: 'Sẵn sàng liên kết độc lập với NEXO ERP, VinaOffice, iMix qua API.' },
+                { icon: Headphones, title: 'Đồng hành lâu dài', desc: 'Hệ thống Ticket theo SLA và đội ngũ hỗ trợ sau nghiệm thu.' },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div key={item.title} className="flex items-start gap-3">
+                    <div className="w-9 h-9 rounded-md bg-[#EFF5FF] text-[#155EEF] flex items-center justify-center shrink-0">
+                      <Icon className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-[#101828]">{item.title}</h3>
+                      <p className="text-xs text-[#667085] mt-1 leading-relaxed">{item.desc}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+
+      case 'partner':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
+            <div className="bg-[#EFF5FF] border border-blue-200 rounded-xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              <div className="max-w-2xl">
+                <h2 className="text-2xl font-bold text-[#081B33]">{dict.sections.partnerProgram}</h2>
+                <p className="text-sm text-[#344054] mt-2">
+                  Dành cho Đại lý, Affiliate, Freelancer, Agency và nhà cung cấp công nghệ. Theo dõi link giới thiệu, khách hàng và hoa hồng minh bạch trên Partner Portal.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-3 shrink-0">
+                <Link to="/partners" className="px-5 py-2.5 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md">
+                  Đăng ký đối tác
+                </Link>
+                <Link to="/partner" className="px-5 py-2.5 text-sm font-semibold text-[#081B33] bg-white border border-[#E4E7EC] hover:border-[#155EEF] rounded-md">
+                  Vào Partner Portal
+                </Link>
+              </div>
+            </div>
+          </section>
+        );
+
+      case 'knowledge':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
+            <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+              <h2 className="text-2xl font-bold text-[#101828] tracking-tight">{dict.sections.knowledgeHub}</h2>
+              <Link to="/blog" className="text-sm font-semibold text-[#155EEF] hover:underline inline-flex items-center gap-1">
+                Đọc tất cả <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {db.blogPosts.slice(0, 3).map((post) => (
+                <Link
+                  key={post.id}
+                  to={`/blog/${post.slug}`}
+                  className="bg-white border border-[#E4E7EC] rounded-lg p-5 hover:border-[#155EEF] transition-colors"
+                >
+                  <p className="text-xs text-[#667085]">{post.category} · {post.readTime}</p>
+                  <h3 className="text-base font-semibold text-[#101828] mt-2 leading-snug">{post.title}</h3>
+                  <p className="text-xs text-[#667085] mt-2 line-clamp-2">{post.excerpt}</p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        );
+
+      case 'faq':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
+            <div className="max-w-3xl">
+              <h2 className="text-2xl font-bold text-[#101828] tracking-tight mb-6">{dict.sections.faq}</h2>
+              <div className="divide-y divide-[#E4E7EC] bg-white border border-[#E4E7EC] rounded-lg">
+                {db.faqs.slice(0, 6).map((faq) => {
+                  const isOpen = openFaqId === faq.id;
+                  return (
+                    <div key={faq.id}>
+                      <button
+                        onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
+                        className="w-full px-5 py-4 text-left flex items-center justify-between gap-4"
+                      >
+                        <span className="text-sm font-semibold text-[#101828]">{faq.question}</span>
+                        {isOpen ? <ChevronUp className="w-4 h-4 text-[#667085] shrink-0" /> : <ChevronDown className="w-4 h-4 text-[#667085] shrink-0" />}
+                      </button>
+                      {isOpen && (
+                        <div className="px-5 pb-4 text-sm text-[#344054] leading-relaxed">{faq.answer}</div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        );
+
+      case 'final_cta':
+        return (
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
+            <div className="bg-[#081B33] text-white rounded-xl p-8 sm:p-12 text-center">
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-balance max-w-2xl mx-auto">
+                {dict.sections.finalCta}
+              </h2>
+              <p className="text-sm text-slate-300 mt-3 max-w-xl mx-auto">
+                Khởi tạo phương án triển khai, xuất báo giá A4 và trải nghiệm toàn bộ Customer Portal ngay trong Demo Mode.
+              </p>
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+                <Link to="/solution-builder" className="px-5 py-3 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md">
+                  Mở Solution Builder
+                </Link>
+                <Link to="/account" className="px-5 py-3 text-sm font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-md">
+                  Trải nghiệm Customer Portal
+                </Link>
+              </div>
+            </div>
+          </section>
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  return <>{enabledSections.map((s) => renderSection(s.key))}</>;
+};

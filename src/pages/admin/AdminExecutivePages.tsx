@@ -1,0 +1,229 @@
+import React, { useMemo } from 'react';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from 'recharts';
+import { useNexoStore } from '../../stores/useNexoStore';
+import { formatDate, formatMoney } from '../../utils/format';
+import { StatusText } from '../../components/common/StatusText';
+import { ROLE_DEFINITIONS } from '../../config/roles';
+
+export const AdminExecutiveDashboard: React.FC = () => {
+  const db = useNexoStore((s) => s.db);
+  const activeRole = useNexoStore((s) => s.activeRole);
+  const canViewCost = ROLE_DEFINITIONS[activeRole].canViewCostPrice;
+
+  const metrics = useMemo(() => {
+    const paidOrders = db.orders.filter((o) => o.paymentStatus === 'paid');
+    const totalRevenue = paidOrders.reduce((s, o) => s + o.pricing.subtotalFirstPayment + o.pricing.setupFeesTotal - o.pricing.discountAmount, 0);
+    const totalCollected = paidOrders.reduce((s, o) => s + o.pricing.totalFirstPayment, 0);
+    const totalCost = paidOrders.reduce((s, o) => s + o.items.reduce((is, it) => is + it.costPrice * it.quantity, 0), 0);
+    const grossProfit = totalRevenue - totalCost;
+    const grossMargin = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
+
+    const activeSubs = db.subscriptions.filter((s) => s.subStatus === 'Active');
+    const mrr = activeSubs.reduce((s, x) => s + (x.billingCycle === 'annually' ? Math.round(x.renewalPrice / 12) : x.billingCycle === 'quarterly' ? Math.round(x.renewalPrice / 3) : x.renewalPrice), 0);
+    const arr = mrr * 12;
+    const aov = paidOrders.length > 0 ? Math.round(totalRevenue / paidOrders.length) : 0;
+    const pipelineValue = db.leads.filter((l) => l.stage !== 'Won' && l.stage !== 'Lost').reduce((s, l) => s + l.estimatedValue, 0);
+    const commissionPayable = db.commissions.filter((c) => c.commissionStatus === 'Pending' || c.commissionStatus === 'Approved' || c.commissionStatus === 'Available').reduce((s, c) => s + c.commissionAmount, 0);
+
+    // Revenue by Service Type
+    const byTypeMap = new Map<string, number>();
+    for (const o of paidOrders) {
+      for (const it of o.items) {
+        byTypeMap.set(it.serviceType, (byTypeMap.get(it.serviceType) || 0) + it.lineTotal);
+      }
+    }
+    const byCategoryData = Array.from(byTypeMap.entries())
+      .map(([name, revenue]) => ({ name, revenue }))
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 6);
+
+    // Simple bucket trend from orders grouped by month label
+    const trendMap = new Map<string, number>();
+    for (const o of paidOrders) {
+      const m = o.createdAt.slice(0, 7);
+      trendMap.set(m, (trendMap.get(m) || 0) + o.pricing.totalFirstPayment);
+    }
+    const trendData = Array.from(trendMap.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([month, revenue]) => ({ month, revenue }));
+
+    return { totalRevenue, totalCollected, grossProfit, grossMargin, mrr, arr, aov, pipelineValue, commissionPayable, activeSubsCount: activeSubs.length, paidCount: paidOrders.length, byCategoryData, trendData };
+  }, [db]);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-[#081B33] dark:text-white">Executive Dashboard (Tính trực tiếp từ dữ liệu)</h1>
+        <p className="text-xs text-[#667085] mt-1">Toàn bộ KPI được tính động từ {db.orders.length} đơn hàng, {db.subscriptions.length} thuê bao và {db.leads.length} lead (Demo Mode).</p>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { l: 'Doanh thu trước thuế (Paid)', v: formatMoney(metrics.totalRevenue), s: `${metrics.paidCount} đơn đã thu` },
+          { l: 'Tổng tiền đã thu (gồm VAT)', v: formatMoney(metrics.totalCollected), s: `AOV: ${formatMoney(metrics.aov)}` },
+          { l: 'MRR (Thuê bao Active)', v: formatMoney(metrics.mrr), s: `ARR: ${formatMoney(metrics.arr)}` },
+          { l: 'Sales Pipeline', v: formatMoney(metrics.pipelineValue), s: `${db.leads.length} tổng leads` },
+          { l: 'Lợi nhuận gộp (ước tính)', v: canViewCost ? formatMoney(metrics.grossProfit) : 'Giới hạn quyền', s: canViewCost ? `Biên gộp: ${metrics.grossMargin.toFixed(1)}%` : 'Chỉ Admin / Finance' },
+          { l: 'Thuê bao đang hoạt động', v: String(metrics.activeSubsCount), s: `/ ${db.subscriptions.length} tổng` },
+          { l: 'Hoa hồng phải trả', v: formatMoney(metrics.commissionPayable), s: `${db.partners.length} đối tác` },
+          { l: 'Ticket đang mở', v: String(db.tickets.filter((t) => t.ticketStatus !== 'Closed').length), s: `${db.projects.length} dự án` },
+        ].map((k) => (
+          <div key={k.l} className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5">
+            <p className="text-xs text-[#667085]">{k.l}</p>
+            <p className="text-lg sm:text-xl font-bold font-mono tabular-nums text-[#081B33] dark:text-white mt-1.5">{k.v}</p>
+            <p className="text-[11px] text-[#667085] mt-1">{k.s}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5">
+          <h2 className="text-sm font-bold text-[#101828] dark:text-white mb-4">Xu hướng tiền đã thu theo tháng</h2>
+          <div className="h-[260px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={metrics.trendData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E4E7EC" />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#667085' }} />
+                <YAxis tick={{ fontSize: 11, fill: '#667085' }} />
+                <Tooltip formatter={(v) => formatMoney(Number(v ?? 0))} />
+                <Area type="monotone" dataKey="revenue" stroke="#155EEF" fill="#EFF5FF" strokeWidth={2} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5">
+          <h2 className="text-sm font-bold text-[#101828] dark:text-white mb-4">Doanh thu theo loại dịch vụ</h2>
+          <div className="h-[260px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={metrics.byCategoryData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E4E7EC" />
+                <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#667085' }} />
+                <YAxis tick={{ fontSize: 11, fill: '#667085' }} />
+                <Tooltip formatter={(v) => formatMoney(Number(v ?? 0))} />
+                <Bar dataKey="revenue" fill="#00B8A9" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const AdminOrdersPage: React.FC = () => {
+  const db = useNexoStore((s) => s.db);
+  const updateOrderStatus = useNexoStore((s) => s.updateOrderStatus);
+  const addToast = useNexoStore((s) => s.addToast);
+
+  const act = (id: string, status: 'paid' | 'processing' | 'completed' | 'refunded' | 'cancelled') => {
+    const res = updateOrderStatus(id, status);
+    addToast({ type: res.ok ? 'success' : 'error', title: res.message });
+  };
+
+  return (
+    <div className="space-y-5">
+      <h1 className="text-2xl font-bold text-[#081B33] dark:text-white">Quản lý Đơn hàng ({db.orders.length})</h1>
+      <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
+        <table className="w-full text-xs border-collapse min-w-[780px]">
+          <thead>
+            <tr className="bg-[#F7F9FC] dark:bg-slate-800/60 border-b border-[#E4E7EC] dark:border-slate-700 text-left">
+              <th className="p-3 font-semibold">Mã đơn</th>
+              <th className="p-3 font-semibold">Khách hàng</th>
+              <th className="p-3 font-semibold">Ngày</th>
+              <th className="p-3 font-semibold text-right">Tổng tiền</th>
+              <th className="p-3 font-semibold">Trạng thái</th>
+              <th className="p-3 font-semibold text-right">Chuyển trạng thái</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
+            {db.orders.slice(0, 30).map((o) => (
+              <tr key={o.id}>
+                <td className="p-3 font-mono font-semibold text-[#155EEF]">{o.code}</td>
+                <td className="p-3">{o.customerName}</td>
+                <td className="p-3 font-mono">{formatDate(o.createdAt)}</td>
+                <td className="p-3 text-right font-mono tabular-nums font-semibold">{formatMoney(o.pricing.totalFirstPayment)}</td>
+                <td className="p-3"><StatusText status={o.orderStatus} /></td>
+                <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
+                  {o.orderStatus === 'pending_payment' && <button onClick={() => act(o.id, 'paid')} className="px-2 py-1 bg-[#16A34A] text-white rounded">Xác nhận thu</button>}
+                  {o.orderStatus === 'paid' && <button onClick={() => act(o.id, 'completed')} className="px-2 py-1 bg-[#155EEF] text-white rounded">Hoàn tất</button>}
+                  {(o.orderStatus === 'paid' || o.orderStatus === 'completed') && <button onClick={() => act(o.id, 'refunded')} className="px-2 py-1 border border-[#DC2626] text-[#DC2626] rounded">Hoàn tiền (đảo HH)</button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+export const AdminPartnersPage: React.FC = () => {
+  const db = useNexoStore((s) => s.db);
+  const updateCommission = useNexoStore((s) => s.updateCommissionStatus);
+  const updatePayout = useNexoStore((s) => s.updatePayoutStatus);
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold text-[#081B33] dark:text-white">Đối tác, Hoa hồng &amp; Đối soát</h1>
+
+      <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
+        <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800 font-bold text-sm">Hoa hồng cần duyệt ({db.commissions.length})</div>
+        <table className="w-full text-xs border-collapse min-w-[700px]">
+          <thead>
+            <tr className="bg-[#F7F9FC] dark:bg-slate-800/60 border-b border-[#E4E7EC] dark:border-slate-700 text-left">
+              <th className="p-3">Mã HH / Đơn</th>
+              <th className="p-3">Đối tác</th>
+              <th className="p-3 text-right">Hoa hồng</th>
+              <th className="p-3">Trạng thái</th>
+              <th className="p-3 text-right">Duyệt</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
+            {db.commissions.slice(0, 15).map((c) => (
+              <tr key={c.id}>
+                <td className="p-3 font-mono">{c.code} · {c.orderCode}</td>
+                <td className="p-3">{c.partnerName}</td>
+                <td className="p-3 text-right font-mono font-semibold">{formatMoney(c.commissionAmount)}</td>
+                <td className="p-3"><StatusText status={c.commissionStatus} /></td>
+                <td className="p-3 text-right space-x-1.5">
+                  {c.commissionStatus === 'Pending' && <button onClick={() => updateCommission(c.id, 'Approved')} className="px-2.5 py-1 bg-[#16A34A] text-white rounded">Duyệt HH</button>}
+                  {c.commissionStatus === 'Approved' && <button onClick={() => updateCommission(c.id, 'Paid')} className="px-2.5 py-1 bg-[#155EEF] text-white rounded">Đánh dấu đã trả</button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
+        <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800 font-bold text-sm">Yêu cầu đối soát ({db.payoutRequests.length})</div>
+        <table className="w-full text-xs border-collapse min-w-[600px]">
+          <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
+            {db.payoutRequests.map((p) => (
+              <tr key={p.id}>
+                <td className="p-3 font-mono font-semibold">{p.code}</td>
+                <td className="p-3">{p.partnerName}</td>
+                <td className="p-3 font-mono font-semibold">{formatMoney(p.amount)}</td>
+                <td className="p-3"><StatusText status={p.payoutStatus} /></td>
+                <td className="p-3 text-right space-x-1.5">
+                  {p.payoutStatus === 'pending' && <button onClick={() => updatePayout(p.id, 'paid')} className="px-2.5 py-1 bg-[#16A34A] text-white rounded">Xác nhận chi trả</button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};

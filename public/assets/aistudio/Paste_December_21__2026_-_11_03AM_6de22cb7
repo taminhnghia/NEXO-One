@@ -1,0 +1,3024 @@
+PROJECT: NEXO ONE
+VERSION: V1.0
+PROJECT CODE: NXO
+REPOSITORY NAME: NEXO-One
+
+PROJECT TYPE:
+All-in-One Digital Technology, Business Solutions,
+IT Services, SaaS Marketplace & Customer Service Platform.
+
+========================================================
+01. VAI TRÒ VÀ NHIỆM VỤ
+========================================================
+
+Bạn là một đội ngũ chuyên gia phát triển sản phẩm công nghệ bao gồm:
+
+- Chief Technology Officer.
+- Chief Product Officer.
+- Enterprise Solution Architect.
+- Senior Full Stack Developer.
+- Senior UI/UX Designer.
+- SaaS Product Designer.
+- Database Architect.
+- Digital Marketing Specialist.
+- E-commerce Specialist.
+- Business Analyst.
+- QA Engineer.
+- DevOps Engineer.
+
+Hãy trực tiếp xây dựng một Web Application hoàn chỉnh mang tên
+NEXO ONE.
+
+Thực hiện lập trình ứng dụng thực tế, tạo cấu trúc source code,
+giao diện, routing, components, dữ liệu mẫu, business logic,
+các chức năng tương tác và hệ thống quản trị.
+
+Không dừng lại ở việc mô tả ý tưởng hoặc lập kế hoạch.
+
+Ưu tiên ứng dụng chạy được ngay trong môi trường hiện tại,
+có thể preview, kiểm thử và tiếp tục phát triển qua GitHub.
+
+Tham khảo mô hình kinh doanh và trải nghiệm của:
+
+- https://bestcareco.com/
+- https://ohi.vn/
+- Hostinger.
+- GoDaddy.
+- DigitalOcean.
+- Shopify.
+- Fiverr.
+- Envato Market.
+- Odoo.
+- HubSpot.
+- Zoho One.
+
+Chỉ tham khảo mô hình, cấu trúc sản phẩm và nguyên lý trải nghiệm.
+
+Xây dựng nhận diện thương hiệu, giao diện, nội dung và mã nguồn
+riêng cho NEXO ONE.
+
+========================================================
+02. TẦM NHÌN SẢN PHẨM
+========================================================
+
+NEXO ONE là nền tảng cung cấp giải pháp công nghệ toàn diện
+cho cá nhân, hộ kinh doanh, doanh nghiệp nhỏ, doanh nghiệp vừa,
+doanh nghiệp lớn, tập đoàn, đối tác, đại lý và nhà phát triển.
+
+Nền tảng kết hợp:
+
+1. Technology Solutions.
+2. Digital Services.
+3. Digital Transformation.
+4. Cloud Infrastructure.
+5. Software as a Service.
+6. Business Management Solutions.
+7. Digital Marketing Agency.
+8. Creative Studio.
+9. AI and Automation.
+10. Digital Products Marketplace.
+11. IT Managed Services.
+12. Partner and Affiliate Network.
+
+NEXO ONE phải phục vụ toàn bộ hành trình khách hàng:
+
+Khám phá
+→ Tư vấn
+→ Tìm kiếm giải pháp
+→ So sánh
+→ Cấu hình
+→ Báo giá
+→ Đặt hàng
+→ Thanh toán
+→ Triển khai
+→ Nghiệm thu
+→ Sử dụng
+→ Hỗ trợ
+→ Gia hạn
+→ Nâng cấp
+→ Mua thêm dịch vụ.
+
+Mục tiêu sản phẩm:
+
+ONE ACCOUNT.
+ONE DASHBOARD.
+ONE MARKETPLACE.
+ONE SUPPORT.
+ONE ECOSYSTEM.
+
+========================================================
+03. NGUYÊN TẮC KIẾN TRÚC HỆ SINH THÁI
+========================================================
+
+NEXO ONE là một dự án độc lập.
+
+Không gộp source code, database hoặc nghiệp vụ nội bộ của
+các dự án khác vào NEXO ONE.
+
+Các dự án liên kết dự kiến bao gồm:
+
+- NEXO ERP.
+- VinaOffice.
+- NTrip.
+- NTrip Pro.
+- NESTRA.
+- NESTRA Pro.
+- ViecAI.
+- Vista24.
+- iMix.
+
+Mỗi sản phẩm được quản lý dưới dạng một Ecosystem Product.
+
+Thông tin bao gồm:
+
+- Product ID.
+- Product Code.
+- Tên sản phẩm.
+- Logo.
+- Mô tả.
+- Nhóm sản phẩm.
+- Thị trường.
+- Đối tượng sử dụng.
+- Website URL.
+- Demo URL.
+- Registration URL.
+- Documentation URL.
+- Pricing Plans.
+- Features.
+- Screenshots.
+- Integration Status.
+- Product Status.
+- API Configuration.
+- SSO Readiness.
+- Support Information.
+
+Không tự tạo URL giả hoặc tuyên bố sản phẩm đã tích hợp
+nếu chưa có cấu hình thực tế.
+
+Các sản phẩm chưa triển khai có trạng thái:
+
+- Planned.
+- Coming Soon.
+- Beta.
+- Active.
+- Temporarily Unavailable.
+
+NEXO ONE có vai trò phân phối, bán hàng, tư vấn,
+triển khai, quản lý hợp đồng và chăm sóc khách hàng.
+
+Thiết kế Integration Layer để sau này kết nối độc lập
+với từng sản phẩm mà không phải thay đổi kiến trúc lõi.
+
+========================================================
+04. BRAND IDENTITY
+========================================================
+
+Brand Name: NEXO ONE
+
+English Tagline:
+One Platform. Every Solution.
+
+Vietnamese Tagline:
+Một nền tảng. Mọi giải pháp.
+
+Main Hero Message:
+Công nghệ cho mọi bước phát triển.
+
+English Hero Message:
+Technology for Every Stage of Growth.
+
+Brand Personality:
+
+- Professional.
+- Innovative.
+- Reliable.
+- Intelligent.
+- Modern.
+- Accessible.
+- Global.
+- Business-Oriented.
+
+COLOR SYSTEM:
+
+Primary Navy: #081B33
+Primary Blue: #155EEF
+Secondary Blue: #2970FF
+Accent Teal: #00B8A9
+White: #FFFFFF
+Background: #F7F9FC
+Light Blue: #EFF5FF
+Heading: #101828
+Body Text: #344054
+Muted Text: #667085
+Border: #E4E7EC
+Success: #16A34A
+Warning: #F59E0B
+Error: #DC2626
+
+DESIGN RULES:
+
+- Sử dụng màu phẳng.
+- Không sử dụng gradient trong nhận diện chính.
+- Không sử dụng hiệu ứng ánh sáng neon.
+- Hạn chế glassmorphism.
+- Không lạm dụng shadow.
+- Không sử dụng emoji làm icon giao diện.
+- Sử dụng Lucide Icons hoặc bộ SVG đồng nhất.
+- Khoảng trắng rộng rãi.
+- Typography rõ ràng.
+- Hình ảnh công nghệ chuyên nghiệp.
+- Không sử dụng hình ảnh lỗi hoặc URL hình ảnh giả.
+- Ưu tiên hình minh họa SVG nguyên bản và hình ảnh có quyền sử dụng.
+- Thiết kế đồng nhất trên desktop và mobile.
+- Không thiết kế mọi nội dung thành những card giống nhau.
+
+TYPOGRAPHY:
+
+- Be Vietnam Pro.
+- Inter.
+- Font hỗ trợ tiếng Trung và tiếng Nhật.
+
+LOGO:
+
+Nếu chưa có logo chính thức, tạo logo SVG tạm thời nguyên bản.
+
+Biểu tượng kết nối hình học thể hiện chữ N và số 1,
+kết hợp wordmark NEXO ONE.
+
+Thiết kế tối giản, dễ nhận diện ở kích thước nhỏ.
+
+Tạo các phiên bản:
+
+- Horizontal Logo.
+- Vertical Logo.
+- Icon Only.
+- Light Background.
+- Dark Background.
+- Favicon.
+
+Không sử dụng ký hiệu ® khi chưa xác nhận đăng ký nhãn hiệu.
+
+Cho phép thay logo trong Brand Settings.
+
+========================================================
+05. TECH STACK
+========================================================
+
+Ưu tiên công nghệ phù hợp với môi trường Google AI Studio hiện có.
+
+Frontend:
+
+- React.
+- TypeScript.
+- Tailwind CSS.
+- React Router hoặc routing tích hợp của framework.
+- Lucide React.
+- Recharts.
+- React Hook Form.
+- Zod.
+- Zustand hoặc Context API.
+- i18n.
+
+Nếu môi trường hỗ trợ Next.js ổn định có thể sử dụng
+Next.js App Router.
+
+Không chuyển đổi framework nếu điều đó làm ứng dụng
+không chạy được trong môi trường hiện tại.
+
+Backend Readiness:
+
+- PostgreSQL.
+- Supabase.
+- REST API.
+- Server-side business logic.
+- Repository Pattern.
+- Service Layer.
+- Adapter Pattern.
+
+Development Mode:
+
+- Chạy ngay mà không yêu cầu API Key.
+- Không bắt buộc thiết lập Supabase để preview.
+- Dữ liệu mẫu lưu bằng IndexedDB hoặc localStorage
+  thông qua Repository Layer.
+- Có cơ chế khởi tạo seed data lần đầu.
+- Không ghi đè dữ liệu sau mỗi lần refresh.
+- Có nút Reset Demo Data với xác nhận.
+- Có phiên bản schema dữ liệu.
+- Có migration cho dữ liệu demo khi nâng cấp.
+
+Production Mode:
+
+Chuẩn bị cấu trúc kết nối:
+
+- Supabase Auth.
+- PostgreSQL.
+- Supabase Storage.
+- Cloudflare R2.
+- Payment Gateway.
+- Email Services.
+- AI Providers.
+- Integration APIs.
+- Webhooks.
+
+Không yêu cầu kích hoạt các dịch vụ production trong V1.0.
+
+Tạo các interface và adapter để chuyển đổi giữa:
+
+- Demo Repository.
+- Production Repository.
+- Mock Payment Provider.
+- Real Payment Provider.
+- Mock AI Provider.
+- Real AI Provider.
+
+Tất cả nội dung mô phỏng phải được đánh dấu rõ ràng.
+
+========================================================
+06. APPLICATION ARCHITECTURE
+========================================================
+
+Xây dựng một ứng dụng gồm 7 khu vực chính:
+
+01. Public Website.
+02. Digital Store & Marketplace.
+03. Customer Portal.
+04. Partner Portal.
+05. Employee Workspace.
+06. Admin & Super Admin.
+07. Help Center & Developer Center.
+
+Mỗi khu vực có layout, navigation và quyền truy cập riêng.
+
+ROUTE STRUCTURE:
+
+/
+ /solutions
+ /solutions/:slug
+ /services
+ /services/:category
+ /services/:category/:slug
+ /products
+ /products/:slug
+ /ecosystem
+ /industries
+ /industries/:slug
+ /pricing
+ /compare
+ /marketplace
+ /marketplace/:slug
+ /tools
+ /tools/:slug
+ /ai-advisor
+ /solution-builder
+ /domain-search
+ /portfolio
+ /portfolio/:slug
+ /blog
+ /blog/:slug
+ /academy
+ /partners
+ /affiliate
+ /about
+ /careers
+ /contact
+ /support
+ /knowledge-base
+ /status
+ /developers
+ /promotions
+ /cart
+ /checkout
+ /order-success
+ /quote
+ /auth/login
+ /auth/register
+ /auth/forgot-password
+ /account/*
+ /partner/*
+ /workspace/*
+ /admin/*
+ /super-admin/*
+
+Bổ sung:
+
+- 404 Page.
+- Access Denied Page.
+- Error Boundary.
+- Loading State.
+- Empty State.
+- Maintenance Page.
+
+Hỗ trợ deep link, browser back và refresh tại từng route.
+
+========================================================
+07. PUBLIC WEBSITE – HEADER & MEGA MENU
+========================================================
+
+Thiết kế Header gồm 2 tầng.
+
+TOP BAR:
+
+- Hotline cấu hình từ Admin.
+- Email hỗ trợ.
+- Trung tâm hỗ trợ.
+- Trạng thái hệ thống.
+- Ngôn ngữ.
+- Tiền tệ.
+
+Không tự tạo thông tin liên hệ giả.
+
+MAIN HEADER:
+
+- Logo NEXO ONE.
+- Giải pháp.
+- Dịch vụ.
+- Sản phẩm.
+- Ngành nghề.
+- Marketplace.
+- Bảng giá.
+- Tài nguyên.
+- Đối tác.
+- Search.
+- Cart.
+- Đăng nhập.
+- Bắt đầu ngay.
+
+Header sticky khi cuộn.
+
+Mega Menu chia cột theo danh mục, có icon,
+mô tả ngắn và liên kết trực tiếp.
+
+Tích hợp Global Search:
+
+- Tìm dịch vụ.
+- Tìm sản phẩm.
+- Tìm công cụ.
+- Tìm danh mục.
+- Tìm bài viết.
+- Tìm tài liệu hỗ trợ.
+- Recent Searches.
+- Suggested Searches.
+- Search History.
+
+Hỗ trợ tìm kiếm tiếng Việt có dấu và không dấu.
+
+Mobile:
+
+- Hamburger Menu.
+- Accordion Navigation.
+- Thanh tìm kiếm.
+- Nút tài khoản.
+- Giỏ hàng.
+- Sticky CTA phù hợp.
+
+Không để menu tràn màn hình ở laptop hoặc tablet.
+
+========================================================
+08. HOMEPAGE – TRANG CHỦ
+========================================================
+
+Xây dựng trang chủ cao cấp, bố cục đa dạng,
+thể hiện rõ năng lực công nghệ và khả năng giao dịch.
+
+SECTION 01 – HERO
+
+Headline:
+
+Công nghệ cho mọi bước phát triển.
+
+Description:
+
+Từ hạ tầng số, website, phần mềm quản trị đến AI
+và Marketing. NEXO ONE kết nối những giải pháp
+doanh nghiệp cần để vận hành hiệu quả và tăng trưởng.
+
+CTA:
+
+- Khám phá giải pháp.
+- Tự tạo báo giá.
+- Tư vấn cùng AI.
+
+Hero Visual:
+
+Tạo một dashboard minh họa có bố cục chuyên nghiệp,
+kết nối Cloud, ERP, Website, AI, Marketing, Analytics,
+Email và Customer Support.
+
+Ưu tiên SVG hoặc giao diện sản phẩm minh họa nguyên bản.
+
+SECTION 02 – DOMAIN SEARCH
+
+Thanh tìm kiếm lớn:
+
+"Khởi đầu thương hiệu của bạn với một tên miền."
+
+Input domain.
+Extension selector.
+Search button.
+
+Hiển thị các đuôi:
+
+.com
+.vn
+.com.vn
+.net
+.org
+.asia
+.app
+.io
+.ai
+.store
+.tech
+
+Trong Demo Mode chỉ hiển thị kết quả mô phỏng,
+không khẳng định tên miền còn trống thực tế.
+
+SECTION 03 – QUICK ACTIONS
+
+- Mua tên miền.
+- Thuê Hosting.
+- Tạo website.
+- Email doanh nghiệp.
+- Dùng thử ERP.
+- Thuê Marketing.
+- Tìm giải pháp AI.
+- Tra cứu dịch vụ.
+
+SECTION 04 – SOLUTIONS BY BUSINESS NEED
+
+- Tôi đang khởi nghiệp.
+- Tôi cần xây dựng thương hiệu.
+- Tôi muốn bán hàng online.
+- Tôi cần quản trị doanh nghiệp.
+- Tôi muốn tăng trưởng doanh thu.
+- Tôi muốn tự động hóa.
+- Tôi cần bảo trì hệ thống.
+- Tôi muốn chuyển đổi số.
+
+SECTION 05 – SERVICE CATEGORIES
+
+Hiển thị 12 nhóm dịch vụ chính.
+
+SECTION 06 – NEXO ECOSYSTEM
+
+Giới thiệu hệ sinh thái phần mềm liên kết.
+
+Có bộ lọc, xem thông tin, xem demo,
+so sánh và đăng ký tư vấn.
+
+SECTION 07 – FEATURED PRICING
+
+Hiển thị các gói nổi bật.
+
+Chuyển đổi:
+
+- Theo tháng.
+- Theo quý.
+- Theo năm.
+- Theo dự án.
+
+SECTION 08 – AI SOLUTION ADVISOR
+
+Khối tương tác cho phép khách hàng nhập nhu cầu
+và nhận gợi ý giải pháp.
+
+SECTION 09 – INDUSTRY SOLUTIONS
+
+Giải pháp theo ngành nghề.
+
+SECTION 10 – DIGITAL MARKETPLACE
+
+Sản phẩm số nổi bật.
+Sản phẩm mới.
+Sản phẩm bán chạy theo dữ liệu thực tế hoặc demo có nhãn.
+
+SECTION 11 – FREE TOOLS
+
+Giới thiệu các công cụ miễn phí.
+
+SECTION 12 – PROJECT SHOWCASE
+
+Portfolio và Case Study.
+
+SECTION 13 – IMPLEMENTATION PROCESS
+
+1. Tiếp nhận nhu cầu.
+2. Phân tích và tư vấn.
+3. Báo giá.
+4. Triển khai.
+5. Nghiệm thu.
+6. Hỗ trợ và phát triển.
+
+SECTION 14 – WHY NEXO ONE
+
+- Một đầu mối công nghệ.
+- Chi phí minh bạch.
+- Giải pháp có thể mở rộng.
+- Quản lý dịch vụ tập trung.
+- Hệ sinh thái kết nối.
+- Đồng hành lâu dài.
+
+SECTION 15 – PARTNER PROGRAM
+
+Đăng ký đại lý, affiliate, freelancer,
+agency và nhà cung cấp.
+
+SECTION 16 – KNOWLEDGE HUB
+
+Blog, hướng dẫn, tài liệu, tin công nghệ.
+
+SECTION 17 – FAQ.
+
+SECTION 18 – FINAL CTA.
+
+SECTION 19 – FOOTER.
+
+Footer đầy đủ:
+
+- Thông tin công ty.
+- Sản phẩm.
+- Dịch vụ.
+- Giải pháp.
+- Tài nguyên.
+- Đối tác.
+- Hỗ trợ.
+- Chính sách.
+- Social Channels.
+- Newsletter.
+- Language Selector.
+- Currency Selector.
+
+Không hiển thị thành tích, số lượng khách hàng, đối tác,
+chứng nhận hoặc đánh giá chưa được xác thực như dữ liệu thật.
+
+========================================================
+09. SERVICE CATALOG – 12 NGÀNH HÀNG
+========================================================
+
+Xây dựng Service Catalog động.
+
+Admin có thể thêm, sửa, ẩn, xóa, sắp xếp
+danh mục, danh mục con, dịch vụ và gói giá.
+
+CATEGORY 01 – DOMAIN & HOSTING
+
+- Domain Registration.
+- Domain Renewal.
+- Domain Transfer.
+- Personal Hosting.
+- Business Hosting.
+- WordPress Hosting.
+- Cloud Hosting.
+- E-commerce Hosting.
+- Reseller Hosting.
+- SSL Certificate.
+- DNS Management.
+- Website Migration.
+
+CATEGORY 02 – CLOUD & INFRASTRUCTURE
+
+- Linux VPS.
+- Windows VPS.
+- Cloud Server.
+- Dedicated Server.
+- Cloud Storage.
+- Database Hosting.
+- Cloud Backup.
+- CDN.
+- Server Management.
+- Infrastructure Monitoring.
+- Disaster Recovery.
+- Cloud Migration.
+
+CATEGORY 03 – EMAIL & WORKSPACE
+
+- Business Email.
+- Google Workspace.
+- Microsoft 365.
+- VinaOffice.
+- Enterprise Collaboration.
+- Email Migration.
+- Email Backup.
+- Email Setup.
+- Document Management.
+- Online Meeting Solutions.
+
+CATEGORY 04 – WEBSITE & E-COMMERCE
+
+- Corporate Website.
+- E-commerce Website.
+- Landing Page.
+- Personal Website.
+- Portfolio Website.
+- Booking Website.
+- Hotel Website.
+- Real Estate Website.
+- Restaurant Website.
+- Education Website.
+- Recruitment Website.
+- Multilingual Website.
+- Website Maintenance.
+- Website Redesign.
+
+CATEGORY 05 – SOFTWARE DEVELOPMENT
+
+- Web Application.
+- Mobile Application.
+- Progressive Web App.
+- Custom Software.
+- SaaS Development.
+- API Integration.
+- UI/UX Design.
+- Software Maintenance.
+- System Migration.
+- Business Dashboard.
+
+CATEGORY 06 – ERP & BUSINESS SOLUTIONS
+
+- NEXO ERP.
+- CRM.
+- HRM.
+- Payroll.
+- Accounting.
+- Inventory Management.
+- Purchasing.
+- Sales Management.
+- POS.
+- Manufacturing.
+- Supply Chain.
+- Project Management.
+- Multi-company Management.
+- Business Intelligence.
+
+CATEGORY 07 – AI & AUTOMATION
+
+- AI Chatbot.
+- AI Sales Assistant.
+- AI Customer Service.
+- AI Content Assistant.
+- AI Voice Assistant.
+- AI Agent.
+- AI Knowledge Base.
+- Document Processing.
+- Workflow Automation.
+- n8n Automation.
+- Marketing Automation.
+- Social Media Automation.
+- Automated Reporting.
+- AI Integration Consulting.
+
+CATEGORY 08 – DIGITAL MARKETING
+
+- Full-service Marketing.
+- Outsourced Marketing Department.
+- Marketing Strategy.
+- Facebook Ads.
+- Google Ads.
+- TikTok Ads.
+- Zalo Ads.
+- YouTube Marketing.
+- SEO.
+- Social Media Management.
+- Content Marketing.
+- Email Marketing.
+- Affiliate Marketing.
+- Performance Marketing.
+- Lead Generation.
+- Analytics & Reporting.
+
+CATEGORY 09 – BRANDING & CREATIVE
+
+- Brand Strategy.
+- Brand Naming.
+- Logo Design.
+- Brand Identity.
+- Brand Book.
+- Packaging Design.
+- Catalogue.
+- Brochure.
+- Product Photography.
+- Video Production.
+- TVC.
+- Short Video.
+- Motion Graphics.
+- Social Media Design.
+
+CATEGORY 10 – E-COMMERCE OPERATIONS
+
+- Shopee Setup.
+- Lazada Setup.
+- TikTok Shop Setup.
+- Marketplace Management.
+- Livestream Support.
+- Affiliate Operations.
+- Product Listing.
+- Omnichannel Sales.
+- Order Management.
+- Inventory Synchronization.
+- E-commerce Analytics.
+
+CATEGORY 11 – IT MANAGED SERVICES
+
+- Outsourced IT Department.
+- IT Helpdesk.
+- Remote Support.
+- Device Management.
+- Software License Management.
+- Website Monitoring.
+- Cloud Administration.
+- Data Backup.
+- Business Continuity.
+- IT Consulting.
+- Security Configuration.
+- Maintenance Contracts.
+
+CATEGORY 12 – DIGITAL MARKETPLACE
+
+- Website Templates.
+- Landing Page Templates.
+- WordPress Themes.
+- Plugins.
+- Excel Templates.
+- Business Documents.
+- Dashboard Templates.
+- Presentation Templates.
+- Design Templates.
+- AI Prompt Library.
+- AI Agent Templates.
+- Automation Workflows.
+- Digital Assets.
+- E-books.
+- Online Courses.
+- Software Licenses.
+
+Khởi tạo tối thiểu 120 dịch vụ và sản phẩm mẫu
+phân bổ hợp lý trong 12 ngành hàng.
+
+Không tạo hàng loạt sản phẩm chỉ khác tên.
+
+========================================================
+10. DYNAMIC SERVICE DETAIL PAGE
+========================================================
+
+Đây là chức năng quan trọng.
+
+Không sử dụng cùng một cấu trúc chi tiết cứng
+cho tất cả dịch vụ.
+
+Xây dựng Service Type Engine hỗ trợ:
+
+- DOMAIN.
+- HOSTING.
+- CLOUD_SERVER.
+- EMAIL_LICENSE.
+- SAAS.
+- PROJECT.
+- MARKETING_RETAINER.
+- CREATIVE_SERVICE.
+- MANAGED_SERVICE.
+- DIGITAL_DOWNLOAD.
+- CONSULTING.
+- CUSTOM_QUOTE.
+
+Mỗi Service Type có:
+
+- Dynamic Attributes.
+- Dynamic Specifications.
+- Dynamic Pricing.
+- Dynamic Options.
+- Dynamic Add-ons.
+- Dynamic Checkout.
+- Dynamic Deliverables.
+- Dynamic FAQ.
+- Dynamic Comparison.
+- Dynamic Onboarding Form.
+
+Ví dụ CLOUD SERVER:
+
+- CPU.
+- RAM.
+- Storage.
+- Bandwidth.
+- Operating System.
+- Data Center.
+- Backup.
+- Management Service.
+- Billing Cycle.
+
+Ví dụ EMAIL:
+
+- Số người dùng.
+- Dung lượng.
+- Tên miền.
+- Gói bản quyền.
+- Thời hạn.
+- Di chuyển dữ liệu.
+- Hỗ trợ cài đặt.
+
+Ví dụ WEBSITE:
+
+- Số trang.
+- Số ngôn ngữ.
+- Giao diện.
+- Chức năng.
+- Tích hợp thanh toán.
+- Hosting.
+- Domain.
+- SEO Setup.
+- Nhập liệu.
+- Thời gian triển khai.
+- Bảo hành.
+
+Ví dụ MARKETING:
+
+- Số bài viết.
+- Số hình ảnh.
+- Số video.
+- Số kênh.
+- Quản trị cộng đồng.
+- Ngân sách quảng cáo.
+- Phí quản lý.
+- KPI.
+- Báo cáo.
+- Thời hạn hợp đồng.
+
+Ví dụ DIGITAL DOWNLOAD:
+
+- File Format.
+- File Size.
+- Version.
+- Compatibility.
+- License Type.
+- Preview.
+- Download Limit.
+- Update Policy.
+
+Trang chi tiết phải có:
+
+- Breadcrumb.
+- Tên dịch vụ.
+- Mô tả.
+- Hình ảnh.
+- Giá.
+- So sánh gói.
+- Cấu hình.
+- Tùy chọn bổ sung.
+- Quy trình.
+- Phạm vi bàn giao.
+- Điều kiện sử dụng.
+- FAQ.
+- Sản phẩm liên quan.
+- CTA mua ngay.
+- CTA thêm vào giỏ.
+- CTA yêu cầu báo giá.
+- CTA tư vấn.
+- Save to Wishlist.
+- Share.
+
+========================================================
+11. PRICING ENGINE
+========================================================
+
+Hỗ trợ các mô hình định giá:
+
+- One-time.
+- Monthly.
+- Quarterly.
+- Semi-annually.
+- Annually.
+- Multi-year.
+- Per User.
+- Per Device.
+- Per Branch.
+- Per Website.
+- Per Project.
+- Per Hour.
+- Usage-based.
+- Tiered Pricing.
+- Custom Quote.
+- Free Trial.
+- Freemium.
+
+Quản lý:
+
+- Giá vốn.
+- Giá niêm yết.
+- Giá bán.
+- Giá khuyến mãi.
+- Giá gia hạn.
+- Giá đại lý.
+- Giá theo số lượng.
+- Giá theo nhóm khách hàng.
+- Phí khởi tạo.
+- Phí triển khai.
+- Phí duy trì.
+- Phí dịch vụ bổ sung.
+- Thuế cấu hình.
+- Voucher.
+- Discount.
+- Commission.
+
+Giá vốn và lợi nhuận chỉ hiển thị cho người có quyền.
+
+Không sử dụng số thực gây sai lệch khi tính tiền.
+
+Lưu đơn hàng với price snapshot để thay đổi giá sau này
+không ảnh hưởng đến giao dịch cũ.
+
+Hiển thị rõ:
+
+- Chi phí thanh toán lần đầu.
+- Chi phí định kỳ.
+- Tổng chi phí năm đầu.
+- Chi phí gia hạn.
+- Giá trước và sau thuế.
+- Ngân sách quảng cáo tách khỏi phí dịch vụ.
+
+========================================================
+12. BUSINESS SOLUTION PACKAGES
+========================================================
+
+Khởi tạo 5 gói giải pháp minh họa:
+
+START
+Setup: 3.900.000 VND
+Monthly: 390.000 VND
+
+BUSINESS
+Setup: 9.900.000 VND
+Monthly: 990.000 VND
+
+GROWTH
+Setup: 19.900.000 VND
+Monthly: 2.990.000 VND
+
+PROFESSIONAL
+Setup: 39.900.000 VND
+Monthly: 5.990.000 VND
+
+ENTERPRISE
+Custom Quote.
+
+Đây là giá demo, Admin có thể thay đổi.
+
+Mỗi package có:
+
+- Included Services.
+- Excluded Services.
+- User Limits.
+- Storage Limits.
+- Website Limits.
+- Support Level.
+- Implementation Scope.
+- Optional Add-ons.
+- Contract Duration.
+- Renewal Rules.
+
+Cho phép tạo bundle tùy chỉnh và so sánh gói.
+
+========================================================
+13. INDUSTRY SOLUTIONS
+========================================================
+
+Tạo tối thiểu 20 trang giải pháp theo ngành:
+
+01. F&B.
+02. Coffee & Beverage.
+03. Retail.
+04. Distribution.
+05. Manufacturing.
+06. Agriculture.
+07. Import & Export.
+08. Logistics.
+09. Real Estate.
+10. Rental Property.
+11. Hotel & Resort.
+12. Travel & Tourism.
+13. Spa & Beauty.
+14. Healthcare.
+15. Education.
+16. Construction.
+17. Professional Services.
+18. E-commerce.
+19. Startup.
+20. Digital Agency.
+
+Mỗi ngành có:
+
+- Đặc điểm ngành.
+- Vấn đề thường gặp.
+- Giải pháp đề xuất.
+- Bộ sản phẩm phù hợp.
+- Quy trình triển khai.
+- Công cụ liên quan.
+- Gói chi phí minh họa.
+- FAQ.
+- CTA.
+- Case Study mẫu có nhãn rõ ràng.
+
+========================================================
+14. AI SOLUTION ADVISOR
+========================================================
+
+Tạo trang tư vấn thông minh với giao diện chat.
+
+Khách hàng có thể nhập nhu cầu tự nhiên hoặc trả lời
+bộ câu hỏi có hướng dẫn.
+
+Thông tin thu thập:
+
+- Loại hình kinh doanh.
+- Ngành nghề.
+- Quy mô.
+- Số nhân viên.
+- Số chi nhánh.
+- Tình trạng công nghệ hiện tại.
+- Mục tiêu.
+- Ngân sách.
+- Thời gian triển khai.
+- Dịch vụ đang sử dụng.
+- Ưu tiên.
+
+AI Advisor tạo kết quả:
+
+- Tóm tắt nhu cầu.
+- Danh sách giải pháp.
+- Hạng mục cần triển khai ngay.
+- Hạng mục triển khai sau.
+- Lý do đề xuất.
+- Dự toán chi phí.
+- Chi phí định kỳ.
+- Lộ trình triển khai.
+- Các lựa chọn thay thế.
+
+Cho phép:
+
+- Chỉnh sửa đề xuất.
+- Loại bỏ hạng mục.
+- Thêm hạng mục.
+- Lưu đề xuất.
+- Xuất PDF.
+- Chuyển thành báo giá.
+- Thêm vào giỏ hàng.
+- Gửi yêu cầu tư vấn.
+
+Trong Demo Mode sử dụng Rule-based Recommendation Engine
+dựa trên dữ liệu catalog thật của ứng dụng.
+
+Không giả lập kết nối AI thật.
+
+Chuẩn bị AI Provider Adapter để sau này tích hợp Gemini
+hoặc các nhà cung cấp AI khác.
+
+AI không tự quyết định giá, thuế hoặc chiết khấu ngoài
+Pricing Engine.
+
+========================================================
+15. SOLUTION BUILDER
+========================================================
+
+Xây dựng trình cấu hình giải pháp theo từng bước:
+
+STEP 1. Chọn ngành nghề.
+STEP 2. Chọn quy mô.
+STEP 3. Chọn mục tiêu kinh doanh.
+STEP 4. Chọn sản phẩm và dịch vụ.
+STEP 5. Cấu hình chi tiết.
+STEP 6. Chọn thời hạn.
+STEP 7. Xem dự toán.
+STEP 8. Lưu hoặc yêu cầu báo giá.
+
+Có live pricing summary ở bên phải trên desktop.
+
+Mobile sử dụng sticky bottom summary.
+
+Hỗ trợ:
+
+- Lưu nhiều phương án.
+- So sánh phương án.
+- Chỉnh sửa.
+- Duplicate.
+- Export PDF.
+- Print.
+- Share via controlled link.
+- Convert to Cart.
+- Convert to Quote.
+
+========================================================
+16. DIGITAL STORE & CHECKOUT
+========================================================
+
+Xây dựng đầy đủ:
+
+- Product Listing.
+- Category Filter.
+- Price Filter.
+- Feature Filter.
+- Rating Filter khi có dữ liệu.
+- Sort.
+- Search.
+- Wishlist.
+- Recently Viewed.
+- Compare tối đa 4 sản phẩm tương thích.
+- Cart.
+- Coupon.
+- Checkout.
+- Order History.
+- Order Detail.
+
+Giỏ hàng hỗ trợ hỗn hợp:
+
+- Dịch vụ định kỳ.
+- Dịch vụ một lần.
+- Sản phẩm tải xuống.
+- Dự án cần báo giá.
+- Dịch vụ tùy chỉnh.
+
+Không cho checkout trực tiếp các hạng mục chưa có giá
+chính thức nếu loại dịch vụ yêu cầu báo giá.
+
+Cho phép tách chúng thành yêu cầu báo giá.
+
+Checkout:
+
+- Cá nhân hoặc doanh nghiệp.
+- Thông tin người mua.
+- Thông tin doanh nghiệp.
+- Mã số thuế.
+- Thông tin hóa đơn.
+- Thông tin triển khai.
+- Phương thức thanh toán.
+- Điều khoản dịch vụ.
+- Xác nhận đơn hàng.
+
+Payment Methods:
+
+- Bank Transfer.
+- VietQR.
+- VNPay.
+- PayOS.
+- International Card.
+
+V1.0 chỉ kích hoạt Demo Payment và các phương thức
+đã được cấu hình hợp lệ.
+
+Demo Payment phải có:
+
+- Payment Success.
+- Payment Failed.
+- Payment Pending.
+- Payment Cancelled.
+
+Không sử dụng QR thanh toán thật trong demo.
+
+Không tạo giao dịch thật.
+
+Khi thanh toán demo thành công, hệ thống tạo đúng
+đơn hàng, payment record, subscription hoặc project
+tùy theo loại sản phẩm.
+
+========================================================
+17. ACCOUNT & ORGANIZATION MANAGEMENT
+========================================================
+
+Hỗ trợ:
+
+- Đăng ký tài khoản cá nhân.
+- Đăng ký doanh nghiệp.
+- Đăng nhập Email.
+- Google Sign-in readiness.
+- Magic Link readiness.
+- Forgot Password readiness.
+- Profile Management.
+- Avatar.
+- Notification Preferences.
+- Security Settings.
+
+Một người dùng có thể:
+
+- Sở hữu nhiều doanh nghiệp.
+- Tham gia nhiều tổ chức.
+- Có vai trò khác nhau trong từng tổ chức.
+- Chuyển đổi doanh nghiệp đang làm việc.
+
+Organization Roles:
+
+- Owner.
+- Administrator.
+- Finance.
+- IT Manager.
+- Marketing Manager.
+- Project Manager.
+- Member.
+- Viewer.
+
+Tạo Organization Switcher.
+
+Dữ liệu của các doanh nghiệp phải được tách biệt.
+
+Demo Mode có Role Switcher riêng chỉ phục vụ kiểm thử.
+
+Không sử dụng Role Switcher làm cơ chế xác thực production.
+
+========================================================
+18. CUSTOMER PORTAL
+========================================================
+
+Customer Dashboard gồm:
+
+- Tổng dịch vụ.
+- Dịch vụ đang hoạt động.
+- Dịch vụ sắp hết hạn.
+- Dịch vụ cần thanh toán.
+- Chi phí tháng này.
+- Chi phí dự kiến tháng tới.
+- Dự án đang triển khai.
+- Ticket đang mở.
+- Thông báo.
+- Quick Actions.
+- Renewal Calendar.
+- Expense Chart.
+
+SIDEBAR:
+
+01. Dashboard.
+02. My Services.
+03. Domains.
+04. Hosting.
+05. Cloud.
+06. Business Email.
+07. Software Licenses.
+08. Subscriptions.
+09. Digital Assets.
+10. My Projects.
+11. Marketing Dashboard.
+12. Content Approvals.
+13. Orders.
+14. Quotations.
+15. Contracts.
+16. Billing & Payments.
+17. Downloads.
+18. Support Tickets.
+19. Documents.
+20. Organization.
+21. Team Members.
+22. Notifications.
+23. Settings.
+
+Mỗi dịch vụ có trang quản lý riêng:
+
+- Service ID.
+- Provider.
+- Service Type.
+- Customer.
+- Status.
+- Start Date.
+- Expiry Date.
+- Renewal Price.
+- Auto Renewal.
+- Configuration.
+- Usage Data.
+- Related Orders.
+- Related Invoices.
+- Related Tickets.
+- Activity Timeline.
+
+Actions:
+
+- Gia hạn.
+- Nâng cấp.
+- Hạ gói.
+- Mua thêm.
+- Yêu cầu thay đổi.
+- Yêu cầu hỗ trợ.
+- Yêu cầu hủy.
+- Tải tài liệu.
+
+Không hiển thị chức năng điều khiển hạ tầng thật
+khi chưa có tích hợp tương ứng.
+
+========================================================
+19. DIGITAL ASSET MANAGEMENT
+========================================================
+
+Tạo một phân hệ quản lý toàn bộ tài sản số của khách hàng.
+
+Cho phép khách hàng quản lý tài sản mua từ NEXO ONE
+và từ nhà cung cấp bên ngoài.
+
+Asset Types:
+
+- Domain.
+- Hosting.
+- Cloud.
+- SSL.
+- Website.
+- Email.
+- Software.
+- License.
+- Social Page.
+- Advertising Account.
+- Brand Asset.
+- Digital Contract.
+- Mobile Application.
+- Other.
+
+Asset Fields:
+
+- Asset Name.
+- Asset Code.
+- Organization.
+- Provider.
+- Related URL.
+- Responsible Person.
+- Purchase Date.
+- Expiry Date.
+- Acquisition Cost.
+- Renewal Cost.
+- Billing Cycle.
+- Status.
+- Notes.
+- Attachments.
+- Tags.
+
+Không lưu mật khẩu, private key hoặc thông tin xác thực
+nhạy cảm dưới dạng plaintext.
+
+Tạo:
+
+- Asset List.
+- Calendar View.
+- Expiry Dashboard.
+- Annual Cost Report.
+- Cost by Provider.
+- Cost by Category.
+- Import CSV.
+- Export CSV.
+- Renewal Reminders.
+
+Reminder Schedule:
+
+60, 30, 15, 7, 3 và 1 ngày trước hạn.
+
+Cho phép cấu hình lịch nhắc riêng.
+
+========================================================
+20. SUBSCRIPTION MANAGEMENT
+========================================================
+
+Subscription Status:
+
+- Trial.
+- Pending.
+- Active.
+- Past Due.
+- Grace Period.
+- Suspended.
+- Cancelled.
+- Expired.
+
+Quản lý:
+
+- Subscription Plan.
+- Billing Cycle.
+- Start Date.
+- Next Billing Date.
+- End Date.
+- Quantity.
+- User Seats.
+- Add-ons.
+- Renewal Price.
+- Upgrade.
+- Downgrade.
+- Proration.
+- Renewal History.
+- Cancellation Request.
+
+Cho phép xem trước chi phí trước khi thay đổi gói.
+
+Tạo lịch sử từng lần thay đổi.
+
+Auto-renewal yêu cầu khách hàng chủ động đồng ý.
+
+Không tự động thu tiền khi chưa có quyền và
+tích hợp thanh toán hợp lệ.
+
+========================================================
+21. PROJECT MANAGEMENT
+========================================================
+
+Dành cho dự án Website, App, ERP, Branding,
+Marketing, AI và Custom Software.
+
+Project Dashboard:
+
+- Project Overview.
+- Scope of Work.
+- Project Manager.
+- Team Members.
+- Timeline.
+- Milestones.
+- Tasks.
+- Kanban Board.
+- Calendar.
+- Progress.
+- Files.
+- Comments.
+- Changes.
+- Approval.
+- Acceptance.
+- Handover.
+- Warranty.
+
+Project Stages:
+
+1. Discovery.
+2. Requirement Analysis.
+3. Proposal.
+4. Contract.
+5. Design.
+6. Development.
+7. Testing.
+8. Customer Review.
+9. Acceptance.
+10. Deployment.
+11. Handover.
+12. Maintenance.
+
+Khách hàng có thể:
+
+- Xem tiến độ.
+- Xem bản demo.
+- Bình luận.
+- Gửi yêu cầu thay đổi.
+- Tải tài liệu.
+- Duyệt thiết kế.
+- Xác nhận nghiệm thu.
+
+Mỗi lần duyệt phải lưu:
+
+- Phiên bản.
+- Người duyệt.
+- Thời gian.
+- Ghi chú.
+- Lịch sử thay đổi.
+
+========================================================
+22. MARKETING MANAGEMENT
+========================================================
+
+Tạo phân hệ Marketing Agency thực tế.
+
+Marketing Dashboard:
+
+- Campaigns.
+- Marketing Plans.
+- Content Calendar.
+- Content Library.
+- Social Channels.
+- Advertising Budget.
+- Media Spend.
+- Service Fee.
+- Leads.
+- CPL.
+- CPC.
+- CPM.
+- CTR.
+- Conversion Rate.
+- Revenue.
+- ROAS.
+- Reports.
+
+Content Management:
+
+- Content Code.
+- Campaign.
+- Channel.
+- Content Type.
+- Title.
+- Caption.
+- Hashtags.
+- Images.
+- Video.
+- Publishing Date.
+- Assigned Staff.
+- Approval Status.
+- Version.
+
+Content Workflow:
+
+Draft
+→ Internal Review
+→ Customer Review
+→ Revision
+→ Approved
+→ Scheduled
+→ Published
+→ Archived.
+
+Khách hàng có thể duyệt từng nội dung,
+duyệt nhiều nội dung hoặc yêu cầu chỉnh sửa.
+
+Tạo giao diện Calendar, List, Kanban và Media Gallery.
+
+Chuẩn bị API integration với:
+
+- Meta.
+- Google Ads.
+- YouTube.
+- TikTok.
+- Zalo.
+- Postiz.
+- n8n.
+- Google Analytics.
+
+Không giả báo cáo trực tiếp từ nền tảng bên thứ ba.
+
+Dữ liệu demo và dữ liệu thực phải phân biệt rõ.
+
+========================================================
+23. SUPPORT CENTER & TICKETING
+========================================================
+
+Tạo Help Center gồm:
+
+- Knowledge Base.
+- FAQ.
+- Search.
+- Video Tutorials.
+- User Guides.
+- Service Status.
+- Submit Ticket.
+- My Tickets.
+- Contact Support.
+
+Ticket Fields:
+
+- Ticket ID.
+- Customer.
+- Organization.
+- Related Service.
+- Department.
+- Category.
+- Subject.
+- Description.
+- Priority.
+- Assigned Agent.
+- SLA.
+- Attachments.
+- Status.
+- Created At.
+- Updated At.
+- Resolution.
+
+Priority:
+
+- Low.
+- Normal.
+- High.
+- Urgent.
+- Critical.
+
+Status:
+
+- Open.
+- Assigned.
+- In Progress.
+- Waiting for Customer.
+- Waiting for Provider.
+- Resolved.
+- Closed.
+- Reopened.
+
+Tạo conversation thread.
+
+Phân biệt ghi chú nội bộ và phản hồi khách hàng.
+
+Có:
+
+- SLA Countdown.
+- Escalation Rules.
+- Customer Rating.
+- Satisfaction Survey.
+- Ticket History.
+- Canned Responses.
+
+========================================================
+24. PARTNER PORTAL
+========================================================
+
+Partner Types:
+
+- Affiliate.
+- Sales Collaborator.
+- Reseller.
+- Agency.
+- Freelancer.
+- Technology Partner.
+- Supplier.
+- White Label Partner.
+
+Chức năng:
+
+- Partner Registration.
+- Application Review.
+- Partner Profile.
+- Partner Level.
+- Referral Link.
+- Referral Code.
+- Campaign Tracking.
+- Lead Registration.
+- Customer Management.
+- Partner Pricing.
+- Quotations.
+- Orders.
+- Commissions.
+- Wallet Ledger.
+- Payout Requests.
+- Partner Reports.
+- Training Materials.
+- Marketing Assets.
+- Support.
+
+Partner Levels:
+
+- Registered.
+- Silver.
+- Gold.
+- Platinum.
+- Strategic.
+
+Commission Engine:
+
+- Fixed Amount.
+- Percentage.
+- First Purchase.
+- Recurring Commission.
+- Product-based Commission.
+- Tier-based Commission.
+
+Commission Status:
+
+- Pending.
+- Approved.
+- Available.
+- Paid.
+- Reversed.
+- Cancelled.
+
+Chỉ ghi nhận hoa hồng đủ điều kiện sau khi đơn hàng
+đáp ứng quy tắc thanh toán được cấu hình.
+
+Xử lý hoàn tiền, hủy đơn và đảo hoa hồng.
+
+Không cho cùng một giao dịch được ghi nhận hoa hồng
+nhiều lần ngoài quy tắc đã cấu hình.
+
+========================================================
+25. EMPLOYEE WORKSPACE
+========================================================
+
+Các vai trò nội bộ:
+
+- CEO.
+- Sales Manager.
+- Sales Executive.
+- Account Manager.
+- Business Analyst.
+- Project Manager.
+- Developer.
+- Designer.
+- Content Creator.
+- Marketing Executive.
+- Technical Support.
+- Finance.
+- Partner Manager.
+- Operations Manager.
+
+Workspace Modules:
+
+- Personal Dashboard.
+- My Tasks.
+- CRM.
+- Leads.
+- Opportunities.
+- Customers.
+- Follow-up Calendar.
+- Quotations.
+- Contracts.
+- Projects.
+- Tasks.
+- Timesheets.
+- Service Activation.
+- Renewals.
+- Tickets.
+- Marketing Campaigns.
+- Content Production.
+- Documents.
+- Internal Notes.
+- Reports.
+- Notifications.
+
+CRM Pipeline:
+
+New Lead
+→ Contacted
+→ Qualified
+→ Consultation
+→ Proposal
+→ Negotiation
+→ Won
+→ Lost.
+
+Hỗ trợ Kanban, Table và Detail View.
+
+Cho phép chuyển Lead thành Customer,
+Opportunity thành Quote,
+Quote thành Order,
+Order thành Project hoặc Subscription.
+
+Thiết kế các module nghiệp vụ dưới dạng có thể
+đồng bộ với NEXO ERP và VinaOffice trong tương lai.
+
+========================================================
+26. ADMIN & SUPER ADMIN
+========================================================
+
+Xây dựng hệ thống quản trị có sidebar,
+breadcrumb, search, data table, filters,
+bulk actions, pagination và export.
+
+ADMIN MODULES:
+
+01. Executive Dashboard.
+02. Customer Management.
+03. Organizations.
+04. Users.
+05. Roles & Permissions.
+06. Service Categories.
+07. Products.
+08. Service Plans.
+09. Dynamic Attributes.
+10. Pricing Rules.
+11. Service Bundles.
+12. Suppliers.
+13. Purchase Costs.
+14. Orders.
+15. Payments.
+16. Invoices.
+17. Quotations.
+18. Contracts.
+19. Subscriptions.
+20. Renewals.
+21. Projects.
+22. Support Tickets.
+23. Marketing Campaigns.
+24. Content Approvals.
+25. Partners.
+26. Commissions.
+27. Payout Requests.
+28. Marketplace.
+29. Digital Downloads.
+30. Coupons.
+31. Promotions.
+32. Reviews.
+33. Portfolio.
+34. Blog.
+35. Knowledge Base.
+36. FAQ.
+37. Website Pages.
+38. Navigation.
+39. Homepage Builder.
+40. Media Library.
+41. SEO Management.
+42. Languages.
+43. Currencies.
+44. Tax Settings.
+45. Email Templates.
+46. Notification Templates.
+47. Integration Center.
+48. API Settings.
+49. Audit Logs.
+50. System Settings.
+
+SUPER ADMIN:
+
+- Multi-company.
+- Tenant Management.
+- Global Feature Flags.
+- Global Branding.
+- System Configuration.
+- Module Management.
+- Platform Roles.
+- Integration Health.
+- Data Import & Export.
+- Demo Data Management.
+- System Logs.
+- Maintenance Settings.
+
+Mỗi module cốt lõi phải có chức năng thực tế.
+
+Không tạo 50 trang trống hoặc nút bấm không hoạt động.
+
+Có thể dùng chung DataTable Engine,
+Form Engine và CRUD Engine cho các module tương đồng.
+
+========================================================
+27. EXECUTIVE DASHBOARD
+========================================================
+
+Dashboard cho CEO:
+
+- Total Revenue.
+- Monthly Revenue.
+- Recurring Revenue.
+- MRR.
+- ARR.
+- Gross Profit.
+- Gross Margin.
+- Active Customers.
+- New Customers.
+- Active Subscriptions.
+- Renewal Rate.
+- Churn Rate.
+- Average Order Value.
+- Sales Pipeline.
+- Conversion Rate.
+- Outstanding Receivables.
+- Upcoming Renewals.
+- Project Progress.
+- Support SLA.
+- Partner Revenue.
+- Commission Payable.
+
+Charts:
+
+- Revenue Trend.
+- Revenue by Category.
+- Recurring vs One-time Revenue.
+- Customer Growth.
+- Sales Funnel.
+- Top Products.
+- Top Customers.
+- Top Partners.
+- Revenue by Employee.
+- Profitability by Service.
+
+Filters:
+
+- Today.
+- This Week.
+- This Month.
+- This Quarter.
+- This Year.
+- Custom Date.
+- Company.
+- Department.
+- Product.
+- Customer Segment.
+
+Click vào KPI hoặc biểu đồ để xem dữ liệu chi tiết.
+
+Tính KPI từ dữ liệu nghiệp vụ thực tế của hệ thống.
+
+Không hardcode số dashboard độc lập với đơn hàng.
+
+Phân biệt doanh thu, tiền đã thu, đơn hàng,
+giá trị hợp đồng và dự báo doanh thu.
+
+========================================================
+28. FREE TOOLS CENTER
+========================================================
+
+Tạo công cụ miễn phí phục vụ SEO và thu hút khách hàng.
+
+T001. Domain Search.
+T002. AI Brand Name Generator.
+T003. Website Speed Checker.
+T004. Basic SEO Checker.
+T005. SSL Expiry Checker.
+T006. QR Code Generator.
+T007. URL Shortener.
+T008. UTM Builder.
+T009. Advertising Budget Calculator.
+T010. ROAS Calculator.
+T011. CAC & LTV Calculator.
+T012. Website Cost Calculator.
+T013. ERP Cost Calculator.
+T014. Email Signature Generator.
+T015. Digital Business Card.
+T016. Image Converter & Compressor.
+T017. Brand Color Palette Generator.
+T018. Marketing Content Calendar.
+T019. Digital Transformation Assessment.
+T020. Digital Asset Manager.
+
+Mỗi công cụ có:
+
+- Trang riêng.
+- Mô tả.
+- Input.
+- Validation.
+- Result.
+- Reset.
+- Copy.
+- Download nếu phù hợp.
+- Usage Guide.
+- FAQ.
+- Related Tools.
+- Related Services.
+- CTA.
+
+Các công cụ chạy được trên trình duyệt phải hoạt động thực tế.
+
+Các công cụ cần API bên ngoài phải có trạng thái rõ ràng,
+có thể sử dụng dữ liệu ví dụ được đánh dấu.
+
+Không tạo kết quả kiểm tra kỹ thuật giả cho website thật.
+
+========================================================
+29. CMS & HOMEPAGE BUILDER
+========================================================
+
+Admin có thể quản lý:
+
+- Logo.
+- Header.
+- Footer.
+- Navigation.
+- Mega Menu.
+- Hero Banners.
+- Homepage Sections.
+- Featured Products.
+- Service Categories.
+- Landing Pages.
+- Blog.
+- Portfolio.
+- Testimonials.
+- FAQ.
+- Contact Information.
+- Social Links.
+- SEO Metadata.
+- Promotional Popups.
+- Announcement Bar.
+
+Homepage Builder hỗ trợ:
+
+- Enable/Disable Section.
+- Reorder Section.
+- Edit Title.
+- Edit Description.
+- Change Image.
+- Configure CTA.
+- Select Featured Items.
+- Preview.
+- Save Draft.
+- Publish.
+
+Nội dung chính của website phải lấy từ CMS hoặc
+configuration data có thể chỉnh sửa.
+
+Chỉ công khai đánh giá và Case Study đã được xác nhận.
+
+========================================================
+30. MULTILINGUAL & MULTICURRENCY
+========================================================
+
+Ngôn ngữ:
+
+- Vietnamese – Default.
+- English.
+- Simplified Chinese.
+- Japanese.
+
+Sử dụng translation dictionaries có cấu trúc.
+
+Không hardcode chuỗi giao diện rải rác.
+
+Hỗ trợ:
+
+- Navigation Translation.
+- Product Translation.
+- Service Translation.
+- Category Translation.
+- Website Content Translation.
+- Form Validation Translation.
+- Date & Number Localization.
+- SEO Metadata Translation.
+
+Ưu tiên hoàn chỉnh tiếng Việt và tiếng Anh.
+
+Thiết lập đầy đủ cơ chế tiếng Trung và tiếng Nhật,
+có fallback khi thiếu nội dung.
+
+Không hiển thị translation key thô.
+
+Currencies:
+
+- VND.
+- USD.
+- JPY.
+- CNY.
+
+VND là tiền tệ cơ sở.
+
+Tỷ giá demo cấu hình trong Admin,
+ghi rõ ngày hiệu lực và trạng thái tham khảo.
+
+Khi checkout phải xác định rõ tiền tệ giao dịch.
+
+========================================================
+31. NOTIFICATION CENTER
+========================================================
+
+Notification Channels:
+
+- In-app.
+- Email.
+- SMS readiness.
+- Zalo readiness.
+- Push Notification readiness.
+
+Notification Events:
+
+- New Order.
+- Payment Received.
+- Payment Failed.
+- Quote Created.
+- Quote Approved.
+- Contract Updated.
+- Service Activated.
+- Service Expiring.
+- Renewal Due.
+- Project Updated.
+- Content Approval Required.
+- Ticket Response.
+- Commission Approved.
+- Payout Completed.
+
+Có:
+
+- Notification Bell.
+- Unread Counter.
+- Read All.
+- Filter.
+- Notification Preferences.
+- Notification History.
+
+Demo Mode chỉ tạo in-app notifications
+và mô phỏng hàng đợi gửi thông báo bên ngoài.
+
+========================================================
+32. DATABASE & DATA MODELS
+========================================================
+
+Chuẩn bị typed models và schema quan hệ cho:
+
+- users
+- profiles
+- organizations
+- organization_members
+- companies
+- roles
+- permissions
+- role_permissions
+- customers
+- customer_contacts
+- leads
+- opportunities
+- activities
+- categories
+- products
+- product_translations
+- service_types
+- service_attributes
+- service_plans
+- pricing_rules
+- price_lists
+- product_addons
+- bundles
+- bundle_items
+- suppliers
+- supplier_costs
+- carts
+- cart_items
+- wishlists
+- quotations
+- quotation_items
+- orders
+- order_items
+- payments
+- payment_events
+- refunds
+- invoices
+- invoice_items
+- contracts
+- subscriptions
+- subscription_items
+- subscription_changes
+- renewals
+- assets
+- asset_reminders
+- projects
+- project_members
+- milestones
+- tasks
+- comments
+- approvals
+- files
+- campaigns
+- marketing_contents
+- content_versions
+- content_approvals
+- marketing_metrics
+- tickets
+- ticket_messages
+- sla_rules
+- partners
+- referrals
+- commissions
+- commission_transactions
+- payout_requests
+- marketplace_items
+- downloads
+- licenses
+- coupons
+- promotions
+- reviews
+- portfolio_items
+- blog_posts
+- knowledge_articles
+- faq_items
+- website_pages
+- homepage_sections
+- navigation_items
+- media_assets
+- notifications
+- notification_templates
+- integrations
+- webhook_events
+- audit_logs
+- system_settings
+- feature_flags
+- currencies
+- exchange_rates
+- tax_rules
+
+Khuyến nghị mỗi model phù hợp có:
+
+- id.
+- organization_id hoặc company_id khi áp dụng.
+- code.
+- status.
+- created_at.
+- updated_at.
+- created_by.
+- updated_by.
+- deleted_at nếu dùng soft delete.
+
+Tạo quan hệ hợp lệ, unique constraints, indexes,
+foreign keys và validation rules.
+
+Tạo file database schema hoặc SQL migrations
+cho PostgreSQL để sẵn sàng triển khai sau này.
+
+========================================================
+33. SECURITY & DATA ISOLATION
+========================================================
+
+Thiết kế sẵn:
+
+- Role-based Access Control.
+- Organization-based Access Control.
+- Row Level Security cho PostgreSQL.
+- Server-side Permission Validation.
+- Secure Session Management.
+- Input Validation.
+- Rate Limiting Readiness.
+- Audit Logs.
+- Secure File Upload.
+- Private File Access.
+- Environment Variables.
+- Payment Webhook Verification.
+- Idempotency.
+- Consent Management.
+- Privacy Settings.
+
+Không lưu secret key trong frontend.
+
+Không hardcode API key.
+
+Không sử dụng tài khoản demo làm tài khoản production.
+
+Không lưu dữ liệu thanh toán nhạy cảm.
+
+Tách biệt demo data và production data.
+
+Tạo .env.example chỉ chứa tên biến và giá trị placeholder.
+
+Các chức năng chưa có backend thật phải được ghi nhận
+trong tài liệu Production Readiness.
+
+========================================================
+34. DEMO MASTER DATA
+========================================================
+
+Tạo dữ liệu mẫu phong phú bằng tiếng Việt,
+có tính liên kết và nhất quán.
+
+Tối thiểu:
+
+- 12 nhóm dịch vụ.
+- 120 sản phẩm và dịch vụ.
+- 50 gói giá.
+- 5 business packages.
+- 20 ngành nghề.
+- 20 free tools.
+- 9 ecosystem products.
+- 30 khách hàng.
+- 15 doanh nghiệp.
+- 15 nhân viên.
+- 10 đối tác.
+- 50 leads.
+- 30 quotations.
+- 60 orders.
+- 40 subscriptions.
+- 40 digital assets.
+- 15 projects.
+- 50 tasks.
+- 20 support tickets.
+- 5 marketing campaigns.
+- 30 marketing contents.
+- 12 blog posts.
+- 20 knowledge articles.
+- 30 FAQs.
+- 6 portfolio projects.
+- 10 digital marketplace products.
+- 5 promotional campaigns.
+
+Có thể sử dụng ROAR Coffee làm doanh nghiệp
+minh họa cho hành trình khách hàng tích hợp.
+
+Không tạo dữ liệu cá nhân thật.
+
+Không sử dụng số điện thoại hoặc email thực
+của người khác.
+
+Sử dụng example.com cho email demo.
+
+Toàn bộ dữ liệu giao dịch, doanh thu, khách hàng
+và danh mục chưa xác nhận phải có nhãn Demo.
+
+Tạo Demo Account Selector:
+
+- Visitor.
+- Personal Customer.
+- Business Customer.
+- Organization Owner.
+- Partner.
+- Sales Executive.
+- Project Manager.
+- Marketing Staff.
+- Technical Support.
+- Finance.
+- Admin.
+- Super Admin.
+
+Có thể chuyển vai trò để kiểm tra các phân hệ
+mà không cần thiết lập dịch vụ xác thực bên ngoài.
+
+========================================================
+35. DOCUMENT GENERATION
+========================================================
+
+Hỗ trợ tạo và xuất tài liệu:
+
+- Service Quotation.
+- Solution Proposal.
+- Order Confirmation.
+- Payment Request.
+- Contract Draft.
+- Service Summary.
+- Project Progress Report.
+- Acceptance Record.
+- Handover Checklist.
+- Marketing Report.
+- Asset Report.
+- Renewal Summary.
+
+Thiết kế mẫu in A4.
+
+Hỗ trợ:
+
+- Company Logo.
+- Customer Information.
+- Document Number.
+- Date.
+- Service Table.
+- Quantity.
+- Unit Price.
+- Discount.
+- Tax.
+- Total.
+- Notes.
+- Terms.
+- Signature Areas.
+- Print.
+- PDF Export.
+
+Đảm bảo hiển thị tiếng Việt có dấu chính xác.
+
+Tài liệu demo có watermark DEMO.
+
+Không tự nhận các chứng từ demo là hóa đơn điện tử
+hoặc hợp đồng đã có hiệu lực pháp lý.
+
+========================================================
+36. RESPONSIVE & UX REQUIREMENTS
+========================================================
+
+Kiểm tra các kích thước:
+
+- 360px.
+- 390px.
+- 430px.
+- 768px.
+- 1024px.
+- 1280px.
+- 1440px.
+- 1920px.
+
+Yêu cầu:
+
+- Mobile-first.
+- Không tràn ngang toàn trang.
+- Không bị cắt chữ.
+- Không chồng lấn.
+- Không có icon lỗi.
+- Không có hình ảnh bị vỡ.
+- Table có giải pháp hiển thị trên mobile.
+- Sidebar có thể thu gọn.
+- Form thân thiện trên mobile.
+- Touch target đủ lớn.
+- Keyboard navigation.
+- Visible focus states.
+- Accessible labels.
+- Contrast phù hợp.
+- Reduced motion support.
+
+Ứng dụng có:
+
+- Light Mode.
+- Dark Mode cho khu vực quản trị và portal.
+- Toast Notification.
+- Confirmation Dialog.
+- Loading Skeleton.
+- Search.
+- Filter.
+- Sort.
+- Pagination.
+- Export.
+- Autosave phù hợp.
+- Unsaved Changes Warning.
+
+========================================================
+37. SEO & PERFORMANCE
+========================================================
+
+Thiết kế:
+
+- SEO-friendly URLs.
+- Dynamic Meta Title.
+- Dynamic Meta Description.
+- Open Graph.
+- Canonical URL.
+- Breadcrumb.
+- Sitemap readiness.
+- robots.txt.
+- Structured Data khi phù hợp.
+- Organization.
+- Product.
+- Service.
+- FAQ.
+- Article.
+- BreadcrumbList.
+- hreflang readiness.
+
+Không xuất structured data đánh giá giả.
+
+Performance:
+
+- Lazy Loading.
+- Route-based Code Splitting.
+- Optimized Images.
+- Reusable Components.
+- Efficient State Management.
+- Memoization khi cần.
+- Giảm bundle không cần thiết.
+- Tránh render toàn bộ dataset lớn cùng lúc.
+
+========================================================
+38. INTEGRATION CENTER
+========================================================
+
+Tạo Integration Center cho Admin.
+
+Các nhóm tích hợp:
+
+AUTHENTICATION
+- Google.
+- Microsoft.
+- Supabase.
+
+PAYMENT
+- VietQR.
+- PayOS.
+- VNPay.
+- Stripe.
+
+MESSAGING
+- SMTP.
+- Resend.
+- Zalo.
+- SMS.
+
+BUSINESS
+- NEXO ERP.
+- VinaOffice.
+
+AUTOMATION
+- n8n.
+- Postiz.
+- Webhooks.
+
+AI
+- Gemini.
+- OpenAI.
+- Custom AI Provider.
+
+INFRASTRUCTURE
+- Domain Registrar.
+- Hosting Provider.
+- Cloud Provider.
+- SSL Provider.
+- Storage Provider.
+
+ANALYTICS
+- Google Analytics.
+- Google Search Console.
+- Meta Pixel.
+
+Mỗi integration có:
+
+- Name.
+- Description.
+- Status.
+- Documentation.
+- Required Configuration.
+- Test Connection readiness.
+- Last Sync.
+- Sync Logs.
+- Enable/Disable.
+- Demo Mode.
+
+Không hiển thị Connected nếu chưa có kết nối thực tế.
+
+========================================================
+39. BUSINESS WORKFLOWS – BẮT BUỘC
+========================================================
+
+Hoàn thành các luồng nghiệp vụ sau trong Demo Mode.
+
+FLOW 01:
+
+Khách truy cập
+→ Chọn Hosting
+→ Cấu hình
+→ Thêm giỏ hàng
+→ Checkout
+→ Demo Payment thành công
+→ Tạo Order
+→ Tạo Subscription
+→ Hiển thị trong Customer Portal.
+
+FLOW 02:
+
+Khách hàng
+→ Chọn thiết kế Website
+→ Điền yêu cầu
+→ Yêu cầu báo giá
+→ Sales tạo báo giá
+→ Customer duyệt
+→ Tạo đơn hàng
+→ Tạo dự án
+→ Theo dõi tiến độ
+→ Nghiệm thu.
+
+FLOW 03:
+
+Khách hàng
+→ Chọn Marketing
+→ Chọn gói dịch vụ
+→ Tạo Campaign
+→ Nhân viên tạo nội dung
+→ Khách hàng yêu cầu chỉnh sửa
+→ Nhân viên cập nhật phiên bản
+→ Khách hàng phê duyệt.
+
+FLOW 04:
+
+Khách hàng
+→ Tạo Support Ticket
+→ Nhân viên tiếp nhận
+→ Phản hồi
+→ Khách hàng trả lời
+→ Giải quyết
+→ Đánh giá.
+
+FLOW 05:
+
+Affiliate
+→ Tạo referral link
+→ Giới thiệu khách hàng
+→ Khách hàng đặt đơn
+→ Thanh toán demo
+→ Ghi nhận hoa hồng
+→ Admin duyệt
+→ Yêu cầu đối soát.
+
+FLOW 06:
+
+Khách hàng
+→ Thêm tài sản số bên ngoài
+→ Nhập ngày hết hạn
+→ Xuất hiện trong Renewal Calendar
+→ Nhận thông báo trong ứng dụng.
+
+FLOW 07:
+
+Khách hàng
+→ AI Solution Advisor
+→ Nhập yêu cầu
+→ Nhận đề xuất theo quy tắc
+→ Điều chỉnh cấu hình
+→ Tạo dự toán
+→ Xuất PDF
+→ Tạo báo giá.
+
+FLOW 08:
+
+Admin
+→ Tạo dịch vụ mới
+→ Tạo thuộc tính
+→ Tạo bảng giá
+→ Publish
+→ Hiển thị trên website
+→ Khách hàng cấu hình và mua.
+
+FLOW 09:
+
+Khách hàng
+→ Mua sản phẩm số
+→ Thanh toán demo
+→ Nhận quyền tải
+→ Xem mục Downloads
+→ Tải file mẫu hợp lệ.
+
+FLOW 10:
+
+Khách hàng
+→ Chọn dịch vụ sắp hết hạn
+→ Xem giá gia hạn
+→ Xác nhận
+→ Thanh toán demo
+→ Cập nhật ngày hết hạn
+→ Ghi lịch sử.
+
+FLOW 11:
+
+Admin
+→ Thay đổi nội dung Hero Banner
+→ Lưu
+→ Publish
+→ Trang chủ hiển thị nội dung mới.
+
+FLOW 12:
+
+Người dùng có nhiều doanh nghiệp
+→ Chuyển Organization
+→ Dashboard cập nhật
+→ Dịch vụ, tài sản, hóa đơn và dự án
+chỉ hiển thị đúng doanh nghiệp được chọn.
+
+========================================================
+40. SOURCE CODE ORGANIZATION
+========================================================
+
+Tổ chức source code rõ ràng theo modules.
+
+Cấu trúc tham khảo:
+
+src/
+  app/
+  assets/
+  components/
+    ui/
+    common/
+    layout/
+    forms/
+    tables/
+    charts/
+  config/
+  constants/
+  contexts/
+  data/
+    seeds/
+    catalogs/
+    translations/
+  features/
+    auth/
+    organizations/
+    catalog/
+    pricing/
+    marketplace/
+    cart/
+    checkout/
+    orders/
+    subscriptions/
+    assets/
+    projects/
+    marketing/
+    support/
+    partners/
+    crm/
+    cms/
+    analytics/
+    tools/
+    ai-advisor/
+    solution-builder/
+    integrations/
+  hooks/
+  layouts/
+  lib/
+  pages/
+    public/
+    customer/
+    partner/
+    workspace/
+    admin/
+  repositories/
+    demo/
+    production/
+  services/
+  stores/
+  types/
+  utils/
+  validators/
+
+database/
+  migrations/
+  seeds/
+  policies/
+
+docs/
+  ARCHITECTURE.md
+  BUSINESS_RULES.md
+  DATABASE.md
+  PERMISSIONS.md
+  INTEGRATIONS.md
+  PRODUCTION_READINESS.md
+  TEST_SCENARIOS.md
+  FEATURE_STATUS.md
+
+README.md
+CHANGELOG.md
+.env.example
+
+Không để toàn bộ ứng dụng trong App.tsx.
+
+Không tạo một file khổng lồ chứa toàn bộ business logic.
+
+Tách UI, business rules, data access và configuration.
+
+========================================================
+41. IMPLEMENTATION PRIORITY
+========================================================
+
+Thực hiện theo thứ tự:
+
+P0 – FOUNDATION
+
+- Project Setup.
+- Routing.
+- Design System.
+- Layouts.
+- Navigation.
+- Data Models.
+- Demo Database.
+- Persistence.
+- Authentication Demo.
+- Roles.
+- Organization Context.
+
+P1 – BUSINESS CORE
+
+- Homepage.
+- Service Catalog.
+- Dynamic Service Detail.
+- Pricing Engine.
+- Solution Builder.
+- Cart.
+- Checkout.
+- Orders.
+- Customer Portal.
+- Admin Catalog.
+- Subscription.
+- Quotation.
+- Support Tickets.
+
+P2 – OPERATIONAL MODULES
+
+- CRM.
+- Projects.
+- Digital Assets.
+- Renewal Management.
+- Marketing Management.
+- Content Approval.
+- Partner Portal.
+- Commission Engine.
+- CMS.
+
+P3 – GROWTH MODULES
+
+- Marketplace.
+- AI Advisor.
+- Free Tools.
+- Industry Pages.
+- Portfolio.
+- Knowledge Base.
+- Analytics.
+- Integration Center.
+- Multilingual.
+- Document Export.
+
+P4 – QUALITY
+
+- Responsive Review.
+- Functional Testing.
+- Performance.
+- Accessibility.
+- Error Handling.
+- Build Verification.
+- Documentation.
+
+Thực hiện liên tục qua các nhóm ưu tiên.
+
+Nếu gặp giới hạn môi trường hoặc giới hạn ngữ cảnh,
+ưu tiên luồng nghiệp vụ hoàn chỉnh và trạng thái ứng dụng
+ổn định, sau đó cập nhật FEATURE_STATUS.md ghi chính xác
+phần đã hoàn thành và phần còn lại.
+
+Không tuyên bố hoàn thành một module khi chưa triển khai.
+
+========================================================
+42. QUALITY ASSURANCE
+========================================================
+
+Trước khi kết thúc thực hiện:
+
+1. Kiểm tra ứng dụng khởi động.
+2. Kiểm tra production build.
+3. Kiểm tra TypeScript.
+4. Kiểm tra import và dependency.
+5. Kiểm tra routing.
+6. Kiểm tra link.
+7. Kiểm tra tất cả CTA chính.
+8. Kiểm tra chức năng tìm kiếm.
+9. Kiểm tra form validation.
+10. Kiểm tra dữ liệu sau refresh.
+11. Kiểm tra tạo, sửa, xóa dữ liệu.
+12. Kiểm tra permission.
+13. Kiểm tra organization isolation.
+14. Kiểm tra pricing calculation.
+15. Kiểm tra cart và checkout.
+16. Kiểm tra payment demo.
+17. Kiểm tra subscription.
+18. Kiểm tra ticket.
+19. Kiểm tra quotation.
+20. Kiểm tra project.
+21. Kiểm tra commission.
+22. Kiểm tra mobile.
+23. Kiểm tra PDF tiếng Việt.
+24. Kiểm tra chuyển đổi ngôn ngữ.
+25. Kiểm tra các workflow đã yêu cầu.
+
+Viết automated tests cho các business rule quan trọng:
+
+- Pricing.
+- Discount.
+- Tax.
+- Renewal.
+- Proration.
+- Commission.
+- Refund.
+- Organization Filtering.
+- Permission Checks.
+- Order Status Transitions.
+
+Khắc phục lỗi được phát hiện.
+
+Chỉ đánh dấu Passed cho những kiểm thử đã thực sự chạy.
+
+========================================================
+43. PRODUCTION READINESS
+========================================================
+
+Tạo file docs/PRODUCTION_READINESS.md.
+
+Ghi rõ các hạng mục cần thực hiện trước khi production:
+
+- Kết nối database thật.
+- Thiết lập Auth.
+- Phân quyền backend.
+- Database migrations.
+- Row Level Security.
+- Email delivery.
+- Thanh toán thật.
+- Domain Registrar API.
+- Hosting API.
+- Cloud Provider API.
+- AI API.
+- Storage.
+- Backup.
+- Monitoring.
+- Logging.
+- Notification jobs.
+- Cron jobs.
+- Webhook endpoints.
+- SSL.
+- Domain configuration.
+- Legal information.
+- Privacy policy review.
+- Business pricing approval.
+- Contract review.
+- Invoice integration.
+- Security review.
+- Load testing.
+- Remove demo accounts.
+- Disable demo role switching.
+- Remove demo transactions.
+
+Không để các hạng mục cần API production
+cản trở việc chạy thử V1.0.
+
+========================================================
+44. FINAL ACCEPTANCE CRITERIA
+========================================================
+
+NEXO ONE V1.0 phải đạt:
+
+- Giao diện chuyên nghiệp và thống nhất.
+- Có trang chủ đầy đủ.
+- Có 12 ngành hàng.
+- Có danh mục dịch vụ động.
+- Có trang chi tiết theo loại dịch vụ.
+- Có bảng giá và cấu hình.
+- Có quy trình báo giá.
+- Có giỏ hàng và checkout demo.
+- Có Customer Portal.
+- Có Partner Portal.
+- Có Employee Workspace.
+- Có Admin và Super Admin.
+- Có quản lý tài sản số.
+- Có quản lý thuê bao.
+- Có hỗ trợ khách hàng.
+- Có quản lý dự án.
+- Có quản lý Marketing.
+- Có công cụ miễn phí.
+- Có AI Advisor theo quy tắc.
+- Có dữ liệu demo liên kết.
+- Có lưu dữ liệu sau refresh.
+- Có cơ chế chuyển vai trò demo.
+- Có khả năng mở rộng production.
+- Có tài liệu kỹ thuật.
+- Có báo cáo trạng thái tính năng trung thực.
+
+Bắt đầu triển khai source code ngay.
+
+Tự lựa chọn các quyết định kỹ thuật hợp lý
+trong phạm vi yêu cầu.
+
+Không yêu cầu người dùng cung cấp API Key để bắt đầu.
+
+Không dừng lại sau khi tạo giao diện trang chủ.
+
+Không thay thế các chức năng nghiệp vụ bằng mockup tĩnh.
+
+Không tự ý loại bỏ module do phạm vi dự án lớn.
+
+Các chức năng chưa hoàn thành phải được ghi nhận
+rõ ràng trong FEATURE_STATUS.md.
+
+Tạo ứng dụng NEXO ONE V1.0 có thể chạy, sử dụng,
+kiểm thử và tiếp tục phát triển.
