@@ -152,7 +152,14 @@ export function computePricingFromCatalogRecords(params: {
       );
     }
 
-    const qty = Math.max(1, Math.min(1000, Math.floor(reqItem.quantity)));
+    if (!Number.isInteger(reqItem.quantity) || reqItem.quantity < 1 || reqItem.quantity > 1000) {
+      throw new AppError(
+        400,
+        'VALIDATION_ERROR',
+        `Số lượng sản phẩm "${product.name}" phải là số nguyên từ 1 đến 1000.`
+      );
+    }
+    const qty = reqItem.quantity;
     const cycle: SupportedBillingCycle = reqItem.billingCycle || 'monthly';
     const configuredMult = product.billingCycleMultipliers?.[cycle];
     let cycleMult: number;

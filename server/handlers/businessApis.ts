@@ -136,8 +136,9 @@ export async function leadsHandler(req: Request, res: Response): Promise<void> {
         sendSuccess(res, 200, record, requestId);
         return;
       }
-      const list = await listLeadRecords(actor, parseLimitParam(req.query?.limit));
-      sendSuccess(res, 200, { items: list, count: list.length }, requestId);
+      const limit = parseLimitParam(req.query?.limit);
+      const list = await listLeadRecords(actor, limit);
+      sendSuccess(res, 200, { items: list, count: list.length, pageCount: list.length, hasMore: list.length === limit, total: null, totalSource: 'use_api_ops_kpis' }, requestId);
       return;
     }
 
@@ -204,8 +205,9 @@ export async function quotesHandler(req: Request, res: Response): Promise<void> 
 
     if (req.method === 'GET') {
       const actor = await requireAuth(req);
-      const list = await listQuoteRecords(actor, parseLimitParam(req.query?.limit));
-      sendSuccess(res, 200, { items: list, count: list.length }, requestId);
+      const limit = parseLimitParam(req.query?.limit);
+      const list = await listQuoteRecords(actor, limit);
+      sendSuccess(res, 200, { items: list, count: list.length, pageCount: list.length, hasMore: list.length === limit, total: null, totalSource: 'use_api_ops_kpis' }, requestId);
       return;
     }
 
@@ -275,8 +277,9 @@ export async function ordersHandler(req: Request, res: Response): Promise<void> 
         sendSuccess(res, 200, order, requestId);
         return;
       }
-      const list = await listOrderRecords(actor, parseLimitParam(req.query?.limit));
-      sendSuccess(res, 200, { items: list, count: list.length }, requestId);
+      const limit = parseLimitParam(req.query?.limit);
+      const list = await listOrderRecords(actor, limit);
+      sendSuccess(res, 200, { items: list, count: list.length, pageCount: list.length, hasMore: list.length === limit, total: null, totalSource: 'use_api_ops_kpis' }, requestId);
       return;
     }
 
@@ -346,8 +349,9 @@ export async function ticketsHandler(req: Request, res: Response): Promise<void>
 
     if (req.method === 'GET') {
       const actor = await requireAuth(req);
-      const list = await listTicketRecords(actor, parseLimitParam(req.query?.limit));
-      sendSuccess(res, 200, { items: list, count: list.length }, requestId);
+      const limit = parseLimitParam(req.query?.limit);
+      const list = await listTicketRecords(actor, limit);
+      sendSuccess(res, 200, { items: list, count: list.length, pageCount: list.length, hasMore: list.length === limit, total: null, totalSource: 'use_api_ops_kpis' }, requestId);
       return;
     }
 

@@ -559,5 +559,70 @@ service cloud.firestore {
       allow get, list: if isAdmin();
       allow create, update, delete: if false; // Server-only execution log
     }
+
+    // 19. V2.5 AUTOMATION AUDIT, CMS WORKFLOW, MARKETING, CRM SCORING & ONBOARDING (DRAFT)
+    match /automationVersions/{verId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Server-only append-only version history
+    }
+
+    match /automationEvents/{eventId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Server-only event queue
+    }
+
+    match /automationFailures/{failId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Server-only dead-letter / failure log
+    }
+
+    match /internalTasks/{taskId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(taskId) && isAdmin();
+      allow update: if isValidId(taskId) && isAdmin();
+      allow delete: if isValidId(taskId) && isSuperAdmin();
+    }
+
+    match /cmsItems/{itemId} {
+      allow get: if isValidId(itemId) && (
+        isAdmin() ||
+        (existing().status == 'PUBLISHED' && existing().visibility == 'public')
+      );
+      allow list: if isAdmin() || (resource.data.status == 'PUBLISHED' && resource.data.visibility == 'public');
+      allow create, update: if isValidId(itemId) && isAdmin();
+      allow delete: if isValidId(itemId) && isSuperAdmin();
+    }
+
+    match /cmsVersions/{verId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Server/admin revision audit
+    }
+
+    match /mediaAssets/{assetId} {
+      allow get, list: if isAdmin() || resource.data.visibility == 'public';
+      allow create, update: if isValidId(assetId) && isAdmin();
+      allow delete: if isValidId(assetId) && isSuperAdmin();
+    }
+
+    match /marketingCampaigns/{campId} {
+      allow get, list: if isAdmin();
+      allow create, update: if isValidId(campId) && isAdmin();
+      allow delete: if isValidId(campId) && isSuperAdmin();
+    }
+
+    match /leadScores/{scoreId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Server-computed transparent lead scoring
+    }
+
+    match /onboardingChecklists/{listId} {
+      allow get: if isValidId(listId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().ownerUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create, update: if isValidId(listId) && isAdmin();
+      allow delete: if isValidId(listId) && isSuperAdmin();
+    }
   }
 }

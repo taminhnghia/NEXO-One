@@ -18,7 +18,7 @@ export const ServiceDetailPage: React.FC = () => {
   const navigate = useNavigate();
 
   const product = useMemo(
-    () => db.products.find((p) => p.slug === slug) || db.products[0],
+    () => (slug ? db.products.find((p) => p.slug === slug) : undefined),
     [db.products, slug]
   );
 

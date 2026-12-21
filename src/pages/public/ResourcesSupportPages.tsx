@@ -62,29 +62,70 @@ export const SupportCenterPage: React.FC = () => {
 
 export const KnowledgeBasePage: React.FC = () => {
   const articles = useNexoStore((s) => s.db.knowledgeArticles);
-  const [selected, setSelected] = useState(articles[0]);
+  const [query, setQuery] = useState('');
+  const filtered = articles.filter((a) =>
+    matchesSearch(`${a.title} ${a.summary} ${a.category} ${a.content}`, query)
+  );
+  const [selectedId, setSelectedId] = useState<string | null>(articles[0]?.id ?? null);
+  const selected = filtered.find((a) => a.id === selectedId) ?? filtered[0] ?? null;
+
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10">
-      <h1 className="text-3xl font-bold text-[#081B33] mb-6">Cơ sở tri thức (Knowledge Base)</h1>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-4 bg-white border border-[#E4E7EC] rounded-lg divide-y divide-[#E4E7EC] max-h-[600px] overflow-y-auto">
-          {articles.map((a) => (
-            <button
-              key={a.id}
-              onClick={() => setSelected(a)}
-              className={`w-full text-left p-3.5 text-xs ${selected?.id === a.id ? 'bg-[#EFF5FF] text-[#155EEF] font-semibold' : 'hover:bg-[#F7F9FC]'}`}
-            >
-              <p>{a.title}</p>
-              <p className="text-[11px] text-[#667085] mt-0.5">{a.category}</p>
-            </button>
-          ))}
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-[#081B33]">Cơ sở tri thức (Knowledge Base)</h1>
+          <p className="text-xs text-[#667085] mt-1">Tài liệu hướng dẫn tự phục vụ cho khách hàng, đối tác và đội vận hành.</p>
         </div>
-        <article className="lg:col-span-8 bg-white border border-[#E4E7EC] rounded-lg p-6 space-y-3">
-          <p className="text-xs text-[#155EEF] font-semibold">{selected?.category}</p>
-          <h2 className="text-xl font-bold text-[#081B33]">{selected?.title}</h2>
-          <p className="text-sm text-[#344054] whitespace-pre-line leading-relaxed">{selected?.content}</p>
-        </article>
+        <div className="relative w-full sm:w-80">
+          <Search className="w-4 h-4 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Tìm bài hướng dẫn (hỗ trợ không dấu)..."
+            className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-[#E4E7EC] rounded-md outline-none focus:border-[#155EEF]"
+          />
+        </div>
       </div>
+
+      {filtered.length === 0 ? (
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-10 text-center space-y-3">
+          <p className="text-sm font-semibold text-[#081B33]">Không tìm thấy bài viết phù hợp</p>
+          <p className="text-xs text-[#667085]">Bạn có thể thử từ khóa khác hoặc gửi Ticket để đội kỹ thuật hỗ trợ trực tiếp.</p>
+          <Link to="/account/tickets" className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] rounded-md">
+            Gửi Ticket Hỗ trợ <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-4 bg-white border border-[#E4E7EC] rounded-lg divide-y divide-[#E4E7EC] max-h-[600px] overflow-y-auto">
+            {filtered.map((a) => (
+              <button
+                key={a.id}
+                onClick={() => setSelectedId(a.id)}
+                className={`w-full text-left p-3.5 text-xs ${selected?.id === a.id ? 'bg-[#EFF5FF] text-[#155EEF] font-semibold' : 'hover:bg-[#F7F9FC]'}`}
+              >
+                <p>{a.title}</p>
+                <p className="text-[11px] text-[#667085] mt-0.5">{a.category}</p>
+              </button>
+            ))}
+          </div>
+          {selected && (
+            <article className="lg:col-span-8 bg-white border border-[#E4E7EC] rounded-lg p-6 space-y-4">
+              <div>
+                <p className="text-xs text-[#155EEF] font-semibold">{selected.category}</p>
+                <h2 className="text-xl font-bold text-[#081B33] mt-1">{selected.title}</h2>
+              </div>
+              <p className="text-sm text-[#344054] whitespace-pre-line leading-relaxed">{selected.content}</p>
+              <div className="pt-4 border-t border-[#E4E7EC] flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span className="text-[#667085]">Chưa giải quyết được vấn đề?</span>
+                <Link to="/account/tickets" className="text-[#155EEF] font-semibold hover:underline">
+                  Mở Ticket hỗ trợ →
+                </Link>
+              </div>
+            </article>
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -94,16 +135,16 @@ export const StatusPage: React.FC = () => {
   return (
     <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-10 space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-[#081B33]">Trạng thái Hệ thống (V1.0 Demo)</h1>
+        <h1 className="text-3xl font-bold text-[#081B33]">Trạng thái Hệ thống ({CLIENT_ENV.version})</h1>
         <p className="text-sm text-[#667085] mt-1.5">Hiển thị trung thực tình trạng chạy cục bộ và mức độ sẵn sàng của các tích hợp bên thứ ba.</p>
       </div>
       <div className="bg-white border border-[#E4E7EC] rounded-lg divide-y divide-[#E4E7EC]">
         <div className="p-4 flex items-center justify-between">
           <div>
             <p className="text-sm font-semibold text-[#101828]">NEXO ONE Web Application & Demo Repository</p>
-            <p className="text-xs text-[#667085]">Lưu trữ localStorage trên trình duyệt của bạn</p>
+            <p className="text-xs text-[#667085]">Lưu trữ localStorage trên trình duyệt của bạn (Demo Mode)</p>
           </div>
-          <StatusText status="Active" label="Hoạt động (Demo)" />
+          <StatusText status="Active" label={CLIENT_ENV.isDemo ? 'Hoạt động (Demo)' : 'Hoạt động (Pre-Commercial)'} />
         </div>
         {integrations.slice(0, 8).map((it) => (
           <div key={it.id} className="p-4 flex items-center justify-between gap-4">
@@ -126,7 +167,7 @@ export const DevelopersPage: React.FC = () => (
     </div>
     <h1 className="text-3xl font-bold text-[#081B33]">Kiến trúc Tích hợp & API Readiness</h1>
     <p className="text-sm text-[#344054] leading-relaxed">
-      NEXO ONE V1.0 tách biệt hoàn toàn UI, Business Logic, Pricing Engine và Repository Layer. Xem tài liệu chi tiết trong thư mục <code className="font-mono text-xs bg-white px-1.5 py-0.5 border border-[#E4E7EC] rounded">database/migrations/</code> và <code className="font-mono text-xs bg-white px-1.5 py-0.5 border border-[#E4E7EC] rounded">docs/</code>.
+      NEXO ONE tách biệt hoàn toàn UI, Business Logic, Pricing Engine và Repository Layer. Xem tài liệu chi tiết trong thư mục <code className="font-mono text-xs bg-white px-1.5 py-0.5 border border-[#E4E7EC] rounded">database/migrations/</code> và <code className="font-mono text-xs bg-white px-1.5 py-0.5 border border-[#E4E7EC] rounded">docs/</code>.
     </p>
     <div className="bg-[#081B33] text-slate-200 rounded-lg p-5 font-mono text-xs overflow-x-auto leading-relaxed">
 {`// Adapter Contract (src/repositories/adapters.ts)
@@ -147,20 +188,108 @@ POST /api/v1/integrations/nexo-erp/sync`}
   </div>
 );
 
+const NEXO_INSIGHTS_CATEGORIES = [
+  'Tất cả',
+  'Chuyển đổi số',
+  'Domain & DNS',
+  'Cloud & Hosting',
+  'Website & UX',
+  'E-commerce',
+  'ERP & Vận hành',
+  'CRM & Sales',
+  'HRM & Nhân sự',
+  'POS & Bán lẻ',
+  'Marketing & SEO',
+  'AI & Automation',
+  'An toàn thông tin',
+  'Pháp lý & Thuế',
+  'Tài chính doanh nghiệp',
+  'Quản trị dữ liệu',
+  'Đối tác & Affiliate',
+  'Case Study',
+  'Hướng dẫn kỹ thuật',
+  'Cập nhật NEXO ONE',
+  'Góc nhìn lãnh đạo',
+];
+
+function isPublicBlogPost(p: { status?: string; visibility?: string; archived?: boolean }): boolean {
+  if (p.archived) return false;
+  if (p.status && p.status.toUpperCase() !== 'PUBLISHED' && p.status.toLowerCase() !== 'published') return false;
+  if (p.visibility && p.visibility.toLowerCase() === 'private') return false;
+  return true;
+}
+
 export const BlogPage: React.FC = () => {
-  const posts = useNexoStore((s) => s.db.blogPosts);
+  const rawPosts = useNexoStore((s) => s.db.blogPosts);
+  const [category, setCategory] = useState('Tất cả');
+  const [query, setQuery] = useState('');
+
+  const posts = rawPosts.filter((p) => {
+    if (!isPublicBlogPost(p as { status?: string; visibility?: string; archived?: boolean })) return false;
+    if (category !== 'Tất cả' && !matchesSearch(p.category, category)) return false;
+    if (query.trim() && !matchesSearch(`${p.title} ${p.excerpt} ${p.category}`, query)) return false;
+    return true;
+  });
+
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-6">
-      <h1 className="text-3xl font-bold text-[#081B33]">Blog &amp; Góc nhìn Công nghệ</h1>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {posts.map((p) => (
-          <Link key={p.id} to={`/blog/${p.slug}`} className="bg-white border border-[#E4E7EC] rounded-lg p-5 hover:border-[#155EEF]">
-            <p className="text-xs text-[#667085]">{p.category} · {p.readTime} · {formatDate(p.publishedAt)}</p>
-            <h2 className="text-base font-bold text-[#081B33] mt-2 leading-snug">{p.title}</h2>
-            <p className="text-xs text-[#667085] mt-2">{p.excerpt}</p>
-          </Link>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold text-[#155EEF]">NEXO Insights</p>
+          <h1 className="text-3xl font-bold text-[#081B33] mt-1">Blog &amp; Góc nhìn Công nghệ</h1>
+          <p className="text-xs text-[#667085] mt-1">20 chuyên mục tri thức chuyển đổi số, hạ tầng số, tự động hóa và quản trị doanh nghiệp.</p>
+        </div>
+        <div className="relative w-full md:w-80">
+          <Search className="w-4 h-4 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Tìm bài viết..."
+            className="w-full pl-9 pr-3 py-2 text-xs bg-white border border-[#E4E7EC] rounded-md outline-none focus:border-[#155EEF]"
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        {NEXO_INSIGHTS_CATEGORIES.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            onClick={() => setCategory(cat)}
+            className={`px-2.5 py-1.5 text-[11px] font-medium rounded-md border transition-colors ${
+              category === cat
+                ? 'bg-[#081B33] text-white border-[#081B33]'
+                : 'bg-white text-[#344054] border-[#E4E7EC] hover:border-[#155EEF]'
+            }`}
+          >
+            {cat}
+          </button>
         ))}
       </div>
+
+      {posts.length === 0 ? (
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-10 text-center space-y-2">
+          <p className="text-sm font-semibold text-[#081B33]">Chưa có bài viết đã xuất bản trong chuyên mục này</p>
+          <p className="text-xs text-[#667085]">Chọn chuyên mục khác hoặc xóa bộ lọc tìm kiếm để xem các bài viết hiện có.</p>
+          <button
+            type="button"
+            onClick={() => { setCategory('Tất cả'); setQuery(''); }}
+            className="mt-2 px-3 py-1.5 text-xs font-semibold text-[#155EEF] bg-[#EFF5FF] rounded-md"
+          >
+            Xem tất cả bài viết
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {posts.map((p) => (
+            <Link key={p.id} to={`/blog/${p.slug}`} className="bg-white border border-[#E4E7EC] rounded-lg p-5 hover:border-[#155EEF] transition-colors">
+              <p className="text-xs text-[#667085]">{p.category} · {p.readTime} · {formatDate(p.publishedAt)}</p>
+              <h2 className="text-base font-bold text-[#081B33] mt-2 leading-snug">{p.title}</h2>
+              <p className="text-xs text-[#667085] mt-2">{p.excerpt}</p>
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 };
@@ -168,14 +297,40 @@ export const BlogPage: React.FC = () => {
 export const BlogDetailPage: React.FC = () => {
   const { slug } = useParams();
   const posts = useNexoStore((s) => s.db.blogPosts);
-  const post = posts.find((p) => p.slug === slug) || posts[0];
+  const matched = slug
+    ? posts.find((p) => p.slug === slug && isPublicBlogPost(p as { status?: string; visibility?: string; archived?: boolean }))
+    : undefined;
+
+  if (!matched) {
+    return (
+      <div className="max-w-[720px] mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
+        <p className="text-xs font-mono font-semibold text-[#DC2626]">404 · NOT FOUND</p>
+        <h1 className="text-2xl font-bold text-[#081B33]">Không tìm thấy bài viết</h1>
+        <p className="text-sm text-[#667085]">
+          Bài viết bạn yêu cầu không tồn tại, đã được lưu trữ hoặc chưa được xuất bản công khai.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <Link to="/blog" className="px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] rounded-md">
+            Quay lại Blog
+          </Link>
+          <Link to="/services" className="px-4 py-2 text-xs font-semibold text-[#081B33] bg-white border border-[#E4E7EC] rounded-md">
+            Xem dịch vụ
+          </Link>
+          <Link to="/contact" className="px-4 py-2 text-xs font-semibold text-[#155EEF] hover:underline">
+            Liên hệ hỗ trợ
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <article className="max-w-[780px] mx-auto px-4 sm:px-6 py-10 space-y-4">
       <Link to="/blog" className="text-xs text-[#155EEF] hover:underline">← Quay lại Blog</Link>
-      <p className="text-xs text-[#667085]">{post.category} · {post.author} · {formatDate(post.publishedAt)}</p>
-      <h1 className="text-3xl font-bold text-[#081B33] leading-tight">{post.title}</h1>
+      <p className="text-xs text-[#667085]">{matched.category} · {matched.author} · {formatDate(matched.publishedAt)}</p>
+      <h1 className="text-3xl font-bold text-[#081B33] leading-tight">{matched.title}</h1>
       <div className="bg-white border border-[#E4E7EC] rounded-lg p-6 text-sm text-[#344054] whitespace-pre-line leading-relaxed">
-        {post.content}
+        {matched.content}
       </div>
     </article>
   );

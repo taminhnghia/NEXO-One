@@ -33,7 +33,13 @@ export type Permission =
   | 'pricing:read_public'
   | 'pricing:manage'
   | 'audit:read'
-  | 'system:readiness';
+  | 'system:readiness'
+  | 'analytics:read'
+  | 'automation:manage'
+  | 'cms:publish'
+  | 'data_quality:read'
+  | 'partners:manage'
+  | 'referrals:verify';
 
 const STAFF_ROLES: BusinessRole[] = [
   'super_admin',
@@ -68,6 +74,12 @@ const ROLE_PERMISSIONS: Record<BusinessRole, ReadonlySet<Permission>> = {
     'pricing:manage',
     'audit:read',
     'system:readiness',
+    'analytics:read',
+    'automation:manage',
+    'cms:publish',
+    'data_quality:read',
+    'partners:manage',
+    'referrals:verify',
   ]),
   system_admin: new Set<Permission>([
     'leads:read_all',
@@ -88,6 +100,11 @@ const ROLE_PERMISSIONS: Record<BusinessRole, ReadonlySet<Permission>> = {
     'pricing:manage',
     'audit:read',
     'system:readiness',
+    'analytics:read',
+    'automation:manage',
+    'data_quality:read',
+    'partners:manage',
+    'referrals:verify',
   ]),
   business_manager: new Set<Permission>([
     'leads:read_all',
@@ -102,6 +119,10 @@ const ROLE_PERMISSIONS: Record<BusinessRole, ReadonlySet<Permission>> = {
     'pricing:read_public',
     'audit:read',
     'system:readiness',
+    'analytics:read',
+    'data_quality:read',
+    'partners:manage',
+    'referrals:verify',
   ]),
   sales_manager: new Set<Permission>([
     'leads:read_all',

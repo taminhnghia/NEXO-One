@@ -5,7 +5,7 @@ import { AppError } from '../lib/errors.js';
 import { nextCodeInTransaction, requireAdminDb, serializeDocData } from '../lib/firestore.js';
 import { executeIdempotentTransaction } from '../lib/idempotency.js';
 import { hasPermission } from '../lib/permissions.js';
-import { createOrderReceiptToken, verifyOrderReceiptToken } from '../lib/orderReceiptToken.js';
+import { createOrderReceiptToken, hasDurableReceiptSecret, verifyOrderReceiptToken } from '../lib/orderReceiptToken.js';
 import { calculateAuthoritativeOrderPricing } from './pricingService.js';
 import {
   assertFulfillmentStatusTransition,
@@ -228,6 +228,14 @@ export async function createOrderRecord(params: {
       409,
       'PAYMENT_GATEWAY_NOT_CONFIGURED',
       'Cổng thanh toán trực tuyến chưa được kích hoạt trong giai đoạn Pre-Commercial. Vui lòng chọn Yêu cầu báo giá / Chờ xác nhận thanh toán.'
+    );
+  }
+
+  if (!actor.isAuthenticated && !hasDurableReceiptSecret()) {
+    throw new AppError(
+      503,
+      'RECEIPT_SIGNING_NOT_CONFIGURED',
+      'Hệ thống chưa cấu hình khóa bảo mật phiên (SESSION_SECRET) để cấp biên nhận cho đơn hàng khách vãng lai. Vui lòng đăng nhập tài khoản hoặc gửi yêu cầu tư vấn.'
     );
   }
 

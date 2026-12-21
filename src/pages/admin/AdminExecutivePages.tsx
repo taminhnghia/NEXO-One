@@ -32,14 +32,30 @@ export const AdminExecutiveDashboard: React.FC = () => {
     loading: boolean;
     dbStatus: 'unknown' | 'ready' | 'unconfigured' | 'error';
     message: string;
-    orderCount: number | null;
-    leadCount: number | null;
+    pageCount: number | null;
+    filteredTotalOrders: number | null;
+    globalTotalOrders: number | null;
+    globalTotalLeads: number | null;
+    openTickets: number | null;
+    activeSubscriptions: number | null;
+    confirmedOrderValue: number | null;
+    collectedRevenue: number | null;
+    outstandingReceivables: number | null;
+    approvedCommissions: number | null;
   }>({
     loading: !isDemoMode,
     dbStatus: 'unknown',
     message: '',
-    orderCount: null,
-    leadCount: null,
+    pageCount: null,
+    filteredTotalOrders: null,
+    globalTotalOrders: null,
+    globalTotalLeads: null,
+    openTickets: null,
+    activeSubscriptions: null,
+    confirmedOrderValue: null,
+    collectedRevenue: null,
+    outstandingReceivables: null,
+    approvedCommissions: null,
   });
 
   useEffect(() => {
@@ -49,49 +65,64 @@ export const AdminExecutiveDashboard: React.FC = () => {
     (async () => {
       try {
         const headers = await getAuthBearerHeader();
-        const [ordersRes, leadsRes] = await Promise.all([
-          fetch('/api/orders?limit=100', { cache: 'no-store', headers }),
-          fetch('/api/leads?limit=100', { cache: 'no-store', headers }),
-        ]);
+        const kpiRes = await fetch('/api/ops?action=kpis', { cache: 'no-store', headers });
         if (cancelled) return;
-        if (ordersRes.status === 503 || leadsRes.status === 503) {
-          setServerState({
+        if (kpiRes.status === 503) {
+          setServerState((s) => ({
+            ...s,
             loading: false,
             dbStatus: 'unconfigured',
             message: 'Cơ sở dữ liệu máy chủ (Firebase Admin SDK) chưa được cấu hình IAM. Không hiển thị số liệu Demo để tránh nhầm lẫn doanh thu thật.',
-            orderCount: null,
-            leadCount: null,
-          });
+          }));
           return;
         }
-        if (!ordersRes.ok || !leadsRes.ok) {
-          setServerState({
+        if (!kpiRes.ok) {
+          setServerState((s) => ({
+            ...s,
             loading: false,
             dbStatus: 'error',
-            message: `Không đọc được dữ liệu tổng hợp từ máy chủ (HTTP ${ordersRes.status}/${leadsRes.status}). Không quy lỗi thành doanh thu 0.`,
-            orderCount: null,
-            leadCount: null,
-          });
+            message: `Không đọc được tổng hợp KPI từ máy chủ (HTTP ${kpiRes.status}). Không quy lỗi thành doanh thu 0.`,
+          }));
           return;
         }
-        const ordersJson = (await ordersRes.json()) as { data?: { count?: number } };
-        const leadsJson = (await leadsRes.json()) as { data?: { count?: number } };
+        const json = (await kpiRes.json()) as {
+          data?: {
+            pageCount?: number;
+            filteredTotalOrders?: number;
+            globalTotalOrders?: number;
+            globalTotalLeads?: number;
+            openTickets?: number;
+            activeSubscriptions?: number;
+            confirmedOrderValue?: number;
+            collectedRevenue?: number;
+            outstandingReceivables?: number;
+            approvedCommissions?: number;
+          };
+        };
+        const d = json.data || {};
         setServerState({
           loading: false,
           dbStatus: 'ready',
           message: '',
-          orderCount: typeof ordersJson.data?.count === 'number' ? ordersJson.data.count : 0,
-          leadCount: typeof leadsJson.data?.count === 'number' ? leadsJson.data.count : 0,
+          pageCount: typeof d.pageCount === 'number' ? d.pageCount : 0,
+          filteredTotalOrders: typeof d.filteredTotalOrders === 'number' ? d.filteredTotalOrders : 0,
+          globalTotalOrders: typeof d.globalTotalOrders === 'number' ? d.globalTotalOrders : 0,
+          globalTotalLeads: typeof d.globalTotalLeads === 'number' ? d.globalTotalLeads : 0,
+          openTickets: typeof d.openTickets === 'number' ? d.openTickets : 0,
+          activeSubscriptions: typeof d.activeSubscriptions === 'number' ? d.activeSubscriptions : 0,
+          confirmedOrderValue: typeof d.confirmedOrderValue === 'number' ? d.confirmedOrderValue : 0,
+          collectedRevenue: typeof d.collectedRevenue === 'number' ? d.collectedRevenue : 0,
+          outstandingReceivables: typeof d.outstandingReceivables === 'number' ? d.outstandingReceivables : 0,
+          approvedCommissions: typeof d.approvedCommissions === 'number' ? d.approvedCommissions : 0,
         });
       } catch {
         if (!cancelled) {
-          setServerState({
+          setServerState((s) => ({
+            ...s,
             loading: false,
             dbStatus: 'error',
-            message: 'Mất kết nối tới API máy chủ khi tải Executive Dashboard.',
-            orderCount: null,
-            leadCount: null,
-          });
+            message: 'Mất kết nối tới API /api/ops?action=kpis khi tải Executive Dashboard.',
+          }));
         }
       }
     })();
@@ -192,14 +223,14 @@ export const AdminExecutiveDashboard: React.FC = () => {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            { l: 'Đơn hàng thực (Server)', v: serverState.loading ? '...' : dbReady ? String(serverState.orderCount ?? 0) : 'N/A', s: dbReady ? 'Đã xác minh từ Firestore' : 'Chưa kết nối Admin SDK' },
-            { l: 'Leads thực (Server)', v: serverState.loading ? '...' : dbReady ? String(serverState.leadCount ?? 0) : 'N/A', s: dbReady ? 'Đã xác minh từ Firestore' : 'Chưa kết nối Admin SDK' },
-            { l: 'Sales Pipeline', v: 'N/A', s: 'Cần server-side aggregation' },
-            { l: 'Booking Value', v: 'N/A', s: 'Cần đơn hàng xác minh' },
-            { l: 'Cash Collected', v: 'N/A', s: 'Chưa nối cổng thanh toán' },
-            { l: 'Receivables (Phải thu)', v: 'N/A', s: 'Chưa có công nợ thực' },
-            { l: 'MRR / ARR', v: 'N/A', s: 'Chưa có thuê bao commercial' },
-            { l: 'Hoa hồng / Lợi nhuận gộp', v: canViewCost ? 'N/A' : 'Giới hạn RBAC', s: 'REAL_PAYOUT_ENABLED=false' },
+            { l: 'Tổng đơn hàng toàn hệ thống', v: serverState.loading ? '...' : dbReady ? String(serverState.globalTotalOrders ?? 0) : 'N/A', s: dbReady ? `Aggregation server (pageCount=${serverState.pageCount ?? 0})` : 'Chưa kết nối Admin SDK' },
+            { l: 'Leads thực (Server)', v: serverState.loading ? '...' : dbReady ? String(serverState.globalTotalLeads ?? 0) : 'N/A', s: dbReady ? 'Đã xác minh từ Firestore .count()' : 'Chưa kết nối Admin SDK' },
+            { l: 'Giá trị đơn đã xác nhận', v: serverState.loading ? '...' : dbReady ? formatMoney(serverState.confirmedOrderValue ?? 0, 'VND', db.currencies) : 'N/A', s: 'Không gồm đơn hủy' },
+            { l: 'Doanh thu đã thu (Paid)', v: serverState.loading ? '...' : dbReady ? formatMoney(serverState.collectedRevenue ?? 0, 'VND', db.currencies) : 'N/A', s: 'Chỉ tính giao dịch đã xác nhận thanh toán' },
+            { l: 'Công nợ phải thu', v: serverState.loading ? '...' : dbReady ? formatMoney(serverState.outstandingReceivables ?? 0, 'VND', db.currencies) : 'N/A', s: 'Confirmed - Collected' },
+            { l: 'Thuê bao đang hoạt động', v: serverState.loading ? '...' : dbReady ? String(serverState.activeSubscriptions ?? 0) : 'N/A', s: 'MRR loại trừ phí khởi tạo một lần' },
+            { l: 'Ticket đang mở', v: serverState.loading ? '...' : dbReady ? String(serverState.openTickets ?? 0) : 'N/A', s: 'open / in_progress / pending / escalated' },
+            { l: 'Hoa hồng đã duyệt', v: canViewCost ? (serverState.loading ? '...' : dbReady ? formatMoney(serverState.approvedCommissions ?? 0, 'VND', db.currencies) : 'N/A') : 'Giới hạn RBAC', s: 'REAL_PAYOUT_ENABLED=false' },
           ].map((k) => (
             <div key={k.l} className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5">
               <p className="text-xs text-[#667085]">{k.l}</p>

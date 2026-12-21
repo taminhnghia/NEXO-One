@@ -20,6 +20,7 @@ import {
   ticketsHandler,
 } from './server/handlers/businessApis.js';
 import { aiRecommendHandler } from './server/handlers/aiRecommend.js';
+import { opsHandler } from './server/handlers/opsApi.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -52,6 +53,9 @@ app.all(['/api/tickets', '/api/tickets/:id'], ticketsHandler);
 
 // Dual-mode AI advisor proxy (Gemini server-side or rule-based fallback)
 app.post('/api/ai/recommend', aiRecommendHandler);
+
+// Consolidated V2.5 ops router (KPI aggregation, referral verify, automation)
+app.all('/api/ops', opsHandler);
 
 // Facebook OAuth 2.0 routes (stateless HMAC-signed cookies)
 app.get('/api/auth/facebook/status', facebookStatusHandler);

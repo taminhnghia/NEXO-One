@@ -169,10 +169,10 @@ describe('NEXO ONE V2.0 — Mega Implementation Package 08', () => {
     expect(ext.status).toBe('blocked_external');
   });
 
-  it('stays within Vercel Hobby 12 Serverless Functions limit (currently 11)', () => {
+  it('stays within Vercel Hobby 12 Serverless Functions limit (12/12 with consolidated api/ops.ts)', () => {
     const apiFiles = listApiFiles(path.resolve(process.cwd(), 'api'));
     expect(apiFiles.length).toBeLessThanOrEqual(12);
-    expect(apiFiles.length).toBe(11);
+    expect(apiFiles.length).toBe(12);
   });
 
   it('keeps DRAFT_firestore.rules covering V2.0 financial & partner collections with client ledger writes denied', () => {

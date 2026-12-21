@@ -193,7 +193,9 @@ describe('NEXO ONE V1.1 Real Business Operations Unit Suite', () => {
     );
     expect(res.getStatus()).toBe(503);
     expect(res.getBody().ok).toBe(false);
-    expect(res.getBody().code).toBe('SERVER_DB_NOT_CONFIGURED');
+    expect(['SERVER_DB_NOT_CONFIGURED', 'RECEIPT_SIGNING_NOT_CONFIGURED']).toContain(
+      res.getBody().code
+    );
   });
 
   it('OPS-09: Dry-run migration planner strictly excludes demo transactional collections', () => {

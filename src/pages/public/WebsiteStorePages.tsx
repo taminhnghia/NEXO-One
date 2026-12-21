@@ -528,13 +528,24 @@ export const WebsiteLivePreviewPage: React.FC = () => {
   const addToCart = useNexoStore((s) => s.addToCart);
   const navigate = useNavigate();
 
-  const tpl = db.v12.websiteTemplates.find((t) => t.slug === slug) || db.v12.websiteTemplates[0];
+  const tpl = slug ? db.v12.websiteTemplates.find((t) => t.slug === slug) : undefined;
   const [viewport, setViewport] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
   const [brandName, setBrandName] = useState(tpl?.name.replace(/^Mẫu\s+/i, '') || 'Thương hiệu Demo');
   const [accentColor, setAccentColor] = useState(tpl?.accentColor || '#155EEF');
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
 
-  if (!tpl) return null;
+  if (!tpl) {
+    return (
+      <div className="max-w-[720px] mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
+        <p className="text-xs font-mono font-semibold text-[#DC2626]">404 · NOT FOUND</p>
+        <h1 className="text-2xl font-bold text-[#081B33]">Không tìm thấy mẫu website</h1>
+        <p className="text-sm text-[#667085]">Mẫu giao diện bạn truy cập không tồn tại hoặc đã bị gỡ khỏi danh mục.</p>
+        <Link to="/websites/templates" className="inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] rounded-md">
+          Quay lại kho giao diện
+        </Link>
+      </div>
+    );
+  }
   const Renderer = pickPreviewRenderer(tpl);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {

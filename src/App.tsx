@@ -145,6 +145,7 @@ const AdminMarketplaceOrdersPage = lazyNamed(() => import('./pages/admin/AdminV1
 const AdminMasterDataPage = lazyNamed(() => import('./pages/admin/AdminV12MasterDataPages'), 'AdminMasterDataPage');
 const AdminSystemReadinessPage = lazyNamed(() => import('./pages/admin/AdminSystemReadinessPage'), 'AdminSystemReadinessPage');
 const AdminAutomationCenterPage = lazyNamed(() => import('./pages/admin/AdminAutomationCenterPage'), 'AdminAutomationCenterPage');
+const AdminDataQualityPage = lazyNamed(() => import('./pages/admin/AdminDataQualityPage'), 'AdminDataQualityPage');
 
 // Commercial Storefronts, Solutions & Marketplace (lazy-loaded)
 const DomainBulkSearchPage = lazyNamed(() => import('./pages/public/DomainCenterPages'), 'DomainBulkSearchPage');
@@ -254,6 +255,7 @@ const ADMIN_NAV: PortalNavItem[] = [
   { label: 'Nội dung & Tri thức', to: '/admin/content', icon: FileText },
   { label: 'Tích hợp API', to: '/admin/integrations', icon: Plug },
   { label: 'Automation Center', to: '/admin/automation', icon: Activity },
+  { label: 'Data Quality Center', to: '/admin/data-quality', icon: Database },
   { label: 'Hệ thống & Demo DB', to: '/admin/system', icon: Activity },
   { label: 'Readiness Center', to: '/admin/system/readiness', icon: Activity },
 ];
@@ -262,6 +264,7 @@ const SUPER_ADMIN_NAV: PortalNavItem[] = [
   { label: 'Hệ thống & Audit Log', to: '/super-admin', icon: Activity, end: true },
   { label: 'Readiness Center', to: '/super-admin/readiness', icon: Activity },
   { label: 'Automation Center', to: '/super-admin/automation', icon: Activity },
+  { label: 'Data Quality Center', to: '/super-admin/data-quality', icon: Database },
   { label: 'Điều hành tổng quan', to: '/super-admin/executive', icon: LayoutDashboard },
   { label: 'Đơn hàng & Review', to: '/super-admin/orders', icon: ShoppingBag },
   { label: 'Tích hợp & Webhook', to: '/super-admin/integrations', icon: Plug },
@@ -594,6 +597,7 @@ export function App() {
             <Route path="content" element={<AdminContentPage />} />
             <Route path="integrations" element={<AdminIntegrationsPage />} />
             <Route path="automation" element={<AdminAutomationCenterPage />} />
+            <Route path="data-quality" element={<AdminDataQualityPage />} />
             <Route path="system" element={<AdminSystemDemoPage />} />
             <Route path="system/readiness" element={<AdminSystemReadinessPage />} />
           </Route>
@@ -612,6 +616,7 @@ export function App() {
             <Route index element={<AdminSystemDemoPage />} />
             <Route path="readiness" element={<AdminSystemReadinessPage />} />
             <Route path="automation" element={<AdminAutomationCenterPage />} />
+            <Route path="data-quality" element={<AdminDataQualityPage />} />
             <Route path="executive" element={<AdminExecutiveDashboard />} />
             <Route path="orders" element={<AdminOrdersPage />} />
             <Route path="orders/:orderId" element={<AdminOrdersPage />} />

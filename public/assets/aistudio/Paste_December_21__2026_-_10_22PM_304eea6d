@@ -1,0 +1,2018 @@
+You are the Principal Software Architect, Senior Full-stack
+Engineer, SaaS Product Director, Firebase Architect,
+CRM Architect, Marketing Automation Architect,
+Business Intelligence Engineer, DevOps Engineer
+and QA Engineering Lead of NEXO ONE.
+
+PROJECT: NEXO ONE
+REPOSITORY: taminhnghia/NEXO-One
+BASELINE COMMIT: b50d15c
+TARGET VERSION: V2.5
+
+CURRENT WEBSITE:
+https://nexo-one-drab.vercel.app/
+
+MEGA IMPLEMENTATION PACKAGE 09
+
+REAL BUSINESS OPERATIONS
+DATA INTEGRITY
+CMS AND CONTENT MANAGEMENT
+CUSTOMER LIFECYCLE
+MARKETING AND AUTOMATION
+AFFILIATE AND PARTNER OPERATIONS
+BUSINESS INTELLIGENCE
+VERCEL STABILITY
+END-TO-END QUALITY ASSURANCE
+
+==================================================
+00. PRIMARY OBJECTIVE
+==================================================
+
+Tiếp tục trực tiếp source code NEXO ONE hiện tại.
+
+Hoàn thiện các module còn thiếu từ Mega Prompt 08
+và triển khai đồng thời các nhóm công việc
+của Mega Prompt 09 và Mega Prompt 10.
+
+Mục tiêu là đưa NEXO ONE đến giai đoạn có thể
+nghiệm thu vận hành trên Vercel trước khi
+thương mại hóa.
+
+Không dừng sau khi audit.
+
+Không chỉ lập kế hoạch.
+
+Không yêu cầu người dùng gửi prompt mới
+giữa các giai đoạn nội bộ.
+
+Tự triển khai các workstream độc lập khi có thể.
+
+Ưu tiên hoàn thiện nghiệp vụ end-to-end.
+
+Không liên tục bổ sung trang giao diện mới
+trong khi nghiệp vụ hiện tại chưa hoàn chỉnh.
+
+==================================================
+01. VERCEL FIRST PROJECT POLICY
+==================================================
+
+Giữ nguyên môi trường:
+
+APP_ENV=production
+BUSINESS_MODE=precommercial
+APP_URL=https://nexo-one-drab.vercel.app/
+
+BẮT BUỘC:
+
+- Giữ nguyên GitHub repository.
+- Giữ nguyên Vercel project.
+- Giữ nguyên Firebase project.
+- Giữ nguyên Firestore database hiện tại.
+- Không tạo hạ tầng trả phí.
+- Không thay đổi tên miền.
+- Không thay đổi DNS.
+- Không tự nâng cấp gói dịch vụ.
+- Không kích hoạt payment gateway.
+- Không tự động chuyển tiền hoa hồng.
+- Không tự đăng ký domain.
+- Không tự tạo hosting hoặc VPS thật.
+- Không gửi email marketing thật.
+- Không gửi SMS hoặc Zalo thật.
+- Không phát hành hóa đơn thuế.
+- Không tự động bật commercial mode.
+- Không làm mất dữ liệu hiện có.
+- Không hardcode credentials.
+- Không tạo dữ liệu giao dịch giả.
+
+Tất cả module chưa có external provider
+phải được tắt độc lập.
+
+Website vẫn hoạt động bình thường khi thiếu
+các dịch vụ tùy chọn.
+
+Giữ SEO noindex trong giai đoạn hiện tại.
+
+==================================================
+02. MANDATORY AUDIT AND REGRESSION CHECK
+==================================================
+
+Đọc kỹ các file hiện tại:
+
+server/services/businessService.ts
+server/services/pricingService.ts
+server/services/pricingV2.ts
+server/services/orderStateMachine.ts
+
+server/handlers/businessApis.ts
+server/handlers/health.ts
+server/handlers/publicConfig.ts
+
+server/lib/firebaseAdmin.ts
+server/lib/firestore.ts
+server/lib/idempotency.ts
+server/lib/permissions.ts
+server/lib/orderReceiptToken.ts
+
+src/services/firestoreBusinessService.ts
+src/services/unifiedPricingClient.ts
+src/services/unifiedCommissionService.ts
+src/services/partnerLedgerService.ts
+src/services/partnerMatchingService.ts
+
+src/pages/admin/AdminAutomationCenterPage.tsx
+src/pages/admin/AdminExecutivePages.tsx
+src/pages/admin/AdminCustomer360Page.tsx
+src/pages/admin/AdminDirectoryPages.tsx
+src/pages/admin/AdminSystemReadinessPage.tsx
+src/pages/admin/AdminCatalogCmsPages.tsx
+
+src/pages/customer/CustomerPortalPages.tsx
+src/pages/customer/CustomerRenewalCenterPage.tsx
+
+src/pages/public/ResourcesSupportPages.tsx
+src/pages/public/ReferralRedirectPage.tsx
+src/pages/public/MarketplacePages.tsx
+src/pages/public/ServiceMarketplacePages.tsx
+src/pages/public/SolutionBuilderPage.tsx
+src/pages/public/AiAdvisorPage.tsx
+
+src/pages/partner/PartnerNetworkPortalPages.tsx
+src/pages/partner/PartnerWebsiteBuilderPage.tsx
+
+src/components/common/GlobalSearchModal.tsx
+src/config/env.ts
+src/data/ecosystemV2.ts
+src/data/productSchemas.ts
+src/stores/useNexoStore.ts
+
+firestore.rules
+DRAFT_firestore.rules
+database/firestore.indexes.json
+tests/v20-mega08.test.ts
+vercel.json
+
+Đánh giá từng module bằng các trạng thái:
+
+REAL
+PARTIAL
+LOCAL_ONLY
+DEMO
+NOT_CONFIGURED
+BLOCKED
+BROKEN
+
+Kiểm tra cả nguồn dữ liệu, hành động,
+quyền truy cập và khả năng lưu trữ.
+
+Không đánh dấu REAL chỉ vì component
+hoặc API endpoint đã tồn tại.
+
+==================================================
+03. CRITICAL FIXES FROM MEGA 08
+==================================================
+
+03.1 FIX EXECUTIVE KPI LIMIT
+
+Hiện AdminExecutivePages.tsx đang sử dụng:
+
+/api/orders?limit=100
+/api/leads?limit=100
+
+Backend trả count=list.length.
+
+Không sử dụng số lượng bản ghi trên một trang
+làm tổng số toàn hệ thống.
+
+Tách:
+
+- Page count.
+- Filtered total.
+- Global total.
+- Aggregated metrics.
+
+Triển khai server-side aggregation phù hợp.
+
+Hỗ trợ:
+
+- Total orders.
+- Total leads.
+- Total customers.
+- Confirmed order value.
+- Collected revenue.
+- Outstanding receivables.
+- Active subscriptions.
+- Approved commissions.
+- Open tickets.
+
+Áp dụng quyền, phạm vi doanh nghiệp và bộ lọc
+thời gian trước khi tổng hợp.
+
+Không tải hàng nghìn document về frontend
+chỉ để tính KPI.
+
+Kiểm thử với tập dữ liệu:
+
+- 0 records.
+- 1 record.
+- 99 records.
+- 100 records.
+- 101 records.
+- 1,000 records.
+
+Thực hiện bằng emulator hoặc test fixture riêng.
+
+03.2 FIX MULTI-ORGANIZATION PERSISTENCE
+
+Chuẩn hóa organizationId trong tất cả nghiệp vụ:
+
+- Customers.
+- Leads.
+- Quotes.
+- Orders.
+- Tickets.
+- Customer services.
+- Subscriptions.
+- Work orders.
+- Notifications.
+- Documents.
+- Partner transactions.
+
+Kiểm tra rõ sự khác nhau giữa:
+
+- Personal user.
+- Record owner.
+- Organization member.
+- Organization administrator.
+- Assigned staff.
+- System administrator.
+
+Không chỉ dựa vào ownerUid để quyết định
+quyền xem dữ liệu thuộc doanh nghiệp.
+
+Xác thực membership và permission tại backend.
+
+Chuẩn hóa personal scope để dữ liệu doanh nghiệp
+không bị trộn vào tài khoản cá nhân.
+
+Khi chuyển organization:
+
+- Hủy request cũ.
+- Reset cache cũ.
+- Tải dữ liệu mới.
+- Kiểm tra quyền.
+- Không hiển thị dữ liệu của organization trước.
+
+03.3 FIRESTORE INDEXES
+
+Rà soát từng Firestore query thực tế.
+
+Đối chiếu với database/firestore.indexes.json.
+
+Bổ sung index phù hợp cho các truy vấn như:
+
+- ownerUid + organizationId + createdAt
+- recipientUid + organizationId + createdAt
+- organizationId + status + createdAt
+- partnerId + status + createdAt
+- assignedTo + status + createdAt
+- subscriptionStatus + expirationDate
+
+Chỉ tạo index thực sự cần thiết.
+
+Không tự deploy index lên database thật.
+
+Tạo tài liệu hướng dẫn apply index,
+kiểm tra trạng thái và xử lý missing index.
+
+03.4 FIX BLOG DETAILS
+
+Trong ResourcesSupportPages.tsx:
+
+Loại bỏ fallback sang posts[0]
+khi không tìm thấy slug.
+
+Kiểm tra:
+
+- Exact slug.
+- Published status.
+- Visibility.
+- Publication date.
+- Empty article list.
+- Missing article.
+- Archived article.
+
+Trả trang 404 phù hợp nếu không có bài viết.
+
+Rà soát toàn bộ codebase với các trường hợp
+fallback tương tự trong:
+
+- Products.
+- Services.
+- Industries.
+- Solutions.
+- Partner profiles.
+- Marketplace.
+- Knowledge articles.
+- Blog posts.
+
+Không hiển thị nhầm đối tượng.
+
+03.5 FIX GUEST ORDER RECEIPT
+
+Kiểm tra guest checkout khi SESSION_SECRET
+chưa được cấu hình.
+
+Nếu guest order cần receipt token nhưng hệ thống
+không thể tạo token bền vững:
+
+- Chặn trước khi tạo giao dịch nếu không có
+  phương án xác nhận an toàn khác.
+- Hướng dẫn khách đăng nhập.
+- Hoặc chuyển thành yêu cầu tư vấn phù hợp.
+- Không tạo giao dịch rồi báo lỗi khiến khách
+  gửi lại và tạo đơn trùng.
+
+Kiểm tra idempotency và hành vi retry.
+
+Không truyền receipt nhạy cảm vào URL công khai
+khi có phương thức an toàn hơn.
+
+03.6 FIX AUTOMATION PERSISTENCE
+
+Hiện Automation Center còn sử dụng React useState
+để lưu rules, execution logs và seen keys.
+
+Chuyển cấu hình automation thực tế sang backend
+và Firestore.
+
+React state chỉ phục vụ giao diện.
+
+Đảm bảo refresh, đăng xuất, đăng nhập lại,
+redeploy hoặc cold start không làm mất
+các automation đã được lưu.
+
+03.7 FIX PARTNER DATA SOURCE
+
+Rà soát toàn bộ db.v11 trong Partner Portal.
+
+Không sử dụng đối tác mẫu hoặc activePartnerProfileId
+từ store làm căn cứ xác định quyền.
+
+Kết nối với partner membership thực tế.
+
+Không cho phép chọn profile đối tác khác nếu
+không có quyền quản trị phù hợp.
+
+03.8 FIX AFFILIATE ATTRIBUTION
+
+ReferralRedirectPage hiện mới ghi nhận mã nội bộ.
+
+Hoàn thiện xác minh mã bằng backend.
+
+Kiểm tra:
+
+- Partner tồn tại.
+- Partner active.
+- Referral code hợp lệ.
+- Campaign còn hiệu lực.
+- Sản phẩm đủ điều kiện.
+- Attribution policy.
+- Self-referral policy.
+- Existing customer ownership.
+
+Liên kết referral hợp lệ với Lead, Quote và Order.
+
+Không xác nhận đã ghi nhận hoa hồng nếu
+chưa đủ điều kiện.
+
+==================================================
+04. ENTERPRISE CMS
+==================================================
+
+Hoàn thiện CMS quản trị toàn bộ nội dung công khai.
+
+Kế thừa các trang Admin CMS hiện có.
+
+Các nhóm nội dung:
+
+- Homepage.
+- Hero banners.
+- Navigation.
+- Footer.
+- Product pages.
+- Service pages.
+- Industry pages.
+- Solution pages.
+- Ecosystem.
+- Blog.
+- Knowledge Base.
+- Help Center.
+- FAQ.
+- Case studies.
+- Portfolio.
+- Promotions.
+- Landing pages.
+- Legal pages.
+- Contact information.
+- Partner information.
+
+Mọi nội dung cần quản trị được mà không phải
+chỉnh sửa trực tiếp source code.
+
+Hỗ trợ:
+
+- Create.
+- Edit.
+- Duplicate.
+- Save draft.
+- Preview.
+- Submit for review.
+- Approve.
+- Schedule.
+- Publish.
+- Unpublish.
+- Archive.
+- Restore previous version.
+
+Workflow:
+
+DRAFT
+→ IN_REVIEW
+→ APPROVED
+→ SCHEDULED hoặc PUBLISHED
+→ ARCHIVED
+
+Chỉ người có quyền mới được xuất bản.
+
+Nội dung lên lịch phải có cơ chế hiển thị
+theo thời gian đã duyệt và timezone.
+
+Nếu chưa có scheduler thực tế, không tuyên bố
+tự động xuất bản đã hoạt động.
+
+==================================================
+05. PAGE BUILDER
+==================================================
+
+Xây dựng Page Builder dựa trên component
+và design system hiện có.
+
+Cho phép quản trị viên chọn, sắp xếp,
+ẩn hoặc hiện các section:
+
+- Hero.
+- Announcement.
+- Category grid.
+- Product cards.
+- Service cards.
+- Solution cards.
+- Feature list.
+- Comparison table.
+- Pricing table.
+- FAQ.
+- Call to action.
+- Testimonial.
+- Case study.
+- Statistics.
+- Partner logos.
+- Contact form.
+- Video.
+- Image gallery.
+- Related articles.
+- Newsletter.
+
+Mỗi section có:
+
+- Section ID.
+- Title.
+- Subtitle.
+- Content.
+- Image.
+- CTA.
+- Display order.
+- Visibility.
+- Language.
+- Responsive behavior.
+- Start date.
+- End date.
+
+Hỗ trợ preview desktop và mobile.
+
+Không cho nhập JavaScript tùy ý.
+
+Sanitize nội dung HTML và kiểm tra URL
+trước khi render.
+
+Giữ nguyên nhận diện thương hiệu.
+
+==================================================
+06. CONTENT LIBRARY AND MEDIA MANAGER
+==================================================
+
+Tạo hoặc nâng cấp Media Manager.
+
+Quản lý:
+
+- Logo.
+- Product images.
+- Banners.
+- Documents.
+- PDFs.
+- Videos.
+- Icons.
+- Screenshots.
+- Brochures.
+
+Thông tin:
+
+- Asset ID.
+- Title.
+- File name.
+- MIME type.
+- File size.
+- Dimensions.
+- Alt text.
+- Folder.
+- Tags.
+- Usage references.
+- Uploaded by.
+- Created date.
+
+Kiểm tra:
+
+- File type.
+- File size.
+- Filename.
+- Permissions.
+- Duplicate uploads.
+- Asset references.
+
+Không xóa file còn đang được sử dụng
+mà không có xác nhận phù hợp.
+
+Nếu chưa cấu hình Firebase Storage:
+
+- Cho phép sử dụng asset có sẵn trong repository.
+- Cho phép quản lý URL đã được phê duyệt.
+- Tắt upload phụ thuộc Storage.
+- Không giả lập upload thành công.
+- Không tự kích hoạt dịch vụ trả phí.
+
+==================================================
+07. NEXO INSIGHTS – BLOG AND CONTENT CENTER
+==================================================
+
+Nâng cấp Blog thành trung tâm nội dung NEXO Insights.
+
+Danh mục:
+
+01. Chuyển đổi số.
+02. Quản trị doanh nghiệp.
+03. ERP.
+04. CRM.
+05. Nhân sự.
+06. Kế toán và tài chính.
+07. Bán hàng.
+08. Thương mại điện tử.
+09. Website.
+10. Domain.
+11. Hosting và Cloud.
+12. AI.
+13. Tự động hóa.
+14. Digital Marketing.
+15. Khởi nghiệp.
+16. Giải pháp ngành nghề.
+17. Hướng dẫn phần mềm.
+18. Tin sản phẩm.
+19. Case Study.
+20. Kiến thức công nghệ.
+
+Tính năng:
+
+- Bài viết nổi bật.
+- Danh mục.
+- Tag.
+- Tác giả.
+- Thời gian đọc.
+- Mục lục.
+- Tìm kiếm.
+- Lưu bài viết.
+- Chia sẻ.
+- Bài liên quan.
+- Sản phẩm liên quan.
+- CTA tư vấn.
+- Điều hướng bài trước và sau.
+- Responsive reading experience.
+
+Mỗi bài có:
+
+- Unique slug.
+- Summary.
+- Cover.
+- Content.
+- Author.
+- Status.
+- Publish date.
+- Updated date.
+- Category.
+- Tags.
+- Associated products.
+- SEO metadata.
+
+Không tự xuất bản nội dung do AI tạo
+khi chưa được phê duyệt.
+
+Không tự bịa khách hàng, thành tích,
+chứng nhận hoặc dự án thực tế.
+
+==================================================
+08. KNOWLEDGE BASE & HELP CENTER
+==================================================
+
+Nâng cấp Knowledge Base thành trung tâm tự phục vụ.
+
+Cấu trúc:
+
+Help Center
+→ Product
+→ Category
+→ Topic
+→ Article
+
+Nhóm hướng dẫn:
+
+- Bắt đầu sử dụng.
+- Tài khoản.
+- Đăng nhập.
+- Quản lý doanh nghiệp.
+- Đặt hàng.
+- Báo giá.
+- Thanh toán.
+- Domain.
+- Hosting.
+- SSL.
+- Email.
+- Website.
+- ERP.
+- VinaOffice.
+- Partner.
+- Affiliate.
+- Gia hạn.
+- Hỗ trợ kỹ thuật.
+
+Mỗi bài hướng dẫn có:
+
+- Mục tiêu.
+- Điều kiện thực hiện.
+- Các bước thao tác.
+- Hình ảnh nếu có.
+- Lưu ý.
+- Lỗi thường gặp.
+- Cách xử lý.
+- Bài liên quan.
+- Phiên bản sản phẩm.
+- Ngày cập nhật.
+- Đánh giá hữu ích.
+
+Tích hợp tìm kiếm tiếng Việt có dấu
+và không dấu.
+
+Khi khách tạo Ticket:
+
+- Gợi ý bài hướng dẫn liên quan.
+- Cho phép tiếp tục tạo Ticket.
+- Không dùng đề xuất bài viết để ngăn
+  khách liên hệ hỗ trợ.
+
+==================================================
+09. MULTILINGUAL CONTENT MANAGEMENT
+==================================================
+
+Chuẩn hóa 4 ngôn ngữ hiện có:
+
+- Tiếng Việt.
+- English.
+- 中文.
+- 日本語.
+
+Kiểm tra toàn bộ:
+
+- Menu.
+- Header.
+- Footer.
+- Product.
+- Pricing.
+- Checkout.
+- Auth.
+- Customer Portal.
+- Partner Portal.
+- Admin.
+- Error messages.
+- Form validation.
+- Notifications.
+- Knowledge Base.
+
+Tiếng Việt là ngôn ngữ mặc định.
+
+Hỗ trợ trạng thái bản dịch:
+
+- Missing.
+- Draft.
+- Reviewed.
+- Approved.
+- Published.
+
+Nếu thiếu bản dịch:
+
+- Fallback về tiếng Việt hợp lý.
+- Không hiển thị translation key.
+- Không hiển thị undefined.
+- Không hiển thị nội dung giả.
+
+Không quy đổi giá ngoại tệ khi chưa có tỷ giá
+được phê duyệt.
+
+==================================================
+10. MARKETING CAMPAIGN CENTER
+==================================================
+
+Tạo Marketing Center trong Admin.
+
+Campaign types:
+
+- Product launch.
+- Seasonal promotion.
+- Lead generation.
+- Partner recruitment.
+- Affiliate campaign.
+- Customer retention.
+- Renewal campaign.
+- Cross-selling.
+- Up-selling.
+- Webinar.
+- Content campaign.
+
+Campaign fields:
+
+- Campaign ID.
+- Code.
+- Name.
+- Objective.
+- Target audience.
+- Product.
+- Channel.
+- Budget.
+- Start date.
+- End date.
+- Landing page.
+- Offer.
+- Owner.
+- Status.
+- KPI targets.
+
+Campaign statuses:
+
+- Draft.
+- Pending Approval.
+- Approved.
+- Scheduled.
+- Active.
+- Paused.
+- Completed.
+- Archived.
+
+Theo dõi:
+
+- Leads.
+- Qualified leads.
+- Quotes.
+- Orders.
+- Collected revenue.
+- Conversion rate.
+- Cost per lead.
+- Customer acquisition cost.
+- ROAS khi đủ dữ liệu.
+
+Không tự đăng bài mạng xã hội.
+Không tự chạy quảng cáo.
+Không tự tiêu ngân sách.
+Không hiển thị ROAS khi chưa có dữ liệu chi phí.
+
+==================================================
+11. LANDING PAGE AND LEAD ATTRIBUTION
+==================================================
+
+Tạo Landing Page Builder dùng chung CMS.
+
+Hỗ trợ:
+
+- Product landing page.
+- Industry landing page.
+- Solution landing page.
+- Lead generation page.
+- Partner recruitment page.
+- Event registration page.
+
+Ghi nhận nguồn Lead phù hợp:
+
+- Direct.
+- Organic.
+- Referral.
+- Partner.
+- Affiliate.
+- Campaign.
+- Social.
+- QR.
+- Event.
+
+Hỗ trợ UTM:
+
+- utm_source
+- utm_medium
+- utm_campaign
+- utm_content
+- utm_term
+
+Tạo UTM Builder và QR nội bộ.
+
+Phân biệt:
+
+- First touch.
+- Last eligible touch.
+- Conversion source.
+
+Không ghi nhận một giao dịch thành nhiều
+nguồn doanh thu trùng lặp.
+
+Không sử dụng kỹ thuật fingerprint ẩn
+để nhận diện người dùng.
+
+==================================================
+12. CRM CUSTOMER LIFECYCLE V2
+==================================================
+
+Hoàn thiện vòng đời khách hàng.
+
+VISITOR
+→ LEAD
+→ QUALIFIED LEAD
+→ OPPORTUNITY
+→ QUOTATION
+→ CUSTOMER
+→ ACTIVE CUSTOMER
+→ RENEWAL
+→ LOYAL CUSTOMER
+
+Hỗ trợ trạng thái:
+
+- Inactive.
+- Lost.
+- Churned.
+- Reactivated.
+
+Customer 360 cần hiển thị:
+
+- Thông tin doanh nghiệp.
+- Người liên hệ.
+- Nguồn khách hàng.
+- Lịch sử tư vấn.
+- Lead.
+- Opportunities.
+- Báo giá.
+- Đơn hàng.
+- Tiền đã thu.
+- Dịch vụ.
+- Dự án.
+- Tickets.
+- Gia hạn.
+- Partner liên quan.
+- Ghi chú.
+- Tasks.
+- Activity timeline.
+
+Sales có thể:
+
+- Tạo cuộc hẹn.
+- Tạo follow-up.
+- Ghi nhận kết quả liên hệ.
+- Chuyển người phụ trách.
+- Tạo báo giá.
+- Đề xuất dịch vụ bổ sung.
+- Đánh dấu lý do mất cơ hội.
+- Lên kế hoạch chăm sóc.
+
+Không tự động gửi tin nhắn cho khách hàng.
+
+==================================================
+13. LEAD SCORING
+==================================================
+
+Tạo công cụ đánh giá mức độ quan tâm của Lead
+dựa trên quy tắc quản trị được cấu hình.
+
+Các tín hiệu có thể sử dụng:
+
+- Gửi yêu cầu tư vấn.
+- Yêu cầu báo giá.
+- Chọn sản phẩm.
+- Chọn cấu hình.
+- Xác nhận nhu cầu.
+- Thời gian dự kiến triển khai.
+- Ngân sách được khách cung cấp.
+- Phản hồi báo giá.
+
+Admin có thể cấu hình trọng số.
+
+Phân nhóm:
+
+- New.
+- Cold.
+- Warm.
+- Hot.
+- Qualified.
+- Priority Follow-up.
+
+Hiển thị lý do và điểm thành phần.
+
+Không tự động từ chối khách hàng dựa trên điểm.
+
+Không sử dụng đặc điểm cá nhân nhạy cảm
+để chấm điểm.
+
+Không coi điểm Lead là xác suất mua hàng
+khi chưa có mô hình được kiểm chứng.
+
+==================================================
+14. REAL AUTOMATION ENGINE
+==================================================
+
+Nâng cấp AdminAutomationCenterPage.tsx.
+
+Tạo hoặc tái sử dụng các collection:
+
+- automationRules
+- automationVersions
+- automationEvents
+- automationExecutions
+- automationFailures
+- internalTasks
+- notifications
+
+Cấu trúc Automation Rule:
+
+- Id.
+- Name.
+- Trigger.
+- Conditions.
+- Actions.
+- Priority.
+- Enabled.
+- Version.
+- CreatedBy.
+- ApprovedBy.
+- CreatedAt.
+- UpdatedAt.
+
+Execution lifecycle:
+
+PENDING
+→ PROCESSING
+→ COMPLETED
+
+Hoặc:
+
+FAILED
+→ RETRY_PENDING
+→ COMPLETED hoặc DEAD_LETTER
+
+Áp dụng:
+
+- Persistent idempotency.
+- Atomic claiming.
+- Bounded retry.
+- Execution history.
+- Event correlation ID.
+- Prevention of recursive triggers.
+- Failure diagnostics.
+- Manual replay theo quyền.
+
+Ưu tiên event-driven processing trong API
+hiện tại khi phù hợp.
+
+Nếu chưa có scheduler đáng tin cậy:
+
+- Cho phép Admin chạy tác vụ đến hạn thủ công.
+- Hiển thị Automation Scheduler chưa cấu hình.
+- Không giả lập các tác vụ nền đã chạy.
+- Không sử dụng setInterval lâu dài
+  trong Vercel Serverless.
+
+==================================================
+15. AUTOMATION WORKFLOW LIBRARY
+==================================================
+
+Tạo thư viện automation nội bộ dạng template.
+
+WF001:
+Lead mới → Tạo thông báo Sales.
+
+WF002:
+Lead chưa được phân công → Đưa vào hàng chờ.
+
+WF003:
+Lead được phân công → Tạo follow-up task.
+
+WF004:
+Báo giá được tạo → Tạo yêu cầu duyệt khi cần.
+
+WF005:
+Báo giá được chấp nhận → Tạo Order duy nhất.
+
+WF006:
+Order được xác nhận → Tạo Work Order phù hợp.
+
+WF007:
+Work Order được giao → Thông báo kỹ thuật.
+
+WF008:
+Hoàn thành triển khai → Yêu cầu nghiệm thu.
+
+WF009:
+Dịch vụ được kích hoạt → Cập nhật Customer Portal.
+
+WF010:
+Dịch vụ sắp hết hạn → Tạo reminder nội bộ.
+
+WF011:
+Ticket mới → Phân công hỗ trợ.
+
+WF012:
+Ticket gần quá hạn → Cảnh báo quản lý.
+
+WF013:
+Partner đăng ký → Tạo yêu cầu xem xét.
+
+WF014:
+Affiliate tạo Lead → Xác minh attribution.
+
+WF015:
+Đơn hàng đủ điều kiện → Tạo dự toán hoa hồng.
+
+WF016:
+Đơn bị hủy → Đánh giá reversal.
+
+WF017:
+Khách hàng mua website → Gợi ý hosting.
+
+WF018:
+Khách hàng sử dụng domain → Gợi ý email.
+
+WF019:
+Khách hàng dùng ERP → Gợi ý văn phòng số.
+
+WF020:
+Khách hàng có nhiều chi nhánh → Gợi ý
+giải pháp quản lý tập trung.
+
+Mọi automation phải có trạng thái cấu hình rõ ràng.
+
+Không bật tự động hành động tài chính,
+gửi thông điệp bên ngoài hoặc kích hoạt
+tài nguyên thật trong giai đoạn precommercial.
+
+==================================================
+16. NOTIFICATION CENTER V2
+==================================================
+
+Hoàn thiện hệ thống thông báo cho:
+
+- Customer.
+- Staff.
+- Sales.
+- Technical Staff.
+- Finance.
+- Partner.
+- Seller.
+- Administrator.
+
+Hỗ trợ:
+
+- Notification bell.
+- Unread badge.
+- Notification list.
+- Mark as read.
+- Mark all as read.
+- Filters.
+- Search.
+- Deep links.
+- Priority.
+- Notification preferences.
+
+Thông báo phải được lưu bền vững.
+
+Không tạo nhiều thông báo giống nhau khi retry.
+
+Phân biệt:
+
+- Internal notification.
+- Email.
+- SMS.
+- Zalo.
+- Push notification.
+
+Chỉ kích hoạt thông báo nội bộ
+khi chưa có provider bên ngoài.
+
+Không báo đã gửi email khi email provider
+chưa được cấu hình.
+
+==================================================
+17. PARTNER AND AFFILIATE COMPLETION
+==================================================
+
+Hoàn thiện nghiệp vụ Partner từ Mega 08.
+
+Các luồng phải thực sự kết nối backend:
+
+Partner Application
+→ Review
+→ Approval
+→ Partner Profile
+→ Referral Code
+→ Lead
+→ Quote
+→ Order
+→ Eligibility
+→ Commission Estimate
+→ Reconciliation
+
+Hỗ trợ nhiều vai trò của Partner.
+
+Hoàn thiện:
+
+- Partner membership.
+- Partner products.
+- Partner territory.
+- Partner pricing.
+- Deal registration.
+- Lead attribution.
+- Referral history.
+- Commission history.
+- Partner ledger.
+- Disputes.
+- Partner storefront.
+- Performance dashboard.
+
+Tạo dữ liệu nhất quán giữa:
+
+- Admin Partner Center.
+- Partner Portal.
+- Customer CRM.
+- Orders.
+- Commission Engine.
+
+Không sử dụng dữ liệu Demo làm căn cứ
+ghi nhận quyền lợi tài chính thật.
+
+Mặc định:
+
+REAL_PAYOUT_ENABLED=false
+AUTO_SETTLEMENT_ENABLED=false
+
+Mọi giao dịch kiểm thử phải có trạng thái
+TEST hoặc ESTIMATED rõ ràng.
+
+==================================================
+18. CUSTOMER SUCCESS AND RETENTION
+==================================================
+
+Bổ sung Customer Success Center.
+
+Theo dõi:
+
+- Khách hàng mới.
+- Khách chưa hoàn tất onboarding.
+- Dịch vụ đang triển khai.
+- Dịch vụ sắp hết hạn.
+- Khách hàng có Ticket chưa xử lý.
+- Khách hàng có yêu cầu đang chờ phản hồi.
+- Khách hàng có cơ hội nâng cấp.
+- Khách hàng có khả năng ngừng sử dụng
+  theo tín hiệu nghiệp vụ có thể giải thích.
+
+Customer onboarding checklist:
+
+- Hoàn thiện hồ sơ.
+- Xác minh email.
+- Thiết lập doanh nghiệp.
+- Thêm thành viên khi phù hợp.
+- Chọn sản phẩm.
+- Hoàn thành yêu cầu tư vấn.
+- Nhận tài liệu hướng dẫn.
+- Hoàn thành triển khai.
+- Xác nhận nghiệm thu.
+
+Cho phép tạo nhiệm vụ chăm sóc nội bộ.
+
+Không tự liên hệ khách khi chưa được phép.
+
+==================================================
+19. CROSS-SELL AND UP-SELL ENGINE
+==================================================
+
+Xây dựng hệ thống đề xuất sản phẩm bổ sung
+dựa trên danh mục được duyệt.
+
+Ví dụ:
+
+Domain
+→ Hosting
+→ Email
+→ SSL
+→ Website
+
+Website
+→ SEO
+→ Digital Marketing
+→ CRM
+→ AI Chatbot
+
+ERP
+→ VinaOffice
+→ BI Dashboard
+→ AI Automation
+→ Training
+
+Hosting
+→ Backup
+→ SSL
+→ Managed Service
+
+NESTRA
+→ Website
+→ Accounting Integration
+→ Business Email
+
+NTrip
+→ Website
+→ CRM
+→ Digital Marketing
+
+Các ví dụ là mapping cấu hình đề xuất.
+
+Không tự công bố tích hợp chưa xác minh.
+
+Không đề xuất sản phẩm khách hàng
+đang sử dụng nếu không có lý do nâng cấp.
+
+Không tự thêm sản phẩm vào giỏ hàng.
+
+Hiển thị:
+
+- Vì sao được đề xuất.
+- Lợi ích.
+- Chi phí bổ sung khi đủ dữ liệu.
+- Phụ thuộc.
+- Tùy chọn bỏ qua.
+
+==================================================
+20. BUSINESS INTELLIGENCE V2
+==================================================
+
+Hoàn thiện Dashboard theo vai trò.
+
+CEO Dashboard:
+
+- Tổng khách hàng.
+- Khách hàng mới.
+- Lead.
+- Qualified Lead.
+- Conversion rate.
+- Pipeline value.
+- Order value.
+- Collected revenue.
+- Receivables.
+- Gross profit khi đủ dữ liệu.
+- Active subscriptions.
+- MRR.
+- ARR.
+- Renewal rate.
+- Churn rate.
+- Partner performance.
+
+Sales Dashboard:
+
+- Lead theo nhân viên.
+- Pipeline.
+- Báo giá.
+- Tỷ lệ chốt.
+- Công việc đến hạn.
+- Doanh số.
+- Nguồn khách hàng.
+
+Operations Dashboard:
+
+- Đơn hàng chờ xử lý.
+- Work Order.
+- Công việc trễ hạn.
+- Dịch vụ chờ triển khai.
+- Dịch vụ sắp hết hạn.
+- Ticket backlog.
+
+Marketing Dashboard:
+
+- Leads by source.
+- Campaign conversions.
+- Conversion funnel.
+- Cost per lead.
+- Acquisition cost khi đủ dữ liệu.
+- Content performance.
+
+Partner Dashboard:
+
+- Active partners.
+- Partner-generated leads.
+- Eligible orders.
+- Commission estimates.
+- Approved commissions.
+- Reversals.
+- Settlement status.
+
+Mọi KPI phải có:
+
+- Tên.
+- Công thức.
+- Data source.
+- Date field.
+- Filters.
+- Currency.
+- Last updated.
+- Drill-down.
+- Empty state.
+- Error state.
+
+Không tính MRR từ phí triển khai một lần.
+
+Không tính Order Value thành tiền thực thu.
+
+Không cộng trực tiếp nhiều loại tiền.
+
+Không dùng mẫu dữ liệu Demo cho KPI thật.
+
+==================================================
+21. REPORT CENTER
+==================================================
+
+Tạo hoặc nâng cấp trung tâm báo cáo.
+
+Nhóm báo cáo:
+
+01. Sales Report.
+02. Customer Report.
+03. Lead Report.
+04. Pipeline Report.
+05. Quotation Report.
+06. Order Report.
+07. Payment Report.
+08. Service Report.
+09. Subscription Report.
+10. Renewal Report.
+11. Support Report.
+12. Partner Report.
+13. Commission Report.
+14. Product Performance.
+15. Marketing Report.
+16. Revenue by product.
+17. Revenue by channel.
+18. Gross margin khi đủ dữ liệu.
+
+Hỗ trợ:
+
+- Date range.
+- Today.
+- Week.
+- Month.
+- Quarter.
+- Year.
+- Comparison period.
+- Filter.
+- Sort.
+- Drill-down.
+- Export CSV.
+- Export Excel nếu thư viện phù hợp đã có.
+- Print layout.
+
+Export phải tuân thủ quyền của người dùng.
+
+Không xuất dữ liệu riêng tư hoặc tài chính
+ngoài phạm vi được phép.
+
+==================================================
+22. CENTRAL ADMIN SETTINGS
+==================================================
+
+Xây dựng khu vực cài đặt tập trung.
+
+Nhóm cấu hình:
+
+- Company Profile.
+- Brand Identity.
+- Contact Information.
+- Languages.
+- Currencies.
+- Timezone.
+- Tax Settings.
+- Product Settings.
+- Pricing.
+- Customer Settings.
+- Partner Settings.
+- Commission Policies.
+- Marketing Settings.
+- Automation Settings.
+- Notification Settings.
+- Integration Settings.
+- Feature Flags.
+- SEO Settings.
+- Security Settings.
+- Maintenance.
+- Audit Logs.
+- Production Readiness.
+
+Phân quyền theo nhóm cấu hình.
+
+Không lưu private keys hoặc service-account JSON
+trong document frontend có thể truy cập.
+
+Chỉ hiển thị trạng thái configured,
+not configured hoặc configuration required
+đối với biến môi trường bí mật.
+
+Mọi thay đổi quan trọng cần:
+
+- Version.
+- Updated by.
+- Timestamp.
+- Audit event.
+- Restore hoặc rollback phù hợp.
+
+==================================================
+23. DATA QUALITY AND SYSTEM HEALTH
+==================================================
+
+Tạo trang Data Quality Center cho Admin.
+
+Kiểm tra các vấn đề:
+
+- Sản phẩm thiếu SKU.
+- SKU trùng.
+- Slug trùng.
+- Sản phẩm đã xuất bản nhưng thiếu giá hợp lệ.
+- Bảng giá hết hạn.
+- Giá gia hạn còn thiếu.
+- Đơn hàng thiếu khách hàng.
+- Đơn thiếu organizationId khi cần.
+- Báo giá không liên kết khách hàng.
+- Ticket không có owner.
+- Work Order thiếu order reference.
+- Subscription thiếu expiry date.
+- Partner chưa xác minh.
+- Referral không có partner hợp lệ.
+- Commission thiếu rule version.
+- Duplicate transaction.
+- Nội dung thiếu bản dịch.
+- Hình ảnh lỗi.
+- Đường dẫn nội bộ lỗi.
+- Missing Firestore indexes.
+
+Phân loại:
+
+- Critical.
+- High.
+- Medium.
+- Low.
+
+Cho phép:
+
+- Xem chi tiết.
+- Tìm kiếm.
+- Lọc.
+- Export danh sách.
+- Đề xuất sửa.
+- Preview ảnh hưởng.
+
+Không tự động xóa dữ liệu.
+Không tự sửa hàng loạt dữ liệu thật.
+Không tự phê duyệt giá.
+
+==================================================
+24. CUSTOMER EXPERIENCE AND DESIGN SYSTEM
+==================================================
+
+Giữ nguyên logo và nhận diện hiện tại.
+
+Rà soát nhất quán:
+
+- Typography.
+- Color palette.
+- Spacing.
+- Button styles.
+- Cards.
+- Icons.
+- Badges.
+- Tables.
+- Modals.
+- Filters.
+- Inputs.
+- Empty states.
+- Loading states.
+- Notifications.
+
+Nâng cấp Header:
+
+- Điều hướng rõ ràng.
+- Mega menu theo nhóm.
+- Search nhanh.
+- Đăng nhập.
+- My Nexo.
+- Giỏ hàng.
+- Chọn ngôn ngữ.
+- Chọn tiền tệ.
+
+Trang chủ cần thể hiện rõ:
+
+- NEXO ONE cung cấp gì.
+- Phù hợp với ai.
+- Khám phá sản phẩm.
+- Giải pháp theo ngành.
+- Tìm tên miền.
+- Cấu hình giải pháp.
+- Nhận tư vấn.
+- Trở thành đối tác.
+
+Hạn chế nội dung lặp và CTA cạnh tranh nhau.
+
+Không tự tạo đánh giá giả, số lượng khách hàng giả,
+chứng nhận giả hoặc thống kê chưa xác minh.
+
+==================================================
+25. MOBILE AND ACCESSIBILITY
+==================================================
+
+Kiểm tra ở các kích thước:
+
+- 360px.
+- 390px.
+- 430px.
+- 768px.
+- 1024px.
+- 1366px.
+- 1440px.
+- 1920px.
+
+Ưu tiên:
+
+- Mobile navigation.
+- Search.
+- Product cards.
+- Product comparison.
+- Pricing.
+- Solution Builder.
+- Domain Search.
+- Forms.
+- Cart.
+- Checkout.
+- Customer Portal.
+- Admin tables.
+- Partner Portal.
+
+Không tràn ngang toàn trang.
+
+Không để nút bị che bởi sticky header
+hoặc mobile bottom bar.
+
+Hỗ trợ:
+
+- Keyboard navigation.
+- Focus states.
+- Screen reader labels.
+- Appropriate contrast.
+- Reduced motion preference.
+- Form error association.
+
+==================================================
+26. PERFORMANCE AND VERCEL OPTIMIZATION
+==================================================
+
+Kiểm tra production bundle.
+
+Tối ưu:
+
+- Route splitting.
+- Lazy loading.
+- Image size.
+- Font loading.
+- Duplicate dependencies.
+- Initial JavaScript.
+- Unnecessary rerenders.
+- Firestore query limits.
+- Pagination.
+- Cache.
+- Request cancellation.
+- API payload size.
+
+Không load toàn bộ Admin, Partner và Customer
+JavaScript khi khách chỉ truy cập trang chủ.
+
+Không sử dụng listener không cần thiết.
+
+Không sử dụng polling liên tục.
+
+Rà soát tổng số Vercel Functions thực tế.
+
+Tận dụng shared API router khi cần thiết.
+
+Không giả định giới hạn của gói Vercel
+nếu chưa xác minh cấu hình hiện tại.
+
+Kiểm tra file public/assets/aistudio
+và các tài nguyên được tạo tự động.
+
+Không đưa tài liệu nội bộ hoặc nội dung prompt
+không cần thiết vào public build.
+
+Không xóa tài nguyên khi chưa xác minh
+không còn được sử dụng.
+
+==================================================
+27. SEO PREPARATION
+==================================================
+
+Chuẩn bị SEO cho thương mại hóa sau này.
+
+Trong precommercial:
+
+- noindex.
+- Không submit sitemap.
+- Không kích hoạt quảng cáo.
+- Không hardcode custom domain.
+- Không index các trang riêng tư.
+
+Chuẩn bị:
+
+- Dynamic meta title.
+- Meta description.
+- Open Graph.
+- Social share image.
+- Canonical URL.
+- Breadcrumb.
+- Product structured data.
+- Article structured data.
+- FAQ structured data khi phù hợp.
+- Sitemap generator.
+- Robots configuration.
+- Multilingual metadata.
+
+Chỉ sử dụng structured data phản ánh đúng
+nội dung đang hiển thị và dữ liệu được duyệt.
+
+Không tự bật SEO indexing trong lần nâng cấp này.
+
+==================================================
+28. TEST QUALITY IMPROVEMENT
+==================================================
+
+Rà soát toàn bộ tests hiện tại.
+
+Đặc biệt:
+
+tests/v20-mega08.test.ts
+tests/v15-mega07.test.ts
+tests/v11-business-ops.test.ts
+tests/precommercial.test.ts
+
+Hạn chế sử dụng source text matching
+làm bằng chứng duy nhất cho hành vi nghiệp vụ.
+
+Thay thế hoặc bổ sung bằng behavioral tests.
+
+Ví dụ:
+
+Không chỉ kiểm tra text:
+
+priceApproved === true
+
+Phải gọi hàm định giá với các dữ liệu:
+
+- priceApproved=true.
+- priceApproved=false.
+- priceApproved missing.
+- Expired price.
+- Invalid currency.
+- Invalid cycle.
+- Invalid quantity.
+- Invalid add-on.
+- Approved price.
+- Renewal price.
+
+Kiểm tra kết quả trả về và lỗi nghiệp vụ.
+
+Giữ static architecture tests khi chúng thực sự
+kiểm tra cấu trúc cần bảo toàn.
+
+Bổ sung:
+
+- Unit tests.
+- API integration tests.
+- Firestore Emulator tests.
+- Browser E2E tests.
+- Regression tests.
+
+Không dùng database khách hàng thật
+để tạo dữ liệu kiểm thử.
+
+==================================================
+29. END-TO-END ACCEPTANCE TESTS
+==================================================
+
+DATA INTEGRITY
+
+01. Admin counts more than 100 orders correctly.
+02. Admin counts more than 100 leads correctly.
+03. Empty database and failed database differ.
+04. Personal and organization scope isolation.
+05. Organization switching refreshes all modules.
+06. Organization quote persistence.
+07. Organization ticket persistence.
+08. Composite indexes match query requirements.
+09. Missing permissions produce an honest error.
+10. Existing data remains intact.
+
+CMS
+
+11. Admin creates article draft.
+12. Editor submits article.
+13. Authorized admin publishes article.
+14. Published article visible.
+15. Draft article remains private.
+16. Invalid slug returns Not Found.
+17. Empty blog does not crash.
+18. Translation fallback works.
+19. Previous content version can be restored.
+20. Unpublished content disappears from public search.
+
+CRM
+
+21. Contact creates Lead.
+22. Lead receives source attribution.
+23. Sales assigns Lead.
+24. Opportunity creation.
+25. Quote creation.
+26. Quote acceptance creates one Order.
+27. Order visible in My Nexo.
+28. Admin updates order.
+29. Customer receives updated status.
+30. Customer 360 shows relevant activity.
+
+AUTOMATION
+
+31. Save automation rule.
+32. Reload preserves automation rule.
+33. Event triggers internal automation.
+34. Duplicate event does not duplicate task.
+35. Retry preserves idempotency.
+36. Recursive trigger prevention.
+37. Manual replay authorization.
+38. Disabled automation stays disabled.
+39. External messaging remains disabled.
+40. Execution logs persist.
+
+PARTNER AND AFFILIATE
+
+41. Partner registration.
+42. Partner approval.
+43. Partner membership validation.
+44. Valid referral attribution.
+45. Invalid referral rejection.
+46. Suspended partner rejection.
+47. Lead to order referral continuity.
+48. Commission estimate.
+49. Duplicate commission prevention.
+50. Real payout remains disabled.
+
+CUSTOMER EXPERIENCE
+
+51. Guest checkout with missing receipt configuration.
+52. Authenticated checkout.
+53. Order receipt verification.
+54. Cart preserved after failure.
+55. Product pricing consistent across pages.
+56. TCO accuracy.
+57. Renewal request.
+58. Ticket conversation.
+59. Notification read state persistence.
+60. Account switching clears old user data.
+
+DEPLOYMENT
+
+61. Production build.
+62. Vercel routing.
+63. All public deep links.
+64. API returns JSON.
+65. OAuth route behavior.
+66. Missing optional configuration.
+67. Mobile 360px.
+68. Mobile 390px.
+69. Tablet.
+70. Desktop.
+71. Missing image fallback.
+72. Noindex.
+73. No commercial integrations enabled.
+74. No unexpected 500 response.
+75. No blank page on initial load.
+
+Ghi kết quả từng test:
+
+PASSED
+FAILED
+BLOCKED
+NOT RUN
+
+Phân biệt rõ kiểm thử mock,
+emulator, development và Vercel.
+
+==================================================
+30. FINAL BUILD AND DOCUMENTATION
+==================================================
+
+Chạy các lệnh tương ứng package manager hiện có:
+
+npm run typecheck
+npm run test:run
+npm run build
+
+Hoặc lệnh tương đương.
+
+Không xóa test để đạt kết quả thành công.
+
+Không tắt TypeScript checking.
+
+Không thay đổi dependencies hàng loạt
+khi không cần thiết.
+
+Tạo hoặc cập nhật:
+
+docs/MEGA_09_IMPLEMENTATION_REPORT.md
+docs/DATA_INTEGRITY_REPORT.md
+docs/CMS_GUIDE.md
+docs/MARKETING_CENTER.md
+docs/CRM_LIFECYCLE.md
+docs/AUTOMATION_ENGINE.md
+docs/AFFILIATE_ATTRIBUTION.md
+docs/KPI_DICTIONARY.md
+docs/FIRESTORE_INDEXES.md
+docs/FIRESTORE_RULES_TEST_REPORT.md
+docs/VERCEL_STABILITY_CHECKLIST.md
+docs/END_TO_END_TEST_REPORT.md
+docs/OWNER_ACTION_REQUIRED_VI.md
+docs/COMMERCIAL_LAUNCH_CHECKLIST.md
+
+Tài liệu dành cho chủ dự án viết bằng tiếng Việt.
+
+Tách riêng:
+
+A. Việc cần làm ngay để chạy ổn định trên Vercel.
+
+B. Cấu hình có thể bổ sung sau.
+
+C. Dịch vụ cần kích hoạt khi thương mại hóa.
+
+D. Dịch vụ có thể phát sinh chi phí.
+
+E. Chức năng chưa hoàn thiện.
+
+==================================================
+31. EXECUTION PRIORITY
+==================================================
+
+P0 – BẮT BUỘC
+
+- KPI aggregation correctness.
+- Organization data consistency.
+- Firestore rules and indexes.
+- Order receipt reliability.
+- Real database integration.
+- Affiliate attribution.
+- Automation persistence.
+- Runtime error handling.
+
+P1 – BUSINESS OPERATIONS
+
+- Enterprise CMS.
+- Blog.
+- Knowledge Base.
+- Customer lifecycle.
+- Marketing Center.
+- Partner operations.
+- Notification Center.
+- Business Intelligence.
+
+P2 – CUSTOMER EXPERIENCE
+
+- Mobile UX.
+- Global Search.
+- Multilingual content.
+- Onboarding.
+- Cross-selling.
+- Data Quality Center.
+
+P3 – QUALITY ASSURANCE
+
+- Behavioral tests.
+- Integration tests.
+- Emulator tests.
+- E2E tests.
+- Performance.
+- Build.
+- Documentation.
+
+Nếu một nhóm bị chặn do credentials,
+tiếp tục triển khai các nhóm độc lập khác.
+
+Không yêu cầu mua dịch vụ bên ngoài
+để hoàn thành các chức năng độc lập.
+
+==================================================
+32. FINAL DELIVERY
+==================================================
+
+Báo cáo kết quả bằng tiếng Việt:
+
+1. Danh sách file mới.
+2. Danh sách file chỉnh sửa.
+3. Những lỗi Mega 08 đã xử lý.
+4. Nghiệp vụ đã hoạt động end-to-end.
+5. Nghiệp vụ vẫn phụ thuộc Demo.
+6. Nghiệp vụ chưa có database.
+7. Firestore Rules status.
+8. Firestore Index status.
+9. Firebase Admin status.
+10. Affiliate and Commission status.
+11. Automation persistence status.
+12. Dashboard data accuracy.
+13. CMS status.
+14. API functions count.
+15. Kết quả TypeScript.
+16. Kết quả Unit Tests.
+17. Kết quả Integration Tests.
+18. Kết quả Emulator Tests.
+19. Kết quả Browser E2E Tests.
+20. Kết quả Production Build.
+21. Kết quả Vercel Deployment nếu đã thực hiện.
+22. Hành động còn cần chủ dự án thực hiện.
+23. Các dịch vụ chưa cần kích hoạt.
+24. Các hạng mục dành cho thương mại hóa.
+
+Không tự gán phần trăm tiến độ.
+
+Không báo đã hoạt động thực tế nếu chỉ có giao diện.
+
+Không báo đã deploy nếu chỉ mới build.
+
+Không báo Firestore đã hoạt động khi chưa
+xác minh ghi và đọc lại dữ liệu.
+
+==================================================
+FINAL EXECUTION COMMAND
+==================================================
+
+START IMPLEMENTATION NOW.
+
+COMPLETE THE EXISTING BUSINESS WORKFLOWS.
+
+FIX THE IDENTIFIED DATA INTEGRITY ISSUES.
+
+IMPLEMENT REAL PERSISTENT AUTOMATION.
+
+COMPLETE CMS, MARKETING AND CUSTOMER OPERATIONS.
+
+IMPROVE PARTNER AND AFFILIATE DATA CONTINUITY.
+
+VALIDATE REAL BUSINESS BEHAVIOR.
+
+KEEP THE EXISTING VERCEL PROJECT.
+
+KEEP THE EXISTING FIREBASE PROJECT.
+
+KEEP PRECOMMERCIAL MODE.
+
+DO NOT CONNECT A CUSTOM DOMAIN.
+
+DO NOT ENABLE PAID SERVICES.
+
+DO NOT INITIATE REAL FINANCIAL TRANSACTIONS.
+
+DO NOT CREATE FAKE PRODUCTION DATA.
+
+IMPLEMENT, TEST, FIX, INTEGRATE AND DOCUMENT.
+
+DO NOT STOP AT A DEVELOPMENT PLAN.
