@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { NexoLogo } from '../components/common/NexoLogo';
 import { GlobalSearchModal } from '../components/common/GlobalSearchModal';
+import { MobilePublicNav } from '../components/layout/MobilePublicNav';
 import { useNexoStore } from '../stores/useNexoStore';
 import { useAuth } from '../contexts/AuthContext';
 import { useDict } from '../data/translations';
@@ -64,6 +65,21 @@ export const PublicLayout: React.FC = () => {
 
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
   const roleDef = ROLE_DEFINITIONS[activeRole];
+  const closeMobile = useCallback(() => setMobileOpen(false), []);
+  const accountHref = member ? '/auth/login' : activeRole === 'visitor' ? '/auth/login' : roleDef.defaultRoute;
+  const accountLabel = member
+    ? isSuperAdmin
+      ? 'Super Admin'
+      : member.displayName
+    : activeRole === 'visitor'
+      ? dict.nav.login
+      : roleDef.group === 'admin'
+        ? 'Admin'
+        : roleDef.group === 'staff'
+          ? 'Workspace'
+          : roleDef.group === 'partner'
+            ? 'Partner'
+            : 'Portal';
 
   const handleNewsletter = (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,11 +112,11 @@ export const PublicLayout: React.FC = () => {
               <span className="text-slate-300">NEXO ONE — Pre-Commercial Platform</span>
             )}
           </div>
-          <div className="flex items-center gap-4 whitespace-nowrap shrink-0">
-            <Link to="/support" className="hover:text-white transition-colors">
+          <div className="flex items-center gap-3 sm:gap-4 whitespace-nowrap shrink-0">
+            <Link to="/support" className="hidden sm:inline hover:text-white transition-colors">
               {dict.nav.supportCenter}
             </Link>
-            <Link to="/status" className="hover:text-white transition-colors">
+            <Link to="/status" className="hidden sm:inline hover:text-white transition-colors">
               {dict.nav.systemStatus}
             </Link>
             <select
@@ -205,24 +221,10 @@ export const PublicLayout: React.FC = () => {
               )}
             </Link>
             <Link
-              to={member ? '/auth/login' : activeRole === 'visitor' ? '/auth/login' : roleDef.defaultRoute}
+              to={accountHref}
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-[#344054] hover:text-[#155EEF] whitespace-nowrap shrink-0"
             >
-              {member ? (
-                <span className="truncate max-w-[140px]">
-                  {isSuperAdmin ? 'Super Admin' : member.displayName}
-                </span>
-              ) : activeRole === 'visitor' ? (
-                dict.nav.login
-              ) : roleDef.group === 'admin' ? (
-                'Admin'
-              ) : roleDef.group === 'staff' ? (
-                'Workspace'
-              ) : roleDef.group === 'partner' ? (
-                'Partner'
-              ) : (
-                'Portal'
-              )}
+              <span className="truncate max-w-[140px]">{accountLabel}</span>
             </Link>
             <Link
               to="/solution-builder"
@@ -362,51 +364,22 @@ export const PublicLayout: React.FC = () => {
           </div>
         )}
 
-        {/* Mobile Menu */}
-        {mobileOpen && (
-          <div className="lg:hidden bg-white border-t border-[#E4E7EC] max-h-[75vh] overflow-y-auto px-4 py-4 space-y-1 text-sm">
-            {[
-              ['Trung tâm Tên miền', '/domains'],
-              ['Tra cứu tên miền trực tiếp', '/domain-search'],
-              ['Bảng giá tên miền', '/domains/pricing'],
-              ['Hosting', '/hosting'],
-              ['Cloud / VPS', '/cloud'],
-              ['Email doanh nghiệp', '/email'],
-              ['Kho mẫu Website (30+)', '/websites/templates'],
-              ['Website Configurator', '/websites/builder'],
-              ['Phần mềm & ERP', '/software'],
-              ['Gói Digital Marketing', '/marketing/packages'],
-              ['Creative Studio', '/creative'],
-              ['AI & Tự động hóa', '/ai'],
-              ['Sàn dịch vụ Marketplace', '/marketplace/services'],
-              ['Danh bạ Nhà bán', '/marketplace/sellers'],
-              ['Digital Marketplace', '/marketplace'],
-              ['Giải pháp', '/solutions'],
-              ['Tất cả 12 nhóm dịch vụ', '/services'],
-              ['Hệ sinh thái sản phẩm', '/ecosystem'],
-              ['Ngành nghề (20 ngành)', '/industries'],
-              ['Bảng giá', '/pricing'],
-              ['AI Solution Advisor', '/ai-advisor'],
-              ['Công cụ miễn phí', '/tools'],
-              ['Đối tác & Affiliate', '/partners'],
-              ['Customer Portal', '/account'],
-              ['Partner Portal', '/partner'],
-              ['Employee Workspace', '/workspace'],
-              ['Admin Console', '/admin'],
-              ['Master Data V1.2.1', '/admin/master-data'],
-            ].map(([label, href]) => (
-              <Link
-                key={href}
-                to={href}
-                onClick={() => setMobileOpen(false)}
-                className="block px-3 py-2 rounded-md font-medium text-[#344054] hover:bg-[#EFF5FF] hover:text-[#155EEF]"
-              >
-                {label}
-              </Link>
-            ))}
-          </div>
-        )}
       </header>
+
+      <MobilePublicNav
+        open={mobileOpen}
+        onOpen={() => setMobileOpen(true)}
+        onClose={closeMobile}
+        cartCount={cartCount}
+        accountHref={accountHref}
+        accountLabel={accountLabel}
+        onOpenSearch={() => setSearchOpen(true)}
+        locale={locale}
+        onLocaleChange={setLocale}
+        currency={currency}
+        onCurrencyChange={setCurrency}
+        currencies={db.currencies}
+      />
 
       {/* Main content */}
       <main className="flex-1">
@@ -414,7 +387,7 @@ export const PublicLayout: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="no-print bg-[#081B33] text-slate-300 mt-16">
+      <footer className="no-print bg-[#081B33] text-slate-300 mt-16 pb-20 lg:pb-0">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8">
           <div className="lg:col-span-2 space-y-4">
             <NexoLogo variant="horizontal" theme="dark" />
@@ -452,7 +425,7 @@ export const PublicLayout: React.FC = () => {
             <p className="font-semibold text-white mb-3">Tài nguyên & Đối tác</p>
             <Link to="/tools" className="block hover:text-white">20 Công cụ miễn phí</Link>
             <Link to="/ai-advisor" className="block hover:text-white">AI Solution Advisor</Link>
-            <Link to="/industries" className="block hover:text-white">20 Giải pháp ngành nghề</Link>
+            <Link to="/industries" className="block hover:text-white">25 Giải pháp ngành nghề</Link>
             <Link to="/partners" className="block hover:text-white">Chương trình đối tác</Link>
             <Link to="/affiliate" className="block hover:text-white">Mạng lưới Affiliate</Link>
           </div>

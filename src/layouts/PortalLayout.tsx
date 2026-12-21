@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Menu, X, Sun, Moon, ArrowLeft, ShieldAlert, Building2 } from 'lucide-react';
 import { NexoLogo } from '../components/common/NexoLogo';
@@ -35,6 +35,20 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
   const darkMode = useNexoStore((s) => s.darkMode);
   const toggleDarkMode = useNexoStore((s) => s.toggleDarkMode);
   const location = useLocation();
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [sidebarOpen]);
 
   const roleDef = ROLE_DEFINITIONS[activeRole];
   const allowed =
@@ -113,9 +127,28 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
           </button>
         </div>
 
-        <div className="px-4 py-3 border-b border-[#E4E7EC] dark:border-slate-800">
-          <p className="text-xs font-semibold text-[#155EEF] dark:text-[#60A5FA]">{title}</p>
-          <p className="text-[11px] text-[#667085] dark:text-slate-400 mt-0.5 truncate">{roleDef.label}</p>
+        <div className="px-4 py-3 border-b border-[#E4E7EC] dark:border-slate-800 space-y-2.5">
+          <div>
+            <p className="text-xs font-semibold text-[#155EEF] dark:text-[#60A5FA]">{title}</p>
+            <p className="text-[11px] text-[#667085] dark:text-slate-400 mt-0.5 truncate">{roleDef.label}</p>
+          </div>
+          {showOrgSwitcher && (
+            <div className="sm:hidden flex items-center gap-1.5 px-2.5 py-2 border border-[#E4E7EC] dark:border-slate-700 rounded-md bg-[#F7F9FC] dark:bg-slate-800">
+              <Building2 className="w-3.5 h-3.5 text-[#155EEF] shrink-0" />
+              <select
+                aria-label="Chọn doanh nghiệp (di động)"
+                value={activeOrgId}
+                onChange={(e) => setActiveOrgId(e.target.value)}
+                className="flex-1 bg-transparent text-xs font-medium text-[#101828] dark:text-white outline-none min-w-0"
+              >
+                {organizations.map((org) => (
+                  <option key={org.id} value={org.id} className="text-[#101828]">
+                    {org.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-0.5">
@@ -202,34 +235,62 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
           </div>
         </header>
 
-        <main className={`flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto ${area === 'partner' ? 'pb-20 lg:pb-6' : ''}`}>
+        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto pb-24 lg:pb-6">
           <Outlet />
         </main>
 
-        {area === 'partner' && (
-          <nav className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 bg-white dark:bg-[#0F172A] border-t border-[#E4E7EC] dark:border-slate-800 grid grid-cols-5 text-[10px] font-medium">
-            {[
-              { to: '/partner', label: 'Tổng quan' },
-              { to: '/partner/leads', label: 'Bán hàng' },
-              { to: '/partner/jobs', label: 'Công việc' },
-              { to: '/partner/wallet', label: 'Thu nhập' },
-              { to: '/partner/store', label: 'Tài khoản' },
-            ].map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/partner'}
-                className={({ isActive }) =>
-                  `flex items-center justify-center ${
-                    isActive ? 'text-[#155EEF] font-semibold border-t-2 border-[#155EEF]' : 'text-[#667085]'
-                  }`
-                }
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-        )}
+        {/* Mobile Bottom Navigation Bar for all portals */}
+        <nav
+          aria-label={`Điều hướng nhanh ${title}`}
+          className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md border-t border-[#E4E7EC] dark:border-slate-800 shadow-[0_-4px_16px_rgba(8,27,51,0.06)] pb-[env(safe-area-inset-bottom)]"
+        >
+          <div className="grid grid-cols-5 h-16">
+            {navItems.slice(0, 4).map((item) => {
+              const Icon = item.icon;
+              const shortLabel =
+                item.label.length > 14
+                  ? item.label.split('&')[0].trim().split(' ').slice(0, 2).join(' ')
+                  : item.label;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    `relative flex flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium transition-colors ${
+                      isActive
+                        ? 'text-[#155EEF] dark:text-[#60A5FA] font-semibold'
+                        : 'text-[#667085] dark:text-slate-400'
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {isActive && (
+                        <span className="absolute top-0 inset-x-2.5 h-0.5 bg-[#155EEF] dark:bg-[#60A5FA] rounded-b-full" />
+                      )}
+                      <Icon className="w-5 h-5 shrink-0" />
+                      <span className="truncate max-w-full">{shortLabel}</span>
+                    </>
+                  )}
+                </NavLink>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Mở đầy đủ menu"
+              className={`relative flex flex-col items-center justify-center gap-1 px-1 text-[10px] font-medium transition-colors ${
+                sidebarOpen
+                  ? 'text-[#155EEF] dark:text-[#60A5FA] font-semibold'
+                  : 'text-[#667085] dark:text-slate-400'
+              }`}
+            >
+              <Menu className="w-5 h-5 shrink-0" />
+              <span>Menu</span>
+            </button>
+          </div>
+        </nav>
       </div>
     </div>
   );
