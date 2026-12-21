@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { Suspense, useCallback, useState } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { NexoLogo } from '../components/common/NexoLogo';
 import { GlobalSearchModal } from '../components/common/GlobalSearchModal';
+import { PageTransition, RouteLoadingFallback } from '../components/common/MotionPrimitives';
 import { MobilePublicNav } from '../components/layout/MobilePublicNav';
 import { useNexoStore } from '../stores/useNexoStore';
 import { useAuth } from '../contexts/AuthContext';
@@ -383,7 +384,11 @@ export const PublicLayout: React.FC = () => {
 
       {/* Main content */}
       <main className="flex-1">
-        <Outlet />
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <PageTransition>
+            <Outlet />
+          </PageTransition>
+        </Suspense>
       </main>
 
       {/* Footer */}

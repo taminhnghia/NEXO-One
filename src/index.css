@@ -38,6 +38,92 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Smooth enterprise motion & lazy-loading primitives (GPU-only transform/opacity) */
+@keyframes nexo-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nexo-progress-slide {
+  0% {
+    transform: translate3d(-100%, 0, 0) scaleX(0.35);
+  }
+  50% {
+    transform: translate3d(10%, 0, 0) scaleX(0.65);
+  }
+  100% {
+    transform: translate3d(120%, 0, 0) scaleX(0.35);
+  }
+}
+
+@keyframes nexo-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.nexo-page-enter {
+  animation: nexo-fade-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nexo-hero-stagger > * {
+  animation: nexo-fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.nexo-hero-stagger > *:nth-child(2) {
+  animation-delay: 0.06s;
+}
+.nexo-hero-stagger > *:nth-child(3) {
+  animation-delay: 0.12s;
+}
+.nexo-hero-stagger > *:nth-child(4) {
+  animation-delay: 0.18s;
+}
+
+.nexo-reveal {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.nexo-reveal-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.nexo-card-lift {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+}
+.nexo-card-lift:hover {
+  transform: translate3d(0, -2px, 0);
+  box-shadow: 0 10px 24px -12px rgba(8, 27, 51, 0.12);
+}
+
+.nexo-progress-bar {
+  animation: nexo-progress-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  transform-origin: left center;
+}
+
+.nexo-skeleton {
+  background: linear-gradient(90deg, #eef2f6 25%, #f8fafc 50%, #eef2f6 75%);
+  background-size: 200% 100%;
+  animation: nexo-shimmer 1.35s ease-in-out infinite;
+}
+
+:where(.dark) .nexo-skeleton {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
 /* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -45,6 +131,10 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .nexo-reveal {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }
 

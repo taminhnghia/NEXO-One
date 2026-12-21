@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { lazy, useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useSearchParams } from 'react-router-dom';
 import {
   Activity,
@@ -37,176 +37,156 @@ import { PublicLayout } from './layouts/PublicLayout';
 import { PortalLayout, type PortalNavItem } from './layouts/PortalLayout';
 import { useNexoStore } from './stores/useNexoStore';
 import { applySeoRobotsPolicy, CLIENT_ENV } from './config/env';
-import { AdminCustomer360Page } from './pages/admin/AdminCustomer360Page';
 
-// Public Pages
+// Keep HomePage eager for instant LCP; lazy-load all secondary route modules.
 import { HomePage } from './pages/public/HomePage';
-import { ServicesPage } from './pages/public/ServicesPage';
-import { ServiceDetailPage } from './pages/public/ServiceDetailPage';
-import { DomainSearchPage } from './pages/public/DomainSearchPage';
-import { QuickRegisterPage } from './pages/public/QuickRegisterPage';
-import { ComparePage, PricingPage } from './pages/public/PricingComparePage';
-import {
-  EcosystemPage,
-  IndustriesPage,
-  IndustryDetailPage,
-  SolutionsPage,
-} from './pages/public/EcosystemIndustriesPages';
-import { EcosystemDetailPage, IntegrationRegistryPage } from './pages/public/IntegrationRegistryPage';
-import { ReferralRedirectPage } from './pages/public/ReferralRedirectPage';
-import { AiAdvisorPage } from './pages/public/AiAdvisorPage';
-import { SolutionBuilderPage } from './pages/public/SolutionBuilderPage';
-import { MarketplaceDetailPage, MarketplacePage } from './pages/public/MarketplacePages';
-import {
-  CartPage,
-  CheckoutPage,
-  OrderSuccessPage,
-  QuoteRequestPage,
-} from './pages/public/CartCheckoutPages';
-import {
-  AuthDemoPage,
-  BlogDetailPage,
-  BlogPage,
-  ContactPage,
-  DevelopersPage,
-  KnowledgeBasePage,
-  PartnersPublicPage,
-  PortfolioPage,
-  PromotionsPage,
-  SimpleInfoPage,
-  StatusPage,
-  SupportCenterPage,
-} from './pages/public/ResourcesSupportPages';
-import { ToolDetailPage, ToolsCenterPage } from './pages/public/ToolsPages';
 
-// Customer Portal
-import {
-  CustomerAssetsPage,
-  CustomerDashboardPage,
-  CustomerDownloadsPage,
-  CustomerOrdersPage,
-  CustomerSubscriptionsPage,
-} from './pages/customer/CustomerPortalPages';
-import {
-  CustomerMarketingPage,
-  CustomerProjectsPage,
-  CustomerQuotationsPage,
-  CustomerTicketsPage,
-} from './pages/customer/CustomerOpsPages';
-import { CustomerRenewalCenterPage } from './pages/customer/CustomerRenewalCenterPage';
+function lazyNamed<T extends Record<K, React.ComponentType<any>>, K extends keyof T>(
+  loader: () => Promise<T>,
+  key: K
+): React.LazyExoticComponent<T[K]> {
+  return lazy(async () => {
+    const mod = await loader();
+    return { default: mod[key] };
+  });
+}
 
-// Partner Portal & Public Partner Center (V1.1)
-import {
-  PartnerJobsAndWorkOrdersPage,
-  PartnerLeadsPage,
-  PartnerOverviewV11Page,
-  PartnerStoreAndTeamPage,
-  PartnerWalletV11Page,
-} from './pages/partner/PartnerNetworkPortalPages';
-import {
-  PartnerCenterPublicPage,
-  PartnerMiniStorePublicPage,
-  PartnerPublicDetailPage,
-  PartnerRegisterWizardPage,
-  ServicePartnerDirectoryPage,
-} from './pages/partner/PartnerPublicCenterPages';
+// Public Pages (lazy-loaded)
+const ServicesPage = lazyNamed(() => import('./pages/public/ServicesPage'), 'ServicesPage');
+const ServiceDetailPage = lazyNamed(() => import('./pages/public/ServiceDetailPage'), 'ServiceDetailPage');
+const DomainSearchPage = lazyNamed(() => import('./pages/public/DomainSearchPage'), 'DomainSearchPage');
+const QuickRegisterPage = lazyNamed(() => import('./pages/public/QuickRegisterPage'), 'QuickRegisterPage');
+const ComparePage = lazyNamed(() => import('./pages/public/PricingComparePage'), 'ComparePage');
+const PricingPage = lazyNamed(() => import('./pages/public/PricingComparePage'), 'PricingPage');
+const EcosystemPage = lazyNamed(() => import('./pages/public/EcosystemIndustriesPages'), 'EcosystemPage');
+const IndustriesPage = lazyNamed(() => import('./pages/public/EcosystemIndustriesPages'), 'IndustriesPage');
+const IndustryDetailPage = lazyNamed(() => import('./pages/public/EcosystemIndustriesPages'), 'IndustryDetailPage');
+const SolutionsPage = lazyNamed(() => import('./pages/public/EcosystemIndustriesPages'), 'SolutionsPage');
+const EcosystemDetailPage = lazyNamed(() => import('./pages/public/IntegrationRegistryPage'), 'EcosystemDetailPage');
+const IntegrationRegistryPage = lazyNamed(() => import('./pages/public/IntegrationRegistryPage'), 'IntegrationRegistryPage');
+const ReferralRedirectPage = lazyNamed(() => import('./pages/public/ReferralRedirectPage'), 'ReferralRedirectPage');
+const AiAdvisorPage = lazyNamed(() => import('./pages/public/AiAdvisorPage'), 'AiAdvisorPage');
+const SolutionBuilderPage = lazyNamed(() => import('./pages/public/SolutionBuilderPage'), 'SolutionBuilderPage');
+const MarketplaceDetailPage = lazyNamed(() => import('./pages/public/MarketplacePages'), 'MarketplaceDetailPage');
+const MarketplacePage = lazyNamed(() => import('./pages/public/MarketplacePages'), 'MarketplacePage');
+const CartPage = lazyNamed(() => import('./pages/public/CartCheckoutPages'), 'CartPage');
+const CheckoutPage = lazyNamed(() => import('./pages/public/CartCheckoutPages'), 'CheckoutPage');
+const OrderSuccessPage = lazyNamed(() => import('./pages/public/CartCheckoutPages'), 'OrderSuccessPage');
+const QuoteRequestPage = lazyNamed(() => import('./pages/public/CartCheckoutPages'), 'QuoteRequestPage');
+const AuthDemoPage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'), 'AuthDemoPage');
+const BlogDetailPage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'), 'BlogDetailPage');
+const BlogPage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'), 'BlogPage');
+const ContactPage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'), 'ContactPage');
+const DevelopersPage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'), 'DevelopersPage');
+const KnowledgeBasePage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'), 'KnowledgeBasePage');
+const PartnersPublicPage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'), 'PartnersPublicPage');
+const PortfolioPage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'), 'PortfolioPage');
+const PromotionsPage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'), 'PromotionsPage');
+const SimpleInfoPage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'), 'SimpleInfoPage');
+const StatusPage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'), 'StatusPage');
+const SupportCenterPage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'), 'SupportCenterPage');
+const ToolDetailPage = lazyNamed(() => import('./pages/public/ToolsPages'), 'ToolDetailPage');
+const ToolsCenterPage = lazyNamed(() => import('./pages/public/ToolsPages'), 'ToolsCenterPage');
 
-// Employee Workspace
-import {
-  WorkspaceCrmPage,
-  WorkspaceDashboardPage,
-  WorkspaceMarketingPage,
-  WorkspaceTasksPage,
-  WorkspaceTicketsPage,
-} from './pages/workspace/WorkspacePages';
+// Customer Portal (lazy-loaded)
+const CustomerAssetsPage = lazyNamed(() => import('./pages/customer/CustomerPortalPages'), 'CustomerAssetsPage');
+const CustomerDashboardPage = lazyNamed(() => import('./pages/customer/CustomerPortalPages'), 'CustomerDashboardPage');
+const CustomerDownloadsPage = lazyNamed(() => import('./pages/customer/CustomerPortalPages'), 'CustomerDownloadsPage');
+const CustomerOrdersPage = lazyNamed(() => import('./pages/customer/CustomerPortalPages'), 'CustomerOrdersPage');
+const CustomerSubscriptionsPage = lazyNamed(() => import('./pages/customer/CustomerPortalPages'), 'CustomerSubscriptionsPage');
+const CustomerMarketingPage = lazyNamed(() => import('./pages/customer/CustomerOpsPages'), 'CustomerMarketingPage');
+const CustomerProjectsPage = lazyNamed(() => import('./pages/customer/CustomerOpsPages'), 'CustomerProjectsPage');
+const CustomerQuotationsPage = lazyNamed(() => import('./pages/customer/CustomerOpsPages'), 'CustomerQuotationsPage');
+const CustomerTicketsPage = lazyNamed(() => import('./pages/customer/CustomerOpsPages'), 'CustomerTicketsPage');
+const CustomerRenewalCenterPage = lazyNamed(() => import('./pages/customer/CustomerRenewalCenterPage'), 'CustomerRenewalCenterPage');
 
-// Admin & Super Admin
-import {
-  AdminExecutiveDashboard,
-  AdminOrdersPage,
-  AdminPartnersPage,
-} from './pages/admin/AdminExecutivePages';
-import {
-  AdminCatalogPage,
-  AdminCmsBuilderPage,
-  AdminIntegrationsPage,
-  AdminSystemDemoPage,
-} from './pages/admin/AdminCatalogCmsPages';
-import {
-  AdminContentPage,
-  AdminCouponsPage,
-  AdminCustomersPage,
-  CustomerOrganizationPage,
-} from './pages/admin/AdminDirectoryPages';
-import {
-  AdminCommissionRulesPage,
-  AdminPartnerApplicationsPage,
-  AdminPartnerDashboardPage,
-  AdminServiceNetworkPage,
-  AdminSuppliersProfitabilityPage,
-} from './pages/admin/AdminPartnerNetworkPages';
-import {
-  AdminMarketplaceApprovalsPage,
-  AdminMarketplaceFeesPage,
-  AdminMarketplaceListingsPage,
-  AdminMarketplaceOrdersPage,
-  AdminMasterDataPage,
-} from './pages/admin/AdminV12MasterDataPages';
-import { AdminSystemReadinessPage } from './pages/admin/AdminSystemReadinessPage';
-import { AdminAutomationCenterPage } from './pages/admin/AdminAutomationCenterPage';
+// Partner Portal & Public Partner Center (lazy-loaded)
+const PartnerJobsAndWorkOrdersPage = lazyNamed(() => import('./pages/partner/PartnerNetworkPortalPages'), 'PartnerJobsAndWorkOrdersPage');
+const PartnerLeadsPage = lazyNamed(() => import('./pages/partner/PartnerNetworkPortalPages'), 'PartnerLeadsPage');
+const PartnerOverviewV11Page = lazyNamed(() => import('./pages/partner/PartnerNetworkPortalPages'), 'PartnerOverviewV11Page');
+const PartnerStoreAndTeamPage = lazyNamed(() => import('./pages/partner/PartnerNetworkPortalPages'), 'PartnerStoreAndTeamPage');
+const PartnerWalletV11Page = lazyNamed(() => import('./pages/partner/PartnerNetworkPortalPages'), 'PartnerWalletV11Page');
+const PartnerCenterPublicPage = lazyNamed(() => import('./pages/partner/PartnerPublicCenterPages'), 'PartnerCenterPublicPage');
+const PartnerMiniStorePublicPage = lazyNamed(() => import('./pages/partner/PartnerPublicCenterPages'), 'PartnerMiniStorePublicPage');
+const PartnerPublicDetailPage = lazyNamed(() => import('./pages/partner/PartnerPublicCenterPages'), 'PartnerPublicDetailPage');
+const PartnerRegisterWizardPage = lazyNamed(() => import('./pages/partner/PartnerPublicCenterPages'), 'PartnerRegisterWizardPage');
+const ServicePartnerDirectoryPage = lazyNamed(() => import('./pages/partner/PartnerPublicCenterPages'), 'ServicePartnerDirectoryPage');
+const PartnerWebsiteBuilderPage = lazyNamed(() => import('./pages/partner/PartnerWebsiteBuilderPage'), 'PartnerWebsiteBuilderPage');
 
-// V1.2.1 Commercial Storefronts, Solutions & Marketplace
-import {
-  DomainBulkSearchPage,
-  DomainExtensionDetailPage,
-  DomainExtensionsDirectoryPage,
-  DomainLandingPage,
-  DomainPricingPage,
-  DomainRenewalInfoPage,
-  DomainTransferPage,
-} from './pages/public/DomainCenterPages';
-import {
-  CloudConfiguratorPage,
-  CloudPlanDetailPage,
-  CloudStorePage,
-  EmailStorePage,
-  HostingComparePage,
-  HostingDetailPage,
-  HostingStorePage,
-} from './pages/public/CloudHostingEmailPages';
-import {
-  WebsiteConfiguratorPage,
-  WebsiteCustomAndMaintenancePage,
-  WebsiteLandingPage,
-  WebsiteLivePreviewPage,
-  WebsiteTemplateDetailPage,
-  WebsiteTemplatesStorePage,
-} from './pages/public/WebsiteStorePages';
-import {
-  AiConfiguratorPage,
-  AiServiceDetailPage,
-  AiServicesStorePage,
-  CreativeBriefPage,
-  CreativeDetailPage,
-  CreativeStorePage,
-  ErpConfiguratorPage,
-  MarketingConfiguratorPage,
-  MarketingPackageDetailPage,
-  MarketingStorePage,
-  SoftwareDetailPage,
-  SoftwareStorePage,
-} from './pages/public/SolutionsStoresPages';
-import {
-  MarketplaceSellerDetailPage,
-  MarketplaceSellersPage,
-  MarketplaceServiceDetailPage,
-  MarketplaceServicesPage,
-  PartnerListingEditorPage,
-  PartnerListingsPage,
-  PartnerSellerOrderDetailPage,
-  PartnerSellerOrdersPage,
-} from './pages/public/ServiceMarketplacePages';
-import { PartnerWebsiteBuilderPage } from './pages/partner/PartnerWebsiteBuilderPage';
+// Employee Workspace (lazy-loaded)
+const WorkspaceCrmPage = lazyNamed(() => import('./pages/workspace/WorkspacePages'), 'WorkspaceCrmPage');
+const WorkspaceDashboardPage = lazyNamed(() => import('./pages/workspace/WorkspacePages'), 'WorkspaceDashboardPage');
+const WorkspaceMarketingPage = lazyNamed(() => import('./pages/workspace/WorkspacePages'), 'WorkspaceMarketingPage');
+const WorkspaceTasksPage = lazyNamed(() => import('./pages/workspace/WorkspacePages'), 'WorkspaceTasksPage');
+const WorkspaceTicketsPage = lazyNamed(() => import('./pages/workspace/WorkspacePages'), 'WorkspaceTicketsPage');
+
+// Admin & Super Admin (lazy-loaded)
+const AdminCustomer360Page = lazyNamed(() => import('./pages/admin/AdminCustomer360Page'), 'AdminCustomer360Page');
+const AdminExecutiveDashboard = lazyNamed(() => import('./pages/admin/AdminExecutivePages'), 'AdminExecutiveDashboard');
+const AdminOrdersPage = lazyNamed(() => import('./pages/admin/AdminExecutivePages'), 'AdminOrdersPage');
+const AdminPartnersPage = lazyNamed(() => import('./pages/admin/AdminExecutivePages'), 'AdminPartnersPage');
+const AdminCatalogPage = lazyNamed(() => import('./pages/admin/AdminCatalogCmsPages'), 'AdminCatalogPage');
+const AdminCmsBuilderPage = lazyNamed(() => import('./pages/admin/AdminCatalogCmsPages'), 'AdminCmsBuilderPage');
+const AdminIntegrationsPage = lazyNamed(() => import('./pages/admin/AdminCatalogCmsPages'), 'AdminIntegrationsPage');
+const AdminSystemDemoPage = lazyNamed(() => import('./pages/admin/AdminCatalogCmsPages'), 'AdminSystemDemoPage');
+const AdminContentPage = lazyNamed(() => import('./pages/admin/AdminDirectoryPages'), 'AdminContentPage');
+const AdminCouponsPage = lazyNamed(() => import('./pages/admin/AdminDirectoryPages'), 'AdminCouponsPage');
+const AdminCustomersPage = lazyNamed(() => import('./pages/admin/AdminDirectoryPages'), 'AdminCustomersPage');
+const CustomerOrganizationPage = lazyNamed(() => import('./pages/admin/AdminDirectoryPages'), 'CustomerOrganizationPage');
+const AdminCommissionRulesPage = lazyNamed(() => import('./pages/admin/AdminPartnerNetworkPages'), 'AdminCommissionRulesPage');
+const AdminPartnerApplicationsPage = lazyNamed(() => import('./pages/admin/AdminPartnerNetworkPages'), 'AdminPartnerApplicationsPage');
+const AdminPartnerDashboardPage = lazyNamed(() => import('./pages/admin/AdminPartnerNetworkPages'), 'AdminPartnerDashboardPage');
+const AdminServiceNetworkPage = lazyNamed(() => import('./pages/admin/AdminPartnerNetworkPages'), 'AdminServiceNetworkPage');
+const AdminSuppliersProfitabilityPage = lazyNamed(() => import('./pages/admin/AdminPartnerNetworkPages'), 'AdminSuppliersProfitabilityPage');
+const AdminMarketplaceApprovalsPage = lazyNamed(() => import('./pages/admin/AdminV12MasterDataPages'), 'AdminMarketplaceApprovalsPage');
+const AdminMarketplaceFeesPage = lazyNamed(() => import('./pages/admin/AdminV12MasterDataPages'), 'AdminMarketplaceFeesPage');
+const AdminMarketplaceListingsPage = lazyNamed(() => import('./pages/admin/AdminV12MasterDataPages'), 'AdminMarketplaceListingsPage');
+const AdminMarketplaceOrdersPage = lazyNamed(() => import('./pages/admin/AdminV12MasterDataPages'), 'AdminMarketplaceOrdersPage');
+const AdminMasterDataPage = lazyNamed(() => import('./pages/admin/AdminV12MasterDataPages'), 'AdminMasterDataPage');
+const AdminSystemReadinessPage = lazyNamed(() => import('./pages/admin/AdminSystemReadinessPage'), 'AdminSystemReadinessPage');
+const AdminAutomationCenterPage = lazyNamed(() => import('./pages/admin/AdminAutomationCenterPage'), 'AdminAutomationCenterPage');
+
+// Commercial Storefronts, Solutions & Marketplace (lazy-loaded)
+const DomainBulkSearchPage = lazyNamed(() => import('./pages/public/DomainCenterPages'), 'DomainBulkSearchPage');
+const DomainExtensionDetailPage = lazyNamed(() => import('./pages/public/DomainCenterPages'), 'DomainExtensionDetailPage');
+const DomainExtensionsDirectoryPage = lazyNamed(() => import('./pages/public/DomainCenterPages'), 'DomainExtensionsDirectoryPage');
+const DomainLandingPage = lazyNamed(() => import('./pages/public/DomainCenterPages'), 'DomainLandingPage');
+const DomainPricingPage = lazyNamed(() => import('./pages/public/DomainCenterPages'), 'DomainPricingPage');
+const DomainRenewalInfoPage = lazyNamed(() => import('./pages/public/DomainCenterPages'), 'DomainRenewalInfoPage');
+const DomainTransferPage = lazyNamed(() => import('./pages/public/DomainCenterPages'), 'DomainTransferPage');
+const CloudConfiguratorPage = lazyNamed(() => import('./pages/public/CloudHostingEmailPages'), 'CloudConfiguratorPage');
+const CloudPlanDetailPage = lazyNamed(() => import('./pages/public/CloudHostingEmailPages'), 'CloudPlanDetailPage');
+const CloudStorePage = lazyNamed(() => import('./pages/public/CloudHostingEmailPages'), 'CloudStorePage');
+const EmailStorePage = lazyNamed(() => import('./pages/public/CloudHostingEmailPages'), 'EmailStorePage');
+const HostingComparePage = lazyNamed(() => import('./pages/public/CloudHostingEmailPages'), 'HostingComparePage');
+const HostingDetailPage = lazyNamed(() => import('./pages/public/CloudHostingEmailPages'), 'HostingDetailPage');
+const HostingStorePage = lazyNamed(() => import('./pages/public/CloudHostingEmailPages'), 'HostingStorePage');
+const WebsiteConfiguratorPage = lazyNamed(() => import('./pages/public/WebsiteStorePages'), 'WebsiteConfiguratorPage');
+const WebsiteCustomAndMaintenancePage = lazyNamed(() => import('./pages/public/WebsiteStorePages'), 'WebsiteCustomAndMaintenancePage');
+const WebsiteLandingPage = lazyNamed(() => import('./pages/public/WebsiteStorePages'), 'WebsiteLandingPage');
+const WebsiteLivePreviewPage = lazyNamed(() => import('./pages/public/WebsiteStorePages'), 'WebsiteLivePreviewPage');
+const WebsiteTemplateDetailPage = lazyNamed(() => import('./pages/public/WebsiteStorePages'), 'WebsiteTemplateDetailPage');
+const WebsiteTemplatesStorePage = lazyNamed(() => import('./pages/public/WebsiteStorePages'), 'WebsiteTemplatesStorePage');
+const AiConfiguratorPage = lazyNamed(() => import('./pages/public/SolutionsStoresPages'), 'AiConfiguratorPage');
+const AiServiceDetailPage = lazyNamed(() => import('./pages/public/SolutionsStoresPages'), 'AiServiceDetailPage');
+const AiServicesStorePage = lazyNamed(() => import('./pages/public/SolutionsStoresPages'), 'AiServicesStorePage');
+const CreativeBriefPage = lazyNamed(() => import('./pages/public/SolutionsStoresPages'), 'CreativeBriefPage');
+const CreativeDetailPage = lazyNamed(() => import('./pages/public/SolutionsStoresPages'), 'CreativeDetailPage');
+const CreativeStorePage = lazyNamed(() => import('./pages/public/SolutionsStoresPages'), 'CreativeStorePage');
+const ErpConfiguratorPage = lazyNamed(() => import('./pages/public/SolutionsStoresPages'), 'ErpConfiguratorPage');
+const MarketingConfiguratorPage = lazyNamed(() => import('./pages/public/SolutionsStoresPages'), 'MarketingConfiguratorPage');
+const MarketingPackageDetailPage = lazyNamed(() => import('./pages/public/SolutionsStoresPages'), 'MarketingPackageDetailPage');
+const MarketingStorePage = lazyNamed(() => import('./pages/public/SolutionsStoresPages'), 'MarketingStorePage');
+const SoftwareDetailPage = lazyNamed(() => import('./pages/public/SolutionsStoresPages'), 'SoftwareDetailPage');
+const SoftwareStorePage = lazyNamed(() => import('./pages/public/SolutionsStoresPages'), 'SoftwareStorePage');
+const MarketplaceSellerDetailPage = lazyNamed(() => import('./pages/public/ServiceMarketplacePages'), 'MarketplaceSellerDetailPage');
+const MarketplaceSellersPage = lazyNamed(() => import('./pages/public/ServiceMarketplacePages'), 'MarketplaceSellersPage');
+const MarketplaceServiceDetailPage = lazyNamed(() => import('./pages/public/ServiceMarketplacePages'), 'MarketplaceServiceDetailPage');
+const MarketplaceServicesPage = lazyNamed(() => import('./pages/public/ServiceMarketplacePages'), 'MarketplaceServicesPage');
+const PartnerListingEditorPage = lazyNamed(() => import('./pages/public/ServiceMarketplacePages'), 'PartnerListingEditorPage');
+const PartnerListingsPage = lazyNamed(() => import('./pages/public/ServiceMarketplacePages'), 'PartnerListingsPage');
+const PartnerSellerOrderDetailPage = lazyNamed(() => import('./pages/public/ServiceMarketplacePages'), 'PartnerSellerOrderDetailPage');
+const PartnerSellerOrdersPage = lazyNamed(() => import('./pages/public/ServiceMarketplacePages'), 'PartnerSellerOrdersPage');
 
 const ACCOUNT_NAV: PortalNavItem[] = [
   { label: 'Tổng quan', to: '/account', icon: LayoutDashboard, end: true },

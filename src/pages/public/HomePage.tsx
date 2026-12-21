@@ -28,6 +28,7 @@ import { FREE_TOOLS_CATALOG } from '../../data/seeds/contentSeed';
 import { DOMAIN_EXTENSIONS } from '../../utils/validators';
 import { formatMoney } from '../../utils/format';
 import { StatusText } from '../../components/common/StatusText';
+import { ScrollReveal } from '../../components/common/MotionPrimitives';
 
 export const HomePage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -114,7 +115,7 @@ export const HomePage: React.FC = () => {
         return (
           <section key={key} className="bg-white border-b border-[#E4E7EC]">
             <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-14 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
-              <div className="lg:col-span-6 flex flex-col justify-center">
+              <div className="lg:col-span-6 flex flex-col justify-center nexo-hero-stagger">
                 {cms.announcementEnabled && (
                   <p className="text-xs font-medium text-[#155EEF] mb-4">
                     NEXO ONE V1.2.1 · {cms.tagline}
@@ -982,5 +983,14 @@ export const HomePage: React.FC = () => {
     }
   };
 
-  return <>{enabledSections.map((s) => renderSection(s.key))}</>;
+  return (
+    <>
+      {enabledSections.map((s) => {
+        const node = renderSection(s.key);
+        if (!node) return null;
+        if (s.key === 'hero') return node;
+        return <ScrollReveal key={s.key}>{node}</ScrollReveal>;
+      })}
+    </>
+  );
 };

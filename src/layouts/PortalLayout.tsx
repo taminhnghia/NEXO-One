@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Menu, X, Sun, Moon, ArrowLeft, ShieldAlert, Building2 } from 'lucide-react';
 import { NexoLogo } from '../components/common/NexoLogo';
 import { NotificationBell } from '../components/common/NotificationBell';
+import { PageTransition, RouteLoadingFallback } from '../components/common/MotionPrimitives';
 import { useNexoStore } from '../stores/useNexoStore';
 import { ROLE_DEFINITIONS } from '../config/roles';
 
@@ -236,7 +237,11 @@ export const PortalLayout: React.FC<PortalLayoutProps> = ({
         </header>
 
         <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto pb-24 lg:pb-6">
-          <Outlet />
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <PageTransition>
+              <Outlet />
+            </PageTransition>
+          </Suspense>
         </main>
 
         {/* Mobile Bottom Navigation Bar for all portals */}
