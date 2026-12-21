@@ -1,9 +1,29 @@
-import React, { useMemo, useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Search, AlertCircle, ShoppingCart } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Search,
+  ShoppingCart,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  Loader2,
+  RefreshCw,
+  ChevronDown,
+  ChevronUp,
+  Globe,
+  Server,
+  Clock,
+  ShieldCheck,
+  ExternalLink,
+} from 'lucide-react';
 import { DOMAIN_EXTENSIONS } from '../../utils/validators';
-import { formatMoney, genId, slugify } from '../../utils/format';
+import { formatMoney, genId } from '../../utils/format';
 import { useNexoStore } from '../../stores/useNexoStore';
+import {
+  checkDomainLive,
+  normalizeDomainInput,
+  type DomainLookupResult,
+} from '../../services/domainLookupService';
 
 const EXT_PRICES: Record<string, number> = {
   '.com': 290000,
@@ -19,37 +39,190 @@ const EXT_PRICES: Record<string, number> = {
   '.tech': 260000,
 };
 
+type FilterTab = 'all' | 'available' | 'registered' | 'unknown';
+
+interface DomainRow {
+  domain: string;
+  ext: string;
+  price: number;
+  loading: boolean;
+  result?: DomainLookupResult;
+}
+
+function formatDateVi(iso?: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+function statusMeta(row: DomainRow) {
+  if (row.loading || !row.result) {
+    return {
+      label: 'Đang tra cứu...',
+      colorClass: 'text-[#667085]',
+      borderClass: 'border-[#E4E7EC]',
+      icon: Loader2,
+      spin: true,
+    };
+  }
+  switch (row.result.status) {
+    case 'available':
+      return {
+        label: 'Có thể đăng ký',
+        colorClass: 'text-[#027A48]',
+        borderClass: 'border-[#A6F4C5]',
+        icon: CheckCircle2,
+        spin: false,
+      };
+    case 'likely_available':
+      return {
+        label: 'Chưa thấy bản ghi DNS',
+        colorClass: 'text-[#0F766E]',
+        borderClass: 'border-[#99F6E4]',
+        icon: ShieldCheck,
+        spin: false,
+      };
+    case 'registered':
+      return {
+        label: 'Đã đăng ký',
+        colorClass: 'text-[#B42318]',
+        borderClass: 'border-[#FECDCA]',
+        icon: XCircle,
+        spin: false,
+      };
+    default:
+      return {
+        label: 'Chưa thể kiểm tra',
+        colorClass: 'text-[#B54708]',
+        borderClass: 'border-[#FEDF89]',
+        icon: AlertCircle,
+        spin: false,
+      };
+  }
+}
+
 export const DomainSearchPage: React.FC = () => {
-  const [params] = useSearchParams();
-  const [input, setInput] = useState(params.get('q') || 'roarcoffee');
-  const [searched, setSearched] = useState(params.get('q') || 'roarcoffee');
+  const [params, setParams] = useSearchParams();
+  const initialQuery = params.get('q') || 'nexoone';
+  const initialExt = params.get('ext') || '';
+
+  const [input, setInput] = useState(
+    initialExt && !initialQuery.includes('.') ? `${initialQuery}${initialExt}` : initialQuery
+  );
+  const [activeQuery, setActiveQuery] = useState(
+    initialExt && !initialQuery.includes('.') ? `${initialQuery}${initialExt}` : initialQuery
+  );
+  const [rows, setRows] = useState<DomainRow[]>([]);
+  const [filter, setFilter] = useState<FilterTab>('all');
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [inputError, setInputError] = useState<string | null>(null);
+  const runIdRef = useRef(0);
+
   const currency = useNexoStore((s) => s.currency);
   const currencies = useNexoStore((s) => s.db.currencies);
   const addToCart = useNexoStore((s) => s.addToCart);
   const navigate = useNavigate();
 
-  const cleanBase = slugify(searched || 'doanhnghiep').replace(/-/g, '') || 'doanhnghiep';
+  const runLiveSearch = useCallback(async (rawQuery: string, options?: { fresh?: boolean }) => {
+    const parsed = normalizeDomainInput(rawQuery);
+    if (!parsed.baseLabel && !parsed.exactCustomDomain) {
+      setInputError('Vui lòng nhập tên thương hiệu hoặc tên miền hợp lệ (ví dụ: tencongty.vn).');
+      return;
+    }
+    setInputError(null);
 
-  const results = useMemo(() => {
-    return DOMAIN_EXTENSIONS.map((ext, idx) => ({
-      domain: `${cleanBase}${ext}`,
-      ext,
-      price: EXT_PRICES[ext] || 300000,
-      simulatedStatus: idx % 4 === 1 ? 'Cần kiểm tra API thật (Mẫu: Có thể đã đăng ký)' : 'Mô phỏng Demo (Chưa kiểm tra Registrar thật)',
-    }));
-  }, [cleanBase]);
+    const runId = ++runIdRef.current;
+    const base = parsed.baseLabel || 'doanhnghiep';
+
+    const preferredExt = parsed.detectedExt || '';
+    const orderedExts = preferredExt
+      ? [preferredExt, ...DOMAIN_EXTENSIONS.filter((e) => e !== preferredExt)]
+      : [...DOMAIN_EXTENSIONS];
+
+    const targets: DomainRow[] = [];
+    if (parsed.exactCustomDomain) {
+      const customExt = parsed.exactCustomDomain.slice(parsed.exactCustomDomain.indexOf('.'));
+      targets.push({
+        domain: parsed.exactCustomDomain,
+        ext: customExt,
+        price: EXT_PRICES[customExt] || 390000,
+        loading: true,
+      });
+    }
+
+    for (const ext of orderedExts) {
+      const domain = `${base}${ext}`;
+      if (targets.some((t) => t.domain === domain)) continue;
+      targets.push({
+        domain,
+        ext,
+        price: EXT_PRICES[ext] || 300000,
+        loading: true,
+      });
+    }
+
+    setRows(targets);
+    setFilter('all');
+    if (targets[0]) {
+      setExpanded({ [targets[0].domain]: true });
+    }
+
+    // Stream results progressively as each RDAP/DNS query settles.
+    await Promise.all(
+      targets.map(async (item) => {
+        const res = await checkDomainLive(item.domain, { fresh: options?.fresh });
+        if (runIdRef.current !== runId) return;
+        setRows((prev) =>
+          prev.map((row) =>
+            row.domain === item.domain ? { ...row, loading: false, result: res } : row
+          )
+        );
+      })
+    );
+  }, []);
+
+  useEffect(() => {
+    runLiveSearch(activeQuery);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    setSearched(input.trim().split('.')[0] || 'doanhnghiep');
+    const cleaned = input.trim();
+    if (!cleaned) {
+      setInputError('Vui lòng nhập tên miền hoặc tên thương hiệu cần tra cứu.');
+      return;
+    }
+    setActiveQuery(cleaned);
+    const parsed = normalizeDomainInput(cleaned);
+    const nextParams: Record<string, string> = {};
+    if (parsed.exactCustomDomain) {
+      nextParams.q = parsed.exactCustomDomain;
+    } else if (parsed.baseLabel) {
+      nextParams.q = parsed.baseLabel;
+      if (parsed.detectedExt) nextParams.ext = parsed.detectedExt;
+    }
+    setParams(nextParams, { replace: true });
+    runLiveSearch(cleaned);
   };
 
-  const handleAdd = (domain: string, ext: string, price: number) => {
+  const handleRecheckOne = async (domain: string) => {
+    setRows((prev) =>
+      prev.map((r) => (r.domain === domain ? { ...r, loading: true } : r))
+    );
+    const res = await checkDomainLive(domain, { fresh: true });
+    setRows((prev) =>
+      prev.map((r) => (r.domain === domain ? { ...r, loading: false, result: res } : r))
+    );
+  };
+
+  const handleAdd = (domain: string, ext: string, price: number, isLikely: boolean) => {
     addToCart({
       id: genId('CI'),
       productId: 'PRD-001',
       productCode: 'NXO-DOM-001',
-      productName: `Tên miền ${domain} (Demo)`,
+      productName: `Tên miền ${domain}${isLikely ? ' (cần xác nhận)' : ''}`,
       serviceType: 'DOMAIN',
       planName: 'Đăng ký 1 năm',
       billingCycle: 'annually',
@@ -66,63 +239,380 @@ export const DomainSearchPage: React.FC = () => {
     navigate('/cart');
   };
 
+  const counts = useMemo(() => {
+    const loading = rows.filter((r) => r.loading).length;
+    const available = rows.filter(
+      (r) => !r.loading && (r.result?.status === 'available' || r.result?.status === 'likely_available')
+    ).length;
+    const registered = rows.filter((r) => !r.loading && r.result?.status === 'registered').length;
+    const unknown = rows.filter((r) => !r.loading && r.result?.status === 'unknown').length;
+    return { total: rows.length, loading, available, registered, unknown };
+  }, [rows]);
+
+  const primaryRow = rows[0];
+
+  const alternativeSuggestions = useMemo(() => {
+    if (!primaryRow || primaryRow.loading || primaryRow.result?.status !== 'registered') return [];
+    const parsed = normalizeDomainInput(activeQuery);
+    const base = parsed.baseLabel;
+    if (!base) return [];
+    const candidates = [`${base}vn.com`, `${base}-group.vn`, `get${base}.com`, `${base}app.vn`];
+    return candidates.filter((c) => !rows.some((r) => r.domain === c));
+  }, [primaryRow, activeQuery, rows]);
+
+  const filteredRows = useMemo(() => {
+    if (filter === 'all') return rows;
+    if (filter === 'available') {
+      return rows.filter(
+        (r) => !r.loading && (r.result?.status === 'available' || r.result?.status === 'likely_available')
+      );
+    }
+    if (filter === 'registered') {
+      return rows.filter((r) => !r.loading && r.result?.status === 'registered');
+    }
+    return rows.filter((r) => !r.loading && r.result?.status === 'unknown');
+  }, [rows, filter]);
+
+  const toggleExpand = (domain: string) => {
+    setExpanded((prev) => ({ ...prev, [domain]: !prev[domain] }));
+  };
+
+  const isCheckingAny = counts.loading > 0;
+
   return (
     <div className="max-w-[1080px] mx-auto px-4 sm:px-6 py-10 space-y-6">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#081B33]">Tra cứu Tên miền</h1>
-        <p className="text-sm text-[#667085] mt-1.5">Kiểm tra nhanh ý tưởng tên miền trên 11 đuôi phổ biến.</p>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#155EEF]">
+            Tra cứu trực tiếp RDAP &amp; DNS
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#081B33] mt-1">
+            Tra cứu Tên miền
+          </h1>
+          <p className="text-sm text-[#667085] mt-1.5">
+            Kiểm tra trạng thái thực tế theo thời gian thực trên 11 đuôi phổ biến hoặc bất kỳ tên miền đầy đủ nào.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={isCheckingAny || rows.length === 0}
+          onClick={() => runLiveSearch(activeQuery, { fresh: true })}
+          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#081B33] bg-white border border-[#D0D5DD] hover:bg-[#F9FAFB] disabled:opacity-50 rounded-md whitespace-nowrap"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${isCheckingAny ? 'animate-spin' : ''}`} />
+          Kiểm tra lại tất cả
+        </button>
       </div>
 
-      <div className="flex items-start gap-2.5 p-4 bg-[#FFFBEB] border border-amber-200 rounded-lg text-xs text-[#92400E]">
-        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+      <form onSubmit={handleSearch} className="space-y-2">
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-[#667085] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              value={input}
+              onChange={(e) => {
+                setInput(e.target.value);
+                if (inputError) setInputError(null);
+              }}
+              placeholder="Nhập tên thương hiệu hoặc tên miền (vd: vnexpress.vn, myshop.com, brand.co)..."
+              className="w-full pl-10 pr-4 py-3 text-sm bg-white border border-[#D0D5DD] rounded-md outline-none focus:border-[#155EEF] text-[#101828]"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={isCheckingAny}
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] disabled:opacity-60 rounded-md whitespace-nowrap"
+          >
+            {isCheckingAny ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+            Tra cứu ngay
+          </button>
+        </div>
+        {inputError && <p className="text-xs text-[#B42318]">{inputError}</p>}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#667085]">
+          <span>Thử nhanh:</span>
+          {['google.com', 'vnexpress.vn', 'nexoone.io', 'mybrand2026.com'].map((sample) => (
+            <button
+              key={sample}
+              type="button"
+              onClick={() => {
+                setInput(sample);
+                setActiveQuery(sample);
+                setParams({ q: sample }, { replace: true });
+                runLiveSearch(sample);
+              }}
+              className="font-mono text-[#155EEF] hover:underline"
+            >
+              {sample}
+            </button>
+          ))}
+        </div>
+      </form>
+
+      <div className="flex items-start gap-2.5 p-3.5 bg-[#F8FAFC] border border-[#E4E7EC] rounded-lg text-xs text-[#475467]">
+        <Globe className="w-4 h-4 text-[#155EEF] shrink-0 mt-0.5" />
         <p>
-          <strong>Lưu ý Demo Mode:</strong> Ứng dụng chưa kết nối Domain Registrar API thực tế. Các kết quả dưới đây chỉ mang tính mô phỏng để trải nghiệm luồng thêm giỏ hàng & checkout.
+          Kết quả được truy vấn trực tiếp từ hệ thống <strong>RDAP chính thức</strong> và <strong>Google / Cloudflare DNS-over-HTTPS</strong>. Với đuôi <strong>.vn / .com.vn</strong> hoặc tên miền chưa có bản ghi DNS, vui lòng xác nhận lần cuối với nhà đăng ký trước khi thanh toán.
         </p>
       </div>
 
-      <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-2">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-[#667085] absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Nhập tên thương hiệu (không cần nhập http://)..."
-            className="w-full pl-10 pr-4 py-3 text-sm bg-white border border-[#E4E7EC] rounded-md outline-none focus:border-[#155EEF]"
-          />
-        </div>
-        <button
-          type="submit"
-          className="px-6 py-3 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md whitespace-nowrap"
-        >
-          Tra cứu
-        </button>
-      </form>
-
-      <div className="bg-white border border-[#E4E7EC] rounded-lg divide-y divide-[#E4E7EC]">
-        {results.map((r) => (
-          <div key={r.domain} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <p className="text-base font-bold font-mono text-[#081B33]">{r.domain}</p>
-              <p className="text-xs text-[#667085] mt-0.5">{r.simulatedStatus}</p>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="text-right">
-                <p className="text-sm font-bold font-mono tabular-nums text-[#101828]">
-                  {formatMoney(r.price, currency, currencies)}
-                </p>
-                <p className="text-[11px] text-[#667085]">/ năm (demo)</p>
-              </div>
+      {/* Live summary strip */}
+      {rows.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E4E7EC] pb-3">
+          <div className="flex flex-wrap items-center gap-1">
+            {(
+              [
+                { id: 'all', label: `Tất cả (${counts.total})` },
+                { id: 'available', label: `Có thể ĐK (${counts.available})` },
+                { id: 'registered', label: `Đã đăng ký (${counts.registered})` },
+                { id: 'unknown', label: `Chưa rõ (${counts.unknown})` },
+              ] as Array<{ id: FilterTab; label: string }>
+            ).map((tab) => (
               <button
-                onClick={() => handleAdd(r.domain, r.ext, r.price)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md whitespace-nowrap"
+                key={tab.id}
+                type="button"
+                onClick={() => setFilter(tab.id)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                  filter === tab.id
+                    ? 'bg-[#081B33] text-white'
+                    : 'text-[#475467] hover:bg-[#F2F4F7]'
+                }`}
               >
-                <ShoppingCart className="w-3.5 h-3.5" />
-                Chọn mua (Demo)
+                {tab.label}
               </button>
-            </div>
+            ))}
           </div>
-        ))}
+          <div className="flex items-center gap-3 text-xs text-[#667085]">
+            {isCheckingAny ? (
+              <span className="inline-flex items-center gap-1.5 text-[#155EEF]">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Đang kiểm tra còn {counts.loading}/{counts.total} tên miền...
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-[#027A48]">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Đã hoàn tất tra cứu trực tiếp ({counts.total} tên miền)
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Results list */}
+      <div className="bg-white border border-[#E4E7EC] rounded-lg divide-y divide-[#E4E7EC]">
+        {filteredRows.length === 0 ? (
+          <div className="p-8 text-center text-sm text-[#667085]">
+            Không có tên miền nào thuộc nhóm lọc này.
+          </div>
+        ) : (
+          filteredRows.map((r, idx) => {
+            const meta = statusMeta(r);
+            const StatusIcon = meta.icon;
+            const isOpen = Boolean(expanded[r.domain]);
+            const canOrder =
+              !r.loading &&
+              (r.result?.status === 'available' || r.result?.status === 'likely_available');
+            const isPrimary = idx === 0 && filter === 'all';
+
+            return (
+              <div
+                key={r.domain}
+                className={`p-4 sm:p-5 ${isPrimary ? 'bg-[#F8FAFF]' : 'bg-white'}`}
+              >
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <p className={`${isPrimary ? 'text-lg' : 'text-base'} font-bold font-mono text-[#081B33] break-all`}>
+                        {r.domain}
+                      </p>
+                      <span className={`inline-flex items-center gap-1 text-xs font-semibold ${meta.colorClass}`}>
+                        <StatusIcon className={`w-3.5 h-3.5 ${meta.spin ? 'animate-spin' : ''}`} />
+                        {meta.label}
+                      </span>
+                      {r.result?.cached && (
+                        <span className="text-[11px] text-[#667085]">(cache)</span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#475467]">
+                      {r.loading ? 'Đang gửi truy vấn RDAP / DNS-over-HTTPS...' : r.result?.message}
+                    </p>
+                    {!r.loading && r.result && (
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-[11px] text-[#667085]">
+                        <span>Nguồn: {r.result.source}</span>
+                        <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                          <Clock className="w-3 h-3" />
+                          {r.result.latencyMs}ms
+                        </span>
+                        {r.result.expiresAt && (
+                          <span>Hết hạn: {formatDateVi(r.result.expiresAt)}</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 shrink-0">
+                    <div className="text-left md:text-right mr-1">
+                      <p className="text-sm font-bold font-mono tabular-nums text-[#101828]">
+                        {formatMoney(r.price, currency, currencies)}
+                      </p>
+                      <p className="text-[11px] text-[#667085]">/ năm (tham khảo)</p>
+                    </div>
+
+                    {r.loading ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#667085] bg-[#F2F4F7] rounded-md whitespace-nowrap"
+                      >
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        Đang kiểm tra
+                      </button>
+                    ) : canOrder ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleAdd(r.domain, r.ext, r.price, r.result?.status === 'likely_available')
+                        }
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md whitespace-nowrap"
+                      >
+                        <ShoppingCart className="w-3.5 h-3.5" />
+                        Chọn mua (Demo)
+                      </button>
+                    ) : r.result?.status === 'registered' ? (
+                      <Link
+                        to={`/contact?topic=domain&domain=${encodeURIComponent(r.domain)}`}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#081B33] bg-white border border-[#D0D5DD] hover:bg-[#F9FAFB] rounded-md whitespace-nowrap"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        Hỏi mua lại / Chuyển về
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleRecheckOne(r.domain)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#081B33] bg-white border border-[#D0D5DD] hover:bg-[#F9FAFB] rounded-md whitespace-nowrap"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Thử lại
+                      </button>
+                    )}
+
+                    {!r.loading && r.result && (
+                      <button
+                        type="button"
+                        onClick={() => toggleExpand(r.domain)}
+                        aria-expanded={isOpen}
+                        className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium text-[#475467] hover:text-[#081B33] border border-[#E4E7EC] rounded-md bg-white"
+                      >
+                        Chi tiết
+                        {isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Live RDAP & DNS detail inspector */}
+                {isOpen && r.result && (
+                  <div className="mt-4 pt-4 border-t border-[#E4E7EC] grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div className="space-y-2">
+                      <p className="font-semibold text-[#081B33] flex items-center gap-1.5">
+                        <Globe className="w-3.5 h-3.5 text-[#155EEF]" />
+                        Thông tin đăng ký (RDAP / Trạng thái)
+                      </p>
+                      <dl className="grid grid-cols-[120px_1fr] gap-y-1.5 text-[#475467]">
+                        <dt className="text-[#667085]">Độ tin cậy</dt>
+                        <dd className="font-medium text-[#101828]">
+                          {r.result.confidence === 'authoritative'
+                            ? 'Chính thức từ Registry RDAP'
+                            : r.result.confidence === 'dns'
+                            ? 'Suy luận từ DNS trực tiếp'
+                            : 'Chưa xác định'}
+                        </dd>
+                        <dt className="text-[#667085]">Nhà đăng ký</dt>
+                        <dd className="text-[#101828] break-words">{r.result.registrar || '—'}</dd>
+                        <dt className="text-[#667085]">Ngày đăng ký</dt>
+                        <dd className="font-mono tabular-nums text-[#101828]">{formatDateVi(r.result.createdAt)}</dd>
+                        <dt className="text-[#667085]">Ngày hết hạn</dt>
+                        <dd className="font-mono tabular-nums text-[#101828]">{formatDateVi(r.result.expiresAt)}</dd>
+                        <dt className="text-[#667085]">Cập nhật gần nhất</dt>
+                        <dd className="font-mono tabular-nums text-[#101828]">{formatDateVi(r.result.updatedAt)}</dd>
+                        {r.result.rdapStatuses && r.result.rdapStatuses.length > 0 && (
+                          <>
+                            <dt className="text-[#667085]">Mã EPP</dt>
+                            <dd className="font-mono text-[11px] text-[#475467] break-words">
+                              {r.result.rdapStatuses.join(', ')}
+                            </dd>
+                          </>
+                        )}
+                      </dl>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <p className="font-semibold text-[#081B33] flex items-center gap-1.5">
+                          <Server className="w-3.5 h-3.5 text-[#00B8A9]" />
+                          Bản ghi DNS trực tiếp
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => handleRecheckOne(r.domain)}
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#155EEF] hover:underline"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          Làm mới
+                        </button>
+                      </div>
+                      <dl className="grid grid-cols-[120px_1fr] gap-y-1.5 text-[#475467]">
+                        <dt className="text-[#667085]">Nameservers (NS)</dt>
+                        <dd className="font-mono text-[11px] text-[#101828] space-y-0.5 break-all">
+                          {r.result.nameservers.length > 0
+                            ? r.result.nameservers.map((ns) => <div key={ns}>{ns}</div>)
+                            : 'Không có bản ghi NS'}
+                        </dd>
+                        <dt className="text-[#667085]">Địa chỉ IP (A)</dt>
+                        <dd className="font-mono text-[11px] text-[#101828] space-y-0.5 break-all">
+                          {r.result.aRecords.length > 0
+                            ? r.result.aRecords.map((ip) => <div key={ip}>{ip}</div>)
+                            : 'Không có bản ghi A'}
+                        </dd>
+                        <dt className="text-[#667085]">Thời điểm kiểm tra</dt>
+                        <dd className="font-mono tabular-nums text-[#667085]">
+                          {new Date(r.result.checkedAt).toLocaleString('vi-VN')}
+                        </dd>
+                      </dl>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
       </div>
+
+      {/* Alternative suggestions when primary domain is taken */}
+      {alternativeSuggestions.length > 0 && (
+        <div className="p-4 bg-white border border-[#E4E7EC] rounded-lg space-y-2.5">
+          <p className="text-xs font-semibold text-[#081B33]">
+            Tên miền <span className="font-mono">{primaryRow?.domain}</span> đã được đăng ký. Gợi ý biến thể kiểm tra ngay:
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {alternativeSuggestions.map((alt) => (
+              <button
+                key={alt}
+                type="button"
+                onClick={() => {
+                  setInput(alt);
+                  setActiveQuery(alt);
+                  setParams({ q: alt }, { replace: true });
+                  runLiveSearch(alt);
+                }}
+                className="px-3 py-1.5 text-xs font-mono font-medium text-[#155EEF] bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-[#BFDBFE] rounded-md"
+              >
+                {alt}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

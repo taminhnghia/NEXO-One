@@ -79,7 +79,7 @@ export interface ToolMeta {
 }
 
 export const FREE_TOOLS_CATALOG: ToolMeta[] = [
-  { code: 'T001', slug: 'domain-search', name: 'Tra cứu Tên miền', category: 'Domain & Web', description: 'Kiểm tra ý tưởng tên miền trên 11 đuôi phổ biến.', isRealClientSide: false, note: 'Kết quả mô phỏng trong Demo Mode; cần Registrar API để tra cứu thực tế.', relatedServiceId: 'PRD-001' },
+  { code: 'T001', slug: 'domain-search', name: 'Tra cứu Tên miền', category: 'Domain & Web', description: 'Tra cứu trực tiếp trạng thái tên miền qua RDAP & DNS trên 11 đuôi phổ biến.', isRealClientSide: true, note: 'Tra cứu trực tiếp qua RDAP chính thức và Google/Cloudflare DoH; riêng đuôi .vn/.com.vn cần xác nhận cuối với VNNIC/nhà đăng ký khi đặt mua.', relatedServiceId: 'PRD-001' },
   { code: 'T002', slug: 'ai-brand-name-generator', name: 'Gợi ý Tên thương hiệu', category: 'Brand & Design', description: 'Tạo danh sách tên thương hiệu theo ngành nghề và phong cách.', isRealClientSide: true, note: 'Bộ sinh quy tắc hoạt động trực tiếp trên trình duyệt.', relatedServiceId: 'PRD-082' },
   { code: 'T003', slug: 'website-speed-checker', name: 'Kiểm tra Tốc độ Website', category: 'Domain & Web', description: 'Đánh giá chỉ số tốc độ tải trang tham khảo.', isRealClientSide: false, note: 'Cần PageSpeed API phía server. Chỉ hiển thị dữ liệu ví dụ được đánh dấu.', relatedServiceId: 'PRD-040' },
   { code: 'T004', slug: 'basic-seo-checker', name: 'Kiểm tra SEO Cơ bản', category: 'Marketing', description: 'Rà soát tiêu đề, mô tả và độ dài nội dung HTML nhập vào.', isRealClientSide: true, note: 'Phân tích trực tiếp nội dung tiêu đề/mô tả bạn nhập vào.', relatedServiceId: 'PRD-076' },
