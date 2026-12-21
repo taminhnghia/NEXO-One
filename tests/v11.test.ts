@@ -13,6 +13,9 @@ import { buildInstallmentSchedule, calculateProjectProfitability, canStartDelive
 import { canReadOrgRecord, filterByActiveOrganization } from '../src/services/permissionService';
 import { checkLeadDuplicate, matchPartnersForJob } from '../src/services/partnerMatchingService';
 import { buildSeedDatabase } from '../src/data/seeds';
+import { normalizeDomainInput } from '../src/services/domainLookupService';
+import { useNexoStore } from '../src/stores/useNexoStore';
+import { v11Actions } from '../src/stores/useV11Store';
 
 describe('NEXO ONE V1.1 — Core Business Logic', () => {
   it('enforces strict organization isolation & membership checks', () => {
@@ -184,5 +187,65 @@ describe('NEXO ONE V1.1 — Core Business Logic', () => {
     expect(db.v11.partnerCourses.length).toBeGreaterThanOrEqual(10);
     expect(db.v11.salesMaterials.length).toBeGreaterThanOrEqual(20);
     expect(db.v11.commissionRules.length).toBe(12);
+  });
+
+  it('normalizes domain search inputs accurately including Vietnamese URLs and custom TLDs', () => {
+    const vn = normalizeDomainInput('https://www.ROARCoffee.com.vn/lien-he');
+    expect(vn.baseLabel).toBe('roarcoffee');
+    expect(vn.detectedExt).toBe('.com.vn');
+    expect(vn.exactCustomDomain).toBeNull();
+
+    const custom = normalizeDomainInput('MyBrand.co');
+    expect(custom.exactCustomDomain).toBe('mybrand.co');
+    expect(custom.baseLabel).toBe('mybrand');
+  });
+
+  it('executes 1-tap service registration -> complete profile -> customer & pending order without auto-pay', () => {
+    const prevLeadCount = useNexoStore.getState().db.leads.length;
+    const prevCusCount = useNexoStore.getState().db.customers.length;
+    const prevOrdCount = useNexoStore.getState().db.orders.length;
+
+    const reg = v11Actions.createQuickRegistration({
+      productId: 'PRD-001',
+      productCode: 'NXO-DOM-001',
+      productName: 'Tên miền nexoone.vn',
+      serviceType: 'DOMAIN',
+      planName: 'Đăng ký 1 năm',
+      billingCycle: 'annually',
+      unitPrice: 610000,
+    });
+    expect(reg.regStatus).toBe('pending_profile');
+    expect(useNexoStore.getState().db.leads.length).toBe(prevLeadCount + 1);
+
+    const invalid = v11Actions.completeQuickRegistration(reg.id, {
+      customerType: 'business',
+      fullName: 'A',
+      email: 'bad-email',
+      phone: '123',
+      companyName: '',
+    });
+    expect(invalid.ok).toBe(false);
+
+    const done = v11Actions.completeQuickRegistration(reg.id, {
+      customerType: 'business',
+      fullName: 'Nguyễn Minh Anh',
+      email: 'minhanh@abc-demo.vn',
+      phone: '0901234567',
+      companyName: 'Công ty ABC Demo',
+      taxCode: '0312345678',
+      companySize: 'sme',
+    });
+    expect(done.ok).toBe(true);
+    expect(done.registration?.regStatus).toBe('converted_customer');
+
+    const after = useNexoStore.getState().db;
+    expect(after.customers.length).toBe(prevCusCount + 1);
+    expect(after.orders.length).toBe(prevOrdCount + 1);
+    const createdOrder = after.orders.find((o) => o.id === done.orderId);
+    expect(createdOrder?.paymentStatus).toBe('pending');
+    expect(createdOrder?.orderStatus).toBe('pending_payment');
+    const createdLead = after.leads.find((l) => l.id === reg.leadId);
+    expect(createdLead?.stage).toBe('Won');
+    expect(createdLead?.convertedCustomerId).toBe(done.customerId);
   });
 });

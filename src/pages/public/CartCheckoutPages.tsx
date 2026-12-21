@@ -394,65 +394,191 @@ export const QuoteRequestPage: React.FC = () => {
   const createQuotation = useNexoStore((s) => s.createQuotation);
   const navigate = useNavigate();
 
-  const defaultProd = db.products.find((p) => p.slug === params.get('product')) || db.products[30];
-  const [customerName, setCustomerName] = useState('ROAR Coffee');
-  const [email, setEmail] = useState('nam.roar@example.com');
-  const [selectedProdId, setSelectedProdId] = useState(defaultProd?.id || 'PRD-031');
+  const resolveSelectionKey = (rawSlug: string | null): string => {
+    const slug = (rawSlug || '').trim().toLowerCase();
+    if (slug) {
+      const eco = db.ecosystemProducts.find(
+        (e) =>
+          e.slug.toLowerCase() === slug ||
+          e.id.toLowerCase() === slug ||
+          e.code.toLowerCase() === slug
+      );
+      if (eco) return `eco:${eco.id}`;
+
+      const prod = db.products.find(
+        (p) =>
+          p.slug.toLowerCase() === slug ||
+          p.id.toLowerCase() === slug ||
+          p.code.toLowerCase() === slug
+      );
+      if (prod) return `prod:${prod.id}`;
+    }
+    const fallback = db.products[0];
+    return fallback ? `prod:${fallback.id}` : '';
+  };
+
+  const queryProduct = params.get('product') || params.get('service') || params.get('ecosystem');
+  const [selectedKey, setSelectedKey] = useState<string>(() => resolveSelectionKey(queryProduct));
+  const [customerName, setCustomerName] = useState('');
+  const [email, setEmail] = useState('');
   const [notes, setNotes] = useState('');
+
+  React.useEffect(() => {
+    if (queryProduct) {
+      setSelectedKey(resolveSelectionKey(queryProduct));
+    }
+  }, [queryProduct, db.ecosystemProducts, db.products]);
+
+  const selectedInfo = React.useMemo(() => {
+    if (selectedKey.startsWith('eco:')) {
+      const ecoId = selectedKey.slice(4);
+      const eco = db.ecosystemProducts.find((e) => e.id === ecoId);
+      if (eco) {
+        return {
+          kind: 'eco' as const,
+          code: eco.code,
+          name: eco.name,
+          subtitle: `${eco.category} · ${eco.market}`,
+          description: eco.description,
+          pricingHint: eco.pricingSummary,
+          linkedProductId: db.products.find((p) => p.serviceType === 'SAAS' || p.serviceType === 'CUSTOM_QUOTE')?.id || db.products[0]?.id,
+          unitPrice: 0,
+          setupFee: 0,
+          billingCycle: 'monthly' as const,
+        };
+      }
+    }
+    const prodId = selectedKey.startsWith('prod:') ? selectedKey.slice(5) : selectedKey;
+    const p = db.products.find((x) => x.id === prodId) || db.products[0];
+    if (p) {
+      return {
+        kind: 'prod' as const,
+        code: p.code,
+        name: p.name,
+        subtitle: `${p.subcategory} · ${p.serviceType}`,
+        description: p.shortDescription,
+        pricingHint: p.requiresQuote ? 'Báo giá theo yêu cầu' : undefined,
+        linkedProductId: p.id,
+        unitPrice: p.basePrice > 0 ? p.basePrice : 15000000,
+        setupFee: p.setupFee,
+        billingCycle: (p.serviceType === 'PROJECT' || p.serviceType === 'CUSTOM_QUOTE' ? 'project' : 'monthly') as 'project' | 'monthly',
+      };
+    }
+    return null;
+  }, [selectedKey, db.ecosystemProducts, db.products]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const p = db.products.find((x) => x.id === selectedProdId);
-    if (!p) return;
+    if (!selectedInfo) return;
     createQuotation({
-      title: `Yêu cầu báo giá: ${p.name}`,
-      customerName,
-      customerEmail: email,
+      title: `Yêu cầu tư vấn / báo giá: ${selectedInfo.name}`,
+      customerName: customerName.trim(),
+      customerEmail: email.trim(),
       items: [
         {
           id: genId('QI'),
-          productId: p.id,
-          name: p.name,
-          description: p.shortDescription.slice(0, 80),
+          productId: selectedInfo.linkedProductId,
+          name: selectedInfo.name,
+          description: selectedInfo.description.slice(0, 120),
           quantity: 1,
-          unitPrice: p.basePrice > 0 ? p.basePrice : 15000000,
-          setupFee: p.setupFee,
-          billingCycle: p.serviceType === 'PROJECT' || p.serviceType === 'CUSTOM_QUOTE' ? 'project' : 'monthly',
+          unitPrice: selectedInfo.unitPrice > 0 ? selectedInfo.unitPrice : 15000000,
+          setupFee: selectedInfo.setupFee,
+          billingCycle: selectedInfo.billingCycle,
           discount: 0,
         },
       ],
-      notes: notes || 'Yêu cầu báo giá từ website (Demo).',
+      notes: notes || `Đăng ký tư vấn ${selectedInfo.name} (${selectedInfo.code}) từ website.`,
     });
     navigate('/account/quotations');
   };
 
   return (
-    <div className="max-w-[760px] mx-auto px-4 sm:px-6 py-10">
-      <h1 className="text-2xl sm:text-3xl font-bold text-[#081B33]">Gửi yêu cầu báo giá</h1>
-      <p className="text-sm text-[#667085] mt-1.5">Báo giá sẽ được tạo ngay trong Customer Portal &amp; Employee Workspace để phê duyệt và chuyển thành đơn hàng.</p>
-      <form onSubmit={handleSubmit} className="mt-6 bg-white border border-[#E4E7EC] rounded-lg p-6 space-y-4 text-sm">
-        <div>
-          <label className="text-xs font-semibold text-[#344054]">Tên khách hàng / Doanh nghiệp</label>
-          <input required value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md" />
+    <div className="max-w-[760px] mx-auto px-4 sm:px-6 py-10 space-y-5">
+      <div>
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#081B33]">Đăng ký Tư vấn &amp; Báo giá</h1>
+        <p className="text-sm text-[#667085] mt-1.5">
+          Báo giá sẽ được tạo ngay trong Customer Portal &amp; Employee Workspace để phê duyệt và chuyển thành đơn hàng.
+        </p>
+      </div>
+
+      {selectedInfo && (
+        <div className="p-4 bg-[#EFF5FF] border border-[#BFDBFE] rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div>
+            <p className="text-[#155EEF] font-semibold">
+              Dịch vụ đã chọn tự động: <span className="font-mono">{selectedInfo.code}</span>
+            </p>
+            <p className="text-sm font-bold text-[#081B33] mt-0.5">{selectedInfo.name}</p>
+            <p className="text-[#475467] mt-0.5">{selectedInfo.subtitle}</p>
+          </div>
+          {selectedInfo.pricingHint && (
+            <span className="text-[11px] font-medium text-[#081B33] bg-white border border-[#BFDBFE] px-2.5 py-1 rounded-md self-start sm:self-center">
+              {selectedInfo.pricingHint}
+            </span>
+          )}
         </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="bg-white border border-[#E4E7EC] rounded-lg p-6 space-y-4 text-sm">
         <div>
-          <label className="text-xs font-semibold text-[#344054]">Email liên hệ</label>
-          <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md" />
-        </div>
-        <div>
-          <label className="text-xs font-semibold text-[#344054]">Dịch vụ quan tâm</label>
-          <select value={selectedProdId} onChange={(e) => setSelectedProdId(e.target.value)} className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md bg-white">
-            {db.products.map((p) => (
-              <option key={p.id} value={p.id}>{p.code} — {p.name}</option>
-            ))}
+          <label className="text-xs font-semibold text-[#344054]">Dịch vụ / Sản phẩm quan tâm</label>
+          <select
+            value={selectedKey}
+            onChange={(e) => setSelectedKey(e.target.value)}
+            className="mt-1 w-full px-3 py-2.5 border border-[#E4E7EC] rounded-md bg-white outline-none focus:border-[#155EEF]"
+          >
+            <optgroup label="Hệ sinh thái NEXO ONE">
+              {db.ecosystemProducts.map((eco) => (
+                <option key={eco.id} value={`eco:${eco.id}`}>
+                  {eco.code} — {eco.name} ({eco.productStatus})
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="Danh mục Dịch vụ &amp; Giải pháp">
+              {db.products.map((p) => (
+                <option key={p.id} value={`prod:${p.id}`}>
+                  {p.code} — {p.name}
+                </option>
+              ))}
+            </optgroup>
           </select>
         </div>
         <div>
+          <label className="text-xs font-semibold text-[#344054]">Tên khách hàng / Doanh nghiệp *</label>
+          <input
+            required
+            value={customerName}
+            onChange={(e) => setCustomerName(e.target.value)}
+            placeholder="Ví dụ: Công ty TNHH ABC / Nguyễn Minh Anh"
+            className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md outline-none focus:border-[#155EEF]"
+          />
+        </div>
+        <div>
+          <label className="text-xs font-semibold text-[#344054]">Email liên hệ *</label>
+          <input
+            required
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="lienhe@congty.vn"
+            className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md outline-none focus:border-[#155EEF]"
+          />
+        </div>
+        <div>
           <label className="text-xs font-semibold text-[#344054]">Yêu cầu chi tiết</label>
-          <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Mô tả phạm vi, số trang/chức năng, thời gian mong muốn..." className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md" />
+          <textarea
+            rows={4}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder={
+              selectedInfo
+                ? `Mô tả nhu cầu triển khai ${selectedInfo.name}, số lượng user/chi nhánh, thời gian mong muốn...`
+                : 'Mô tả phạm vi, số trang/chức năng, thời gian mong muốn...'
+            }
+            className="mt-1 w-full px-3 py-2 border border-[#E4E7EC] rounded-md outline-none focus:border-[#155EEF]"
+          />
         </div>
         <button type="submit" className="px-5 py-2.5 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md">
-          Gửi yêu cầu & Tạo báo giá Demo
+          Gửi yêu cầu tư vấn &amp; Tạo báo giá Demo
         </button>
       </form>
     </div>

@@ -4,7 +4,7 @@ import { calculateRenewalExpiry, calculateRenewalQuote } from '../services/renew
 import { checkLeadDuplicate } from '../services/partnerMatchingService';
 import { appendLedgerEntryImmutable, releaseReservedBalance, reservePayoutBalance, settleReservedPayout } from '../services/partnerLedgerService';
 import { addDaysIso, genId, slugify } from '../utils/format';
-import type { NexoDatabase } from '../types';
+import type { BillingCycle, NexoDatabase, Order, Quotation, ServiceType } from '../types';
 import type {
   AgencyTeamMember,
   CommissionRule,
@@ -20,6 +20,7 @@ import type {
   PartnerTypeCode,
   ProjectCostItem,
   PurchaseOrder,
+  QuickServiceRegistration,
   RenewalOrder,
   ServiceJob,
   Supplier,
@@ -703,5 +704,416 @@ export const v11Actions = {
       title: passed ? 'Hoàn thành khóa học! Đã cấp chứng nhận nội bộ (Demo).' : 'Đáp án chưa chính xác, vui lòng thử lại.',
     });
     return passed;
+  },
+
+  // --- 1-Tap Quick Service Registration -> Progressive Profile -> Customer ---
+  createQuickRegistration(params: {
+    productId: string;
+    productCode: string;
+    productName: string;
+    serviceType: string;
+    planId?: string;
+    planName?: string;
+    billingCycle: BillingCycle;
+    quantity?: number;
+    selectedConfig?: Record<string, string | number | boolean>;
+    unitPrice: number;
+    setupFee?: number;
+    renewalPrice?: number;
+    requiresQuote?: boolean;
+  }): QuickServiceRegistration {
+    const state = useNexoStore.getState();
+    const now = new Date().toISOString();
+    const regId = genId('QREG');
+    const qty = Math.max(1, params.quantity || 1);
+    const setupFee = params.setupFee || 0;
+    const refCode = state.db.activePartnerReferralCode || undefined;
+    const refPartner = refCode
+      ? state.db.partners.find((p) => p.referralCode.toUpperCase() === refCode.toUpperCase())
+      : undefined;
+    const leadId = genId('LD');
+    const estValue = (params.unitPrice + setupFee) * qty;
+
+    const record: QuickServiceRegistration = {
+      id: regId,
+      code: `QREG-${1001 + (state.db.v11.quickRegistrations?.length || 0)}`,
+      productId: params.productId,
+      productCode: params.productCode,
+      productName: params.productName,
+      serviceType: params.serviceType,
+      planId: params.planId,
+      planName: params.planName || 'Gói tiêu chuẩn',
+      billingCycle: params.billingCycle,
+      quantity: qty,
+      selectedConfig: params.selectedConfig || {},
+      unitPrice: params.unitPrice,
+      setupFee,
+      renewalPrice: params.renewalPrice || params.unitPrice,
+      requiresQuote: Boolean(params.requiresQuote),
+      referralCode: refCode,
+      leadId,
+      regStatus: 'pending_profile',
+      expiresAt: addDaysIso(now, 1),
+      status: 'active',
+      createdAt: now,
+      updatedAt: now,
+      isDemo: true,
+    };
+
+    mutateV11((d) => {
+      if (!Array.isArray(d.v11.quickRegistrations)) d.v11.quickRegistrations = [];
+      d.v11.quickRegistrations = [record, ...d.v11.quickRegistrations];
+
+      // Immediately capture high-intent lead in CRM Pipeline
+      d.leads = [
+        {
+          id: leadId,
+          code: `LD-${String(d.leads.length + 1).padStart(3, '0')}`,
+          name: `Khách 1 chạm (${record.code})`,
+          companyName: 'Chờ khai báo thông tin',
+          email: '',
+          phone: '',
+          source: '1-Tap Quick Register',
+          interest: `${params.productName}${params.planName ? ` — ${params.planName}` : ''}`,
+          estimatedValue: estValue,
+          stage: 'New Lead',
+          assignedTo: 'Sales Desk',
+          notes: `Đăng ký nhanh 1 chạm mã ${record.code}. Đang chờ khách khai báo thông tin.`,
+          referralPartnerId: refPartner?.id,
+          status: 'active',
+          createdAt: now,
+          updatedAt: now,
+          isDemo: true,
+        },
+        ...d.leads,
+      ];
+    });
+
+    state.addToast({
+      type: 'success',
+      title: `Đã đăng ký nhanh 1 chạm (${record.code})`,
+      message: 'Khai báo thêm thông tin để hoàn tất hồ sơ khách hàng.',
+    });
+    return record;
+  },
+
+  saveQuickRegistrationDraft(
+    regId: string,
+    draft: Partial<
+      Pick<
+        QuickServiceRegistration,
+        'customerType' | 'fullName' | 'email' | 'phone' | 'companyName' | 'taxCode' | 'address' | 'companySize' | 'notes'
+      >
+    >
+  ) {
+    const now = new Date().toISOString();
+    mutateV11((d) => {
+      const reg = d.v11.quickRegistrations?.find((r) => r.id === regId);
+      if (!reg || reg.regStatus !== 'pending_profile') return;
+      Object.assign(reg, draft);
+      reg.updatedAt = now;
+    });
+  },
+
+  completeQuickRegistration(
+    regId: string,
+    profile: {
+      customerType: 'personal' | 'business';
+      fullName: string;
+      email: string;
+      phone: string;
+      companyName?: string;
+      taxCode?: string;
+      address?: string;
+      companySize?: 'individual' | 'startup' | 'sme' | 'enterprise';
+      notes?: string;
+    }
+  ): {
+    ok: boolean;
+    message: string;
+    registration?: QuickServiceRegistration;
+    customerId?: string;
+    organizationId?: string;
+    orderId?: string;
+    quotationId?: string;
+  } {
+    const state = useNexoStore.getState();
+    const existingReg = state.db.v11.quickRegistrations?.find((r) => r.id === regId);
+    if (!existingReg) return { ok: false, message: 'Không tìm thấy yêu cầu đăng ký 1 chạm.' };
+    if (existingReg.regStatus === 'converted_customer') {
+      return {
+        ok: true,
+        message: 'Hồ sơ này đã được chuyển thành khách hàng trước đó.',
+        registration: existingReg,
+        customerId: existingReg.customerId,
+        organizationId: existingReg.organizationId,
+        orderId: existingReg.orderId,
+        quotationId: existingReg.quotationId,
+      };
+    }
+
+    const fullName = profile.fullName.trim();
+    const email = profile.email.trim().toLowerCase();
+    const phone = profile.phone.trim();
+    const companyName =
+      profile.customerType === 'business'
+        ? (profile.companyName || '').trim() || fullName
+        : fullName;
+
+    if (fullName.length < 2) return { ok: false, message: 'Vui lòng nhập họ và tên người liên hệ.' };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: 'Email không hợp lệ.' };
+    if (phone.length < 8) return { ok: false, message: 'Số điện thoại tối thiểu 8 ký tự.' };
+    if (profile.customerType === 'business' && (profile.companyName || '').trim().length < 2) {
+      return { ok: false, message: 'Vui lòng nhập tên doanh nghiệp.' };
+    }
+
+    const now = new Date().toISOString();
+    const orgId = genId('ORG');
+    const cusId = genId('CUS');
+    let createdOrderId: string | undefined;
+    let createdQuotationId: string | undefined;
+    let updatedReg: QuickServiceRegistration | undefined;
+
+    mutateV11((d) => {
+      const reg = d.v11.quickRegistrations?.find((r) => r.id === regId);
+      if (!reg) return;
+
+      // Reuse existing organization with same email if present; otherwise create a new customer org
+      const matchedOrg = d.organizations.find((o) => o.email.toLowerCase() === email);
+      const targetOrgId = matchedOrg ? matchedOrg.id : orgId;
+
+      if (!matchedOrg) {
+        d.organizations = [
+          {
+            id: targetOrgId,
+            code: `ORG-${slugify(companyName).replace(/-/g, '').slice(0, 6).toUpperCase() || String(d.organizations.length + 1)}`,
+            name: companyName,
+            taxCode: (profile.taxCode || '').trim(),
+            industry: profile.customerType === 'business' ? 'Doanh nghiệp SME' : 'Cá nhân',
+            size: profile.customerType === 'personal' ? 'individual' : profile.companySize || 'sme',
+            employeeCount: profile.customerType === 'personal' ? 1 : 10,
+            branchCount: 1,
+            email,
+            phone,
+            address: (profile.address || '').trim() || 'Chưa cập nhật địa chỉ',
+            ownerUserId: cusId,
+            status: 'active',
+            createdAt: now,
+            updatedAt: now,
+            isDemo: true,
+          },
+          ...d.organizations,
+        ];
+      }
+
+      // Create official CustomerRecord (or reuse if exact email already converted)
+      const matchedCus = d.customers.find((c) => c.email.toLowerCase() === email);
+      const targetCusId = matchedCus ? matchedCus.id : cusId;
+      if (!matchedCus) {
+        d.customers = [
+          {
+            id: targetCusId,
+            code: `CUS-${String(d.customers.length + 1).padStart(3, '0')}`,
+            organizationId: targetOrgId,
+            fullName,
+            companyName,
+            email,
+            phone,
+            segment:
+              profile.customerType === 'personal'
+                ? 'Personal'
+                : profile.companySize === 'enterprise'
+                ? 'Enterprise'
+                : profile.companySize === 'startup'
+                ? 'Startup'
+                : 'SME',
+            totalSpent: 0,
+            activeServicesCount: 0,
+            accountOwner: 'Sales Desk',
+            status: 'active',
+            createdAt: now,
+            updatedAt: now,
+            isDemo: true,
+          },
+          ...d.customers,
+        ];
+      }
+
+      // Update CRM lead linked during 1-tap registration
+      if (reg.leadId) {
+        const lead = d.leads.find((l) => l.id === reg.leadId);
+        if (lead) {
+          lead.name = fullName;
+          lead.companyName = companyName;
+          lead.email = email;
+          lead.phone = phone;
+          lead.stage = 'Won';
+          lead.convertedCustomerId = targetCusId;
+          lead.notes = `${lead.notes}\nĐã khai báo hoàn tất và chuyển thành Khách hàng ${targetCusId}.`;
+          lead.updatedAt = now;
+        }
+      }
+
+      // Create pending_payment Order (never auto-paid) or draft Quotation
+      const subtotal = (reg.unitPrice + reg.setupFee) * reg.quantity;
+      const taxRate = d.taxSettings.enabled ? d.taxSettings.defaultVatRate : 0;
+      const taxAmount = Math.round((subtotal * taxRate) / 100);
+      const total = subtotal + taxAmount;
+
+      if (reg.requiresQuote) {
+        const qId = genId('QUO');
+        createdQuotationId = qId;
+        const quote: Quotation = {
+          id: qId,
+          code: `BG-${2026}-${100 + d.quotations.length}`,
+          organizationId: targetOrgId,
+          customerName: companyName,
+          customerEmail: email,
+          title: `Yêu cầu báo giá: ${reg.productName}`,
+          items: [
+            {
+              id: genId('QI'),
+              productId: reg.productId,
+              name: reg.productName,
+              description: `${reg.planName || 'Cấu hình tùy chỉnh'} (Từ đăng ký 1 chạm ${reg.code})`,
+              quantity: reg.quantity,
+              unitPrice: reg.unitPrice,
+              setupFee: reg.setupFee,
+              billingCycle: reg.billingCycle,
+              discount: 0,
+            },
+          ],
+          subtotal,
+          discountTotal: 0,
+          taxRate,
+          taxAmount,
+          totalAmount: total,
+          validUntil: addDaysIso(now, 14),
+          notes: profile.notes || `Chuyển từ đăng ký 1 chạm ${reg.code}.`,
+          terms: 'Báo giá có hiệu lực 14 ngày (Demo Mode).',
+          quoteStatus: 'draft',
+          salesOwner: 'Sales Desk',
+          leadId: reg.leadId,
+          status: 'active',
+          createdAt: now,
+          updatedAt: now,
+          isDemo: true,
+        };
+        d.quotations = [quote, ...d.quotations];
+      } else {
+        const oId = genId('ORD');
+        createdOrderId = oId;
+        const prod = d.products.find((p) => p.id === reg.productId);
+        const refPartner = reg.referralCode
+          ? d.partners.find((p) => p.referralCode.toUpperCase() === reg.referralCode!.toUpperCase())
+          : undefined;
+        const order: Order = {
+          id: oId,
+          code: `NXO-ORD-${1061 + d.orders.length}`,
+          organizationId: targetOrgId,
+          customerId: targetCusId,
+          customerName: companyName,
+          customerEmail: email,
+          customerType: profile.customerType,
+          companyName: profile.customerType === 'business' ? companyName : undefined,
+          taxCode: (profile.taxCode || '').trim() || undefined,
+          billingAddress: (profile.address || '').trim() || undefined,
+          deploymentNotes: profile.notes || undefined,
+          items: [
+            {
+              id: genId('OI'),
+              productId: reg.productId,
+              productCode: reg.productCode,
+              productName: reg.productName,
+              serviceType: reg.serviceType as ServiceType,
+              planName: reg.planName,
+              billingCycle: reg.billingCycle,
+              quantity: reg.quantity,
+              unitPrice: reg.unitPrice,
+              costPrice: prod?.costPrice || Math.round(reg.unitPrice * 0.55),
+              setupFee: reg.setupFee,
+              renewalPrice: reg.renewalPrice,
+              selectedConfig: reg.selectedConfig,
+              selectedAddonNames: [],
+              lineTotal: subtotal,
+            },
+          ],
+          pricing: {
+            subtotalFirstPayment: reg.unitPrice * reg.quantity,
+            subtotalRecurring: reg.renewalPrice * reg.quantity,
+            setupFeesTotal: reg.setupFee * reg.quantity,
+            discountAmount: 0,
+            taxRate,
+            taxAmount,
+            totalFirstPayment: total,
+            totalAnnualizedFirstYear:
+              reg.billingCycle === 'monthly'
+                ? reg.unitPrice * reg.quantity * 12 + reg.setupFee * reg.quantity
+                : reg.billingCycle === 'quarterly'
+                ? reg.unitPrice * reg.quantity * 4 + reg.setupFee * reg.quantity
+                : total,
+            totalRenewalEstimate: reg.renewalPrice * reg.quantity,
+            adBudgetSeparated: 0,
+            currency: 'VND',
+            exchangeRateUsed: 1,
+          },
+          paymentMethod: 'demo_sim',
+          paymentStatus: 'pending',
+          orderStatus: 'pending_payment',
+          referralPartnerId: refPartner?.id,
+          referralCode: refPartner?.referralCode,
+          timeline: [
+            { time: reg.createdAt, label: `Đăng ký nhanh 1 chạm (${reg.code})`, actor: 'Khách truy cập' },
+            { time: now, label: 'Hoàn tất khai báo thông tin & trở thành khách hàng', actor: fullName },
+          ],
+          status: 'active',
+          createdAt: now,
+          updatedAt: now,
+          isDemo: true,
+        };
+        d.orders = [order, ...d.orders];
+      }
+
+      reg.customerType = profile.customerType;
+      reg.fullName = fullName;
+      reg.email = email;
+      reg.phone = phone;
+      reg.companyName = companyName;
+      reg.taxCode = (profile.taxCode || '').trim() || undefined;
+      reg.address = (profile.address || '').trim() || undefined;
+      reg.companySize = profile.companySize;
+      reg.notes = (profile.notes || '').trim() || undefined;
+      reg.regStatus = 'converted_customer';
+      reg.customerId = targetCusId;
+      reg.organizationId = targetOrgId;
+      reg.orderId = createdOrderId;
+      reg.quotationId = createdQuotationId;
+      reg.completedAt = now;
+      reg.updatedAt = now;
+      updatedReg = structuredClone(reg);
+    });
+
+    // Switch active workspace org to the newly registered customer org for seamless portal entry
+    if (updatedReg?.organizationId) {
+      useNexoStore.getState().setActiveOrgId(updatedReg.organizationId);
+    }
+
+    state.addToast({
+      type: 'success',
+      title: `Chào mừng ${companyName} trở thành khách hàng NEXO ONE!`,
+      message: createdOrderId
+        ? 'Đã tạo đơn hàng chờ thanh toán trong Cổng Khách hàng.'
+        : 'Đã tạo yêu cầu báo giá trong Cổng Khách hàng.',
+    });
+
+    return {
+      ok: true,
+      message: 'Đã hoàn tất khai báo và trở thành khách hàng chính thức.',
+      registration: updatedReg,
+      customerId: updatedReg?.customerId,
+      organizationId: updatedReg?.organizationId,
+      orderId: createdOrderId,
+      quotationId: createdQuotationId,
+    };
   },
 };

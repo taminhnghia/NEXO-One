@@ -32,6 +32,7 @@ import {
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ToastContainer } from './components/common/ToastContainer';
 import { DemoRoleSwitcher } from './components/common/DemoRoleSwitcher';
+import { AuthProvider } from './contexts/AuthContext';
 import { PublicLayout } from './layouts/PublicLayout';
 import { PortalLayout, type PortalNavItem } from './layouts/PortalLayout';
 import { useNexoStore } from './stores/useNexoStore';
@@ -41,6 +42,7 @@ import { HomePage } from './pages/public/HomePage';
 import { ServicesPage } from './pages/public/ServicesPage';
 import { ServiceDetailPage } from './pages/public/ServiceDetailPage';
 import { DomainSearchPage } from './pages/public/DomainSearchPage';
+import { QuickRegisterPage } from './pages/public/QuickRegisterPage';
 import { ComparePage, PricingPage } from './pages/public/PricingComparePage';
 import {
   EcosystemPage,
@@ -236,8 +238,9 @@ const RouteEffects: React.FC = () => {
 export function App() {
   return (
     <ErrorBoundary>
-      <BrowserRouter>
-        <RouteEffects />
+      <AuthProvider>
+        <BrowserRouter>
+          <RouteEffects />
         <Routes>
           {/* Public Website, Digital Store, Resources & Tools */}
           <Route element={<PublicLayout />}>
@@ -331,6 +334,8 @@ export function App() {
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/order-success" element={<OrderSuccessPage />} />
             <Route path="/quote" element={<QuoteRequestPage />} />
+            <Route path="/quick-register" element={<QuickRegisterPage />} />
+            <Route path="/quick-register/:id" element={<QuickRegisterPage />} />
             <Route path="/auth/login" element={<AuthDemoPage mode="login" />} />
             <Route path="/auth/register" element={<AuthDemoPage mode="register" />} />
             <Route path="/auth/forgot-password" element={<AuthDemoPage mode="forgot" />} />
@@ -476,6 +481,7 @@ export function App() {
         <ToastContainer />
         <DemoRoleSwitcher />
       </BrowserRouter>
+      </AuthProvider>
     </ErrorBoundary>
   );
 }

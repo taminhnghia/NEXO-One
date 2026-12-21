@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { Search, Heart, GitCompareArrows, ArrowRight } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Search, Heart, GitCompareArrows, ArrowRight, Zap } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
+import { v11Actions } from '../../stores/useV11Store';
 import { formatMoney, matchesSearch } from '../../utils/format';
 
 export const ServicesPage: React.FC = () => {
@@ -10,6 +11,7 @@ export const ServicesPage: React.FC = () => {
   const currency = useNexoStore((s) => s.currency);
   const toggleWishlist = useNexoStore((s) => s.toggleWishlist);
   const toggleCompare = useNexoStore((s) => s.toggleCompare);
+  const navigate = useNavigate();
 
   const [query, setQuery] = useState('');
   const [selectedType, setSelectedType] = useState('ALL');
@@ -197,12 +199,46 @@ export const ServicesPage: React.FC = () => {
                           {p.requiresQuote ? 'Dự án tùy chỉnh' : p.pricingModel === 'annually' ? '/ năm' : p.pricingModel === 'one_time' || p.pricingModel === 'per_project' ? 'một lần / dự án' : '/ tháng'}
                         </p>
                       </div>
-                      <Link
-                        to={`/services/${cat?.slug || 'all'}/${p.slug}`}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-[#155EEF] bg-[#EFF5FF] hover:bg-blue-100 rounded-md whitespace-nowrap"
-                      >
-                        Cấu hình <ArrowRight className="w-3 h-3" />
-                      </Link>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const defaultPlan = p.plans.find((pl) => pl.isRecommended) || p.plans[0];
+                            const reg = v11Actions.createQuickRegistration({
+                              productId: p.id,
+                              productCode: p.code,
+                              productName: p.name,
+                              serviceType: p.serviceType,
+                              planId: defaultPlan?.id,
+                              planName: defaultPlan?.name,
+                              billingCycle:
+                                defaultPlan?.billingCycle ||
+                                (p.pricingModel === 'annually'
+                                  ? 'annually'
+                                  : p.pricingModel === 'one_time'
+                                  ? 'one_time'
+                                  : p.pricingModel === 'per_project'
+                                  ? 'project'
+                                  : 'monthly'),
+                              unitPrice: defaultPlan?.salePrice ?? p.basePrice,
+                              setupFee: defaultPlan?.setupFee ?? p.setupFee,
+                              renewalPrice: defaultPlan?.renewalPrice ?? p.renewalPrice,
+                              requiresQuote: p.requiresQuote,
+                            });
+                            navigate(`/quick-register/${reg.id}`);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md whitespace-nowrap"
+                        >
+                          <Zap className="w-3 h-3" />
+                          1 chạm
+                        </button>
+                        <Link
+                          to={`/services/${cat?.slug || 'all'}/${p.slug}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#155EEF] bg-[#EFF5FF] hover:bg-blue-100 rounded-md whitespace-nowrap"
+                        >
+                          Chi tiết <ArrowRight className="w-3 h-3" />
+                        </Link>
+                      </div>
                     </div>
                   </div>
                 );

@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "MemberProfile": {
+      "title": "MemberProfile",
+      "description": "Private authenticated member profile stored under users/{uid}.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Immutable Firebase Auth UID matching document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email from Firebase Auth token."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Member display name (max 120 chars)."
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional HTTPS avatar URL or empty string (max 1000 chars)."
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["google", "facebook"],
+          "description": "Identity provider used to create the member profile."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["member", "admin"],
+          "description": "Authorization role. Self-registration is locked to 'member'."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional phone number supplied by the member (max 32 chars)."
+        },
+        "companyName": {
+          "type": "string",
+          "description": "Optional company or organization name (max 160 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "photoURL",
+        "provider",
+        "role",
+        "phone",
+        "companyName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Read-only client marker document granting admin role when present.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["role", "grantedAt"]
+    }
+  },
+  "auth": {
+    "providers": ["google.com"]
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": { "$ref": "#/entities/MemberProfile" },
+      "description": "Private member profiles accessible only to the owning user or verified admins."
+    },
+    "admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Server-managed admin registry. Client writes are denied."
+    }
+  }
+}

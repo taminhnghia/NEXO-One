@@ -23,6 +23,7 @@ import {
 import { NexoLogo } from '../components/common/NexoLogo';
 import { GlobalSearchModal } from '../components/common/GlobalSearchModal';
 import { useNexoStore } from '../stores/useNexoStore';
+import { useAuth } from '../contexts/AuthContext';
 import { useDict } from '../data/translations';
 import { ROLE_DEFINITIONS } from '../config/roles';
 import type { CurrencyCode, Locale } from '../types';
@@ -56,6 +57,7 @@ export const PublicLayout: React.FC = () => {
   const db = useNexoStore((s) => s.db);
   const setSearchOpen = useNexoStore((s) => s.setSearchOpen);
   const addToast = useNexoStore((s) => s.addToast);
+  const { member, isSuperAdmin } = useAuth();
   const dict = useDict(locale);
   const navigate = useNavigate();
 
@@ -193,10 +195,24 @@ export const PublicLayout: React.FC = () => {
               )}
             </Link>
             <Link
-              to={activeRole === 'visitor' ? '/auth/login' : roleDef.defaultRoute}
-              className="hidden sm:inline-flex items-center px-3 py-2 text-sm font-medium text-[#344054] hover:text-[#155EEF] whitespace-nowrap shrink-0"
+              to={member ? '/auth/login' : activeRole === 'visitor' ? '/auth/login' : roleDef.defaultRoute}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-[#344054] hover:text-[#155EEF] whitespace-nowrap shrink-0"
             >
-              {activeRole === 'visitor' ? dict.nav.login : roleDef.group === 'admin' ? 'Admin' : roleDef.group === 'staff' ? 'Workspace' : roleDef.group === 'partner' ? 'Partner' : 'Portal'}
+              {member ? (
+                <span className="truncate max-w-[140px]">
+                  {isSuperAdmin ? 'Super Admin' : member.displayName}
+                </span>
+              ) : activeRole === 'visitor' ? (
+                dict.nav.login
+              ) : roleDef.group === 'admin' ? (
+                'Admin'
+              ) : roleDef.group === 'staff' ? (
+                'Workspace'
+              ) : roleDef.group === 'partner' ? (
+                'Partner'
+              ) : (
+                'Portal'
+              )}
             </Link>
             <Link
               to="/solution-builder"
@@ -255,7 +271,7 @@ export const PublicLayout: React.FC = () => {
                 <p className="text-xs font-semibold text-[#667085] mb-3">Hạ tầng & Vận hành</p>
                 <div className="space-y-2 text-sm">
                   <Link to="/domain-search" onClick={() => setMegaOpen(null)} className="block py-1 hover:text-[#155EEF]">Tìm kiếm tên miền</Link>
-                  <Link to="/ecosystem" onClick={() => setMegaOpen(null)} className="block py-1 hover:text-[#155EEF]">Hệ sinh thái NEXO ONE (9 sản phẩm)</Link>
+                  <Link to="/ecosystem" onClick={() => setMegaOpen(null)} className="block py-1 hover:text-[#155EEF]">Hệ sinh thái NEXO ONE ({db.ecosystemProducts.length} sản phẩm)</Link>
                   <Link to="/account/assets" onClick={() => setMegaOpen(null)} className="block py-1 hover:text-[#155EEF]">Quản lý tài sản số & gia hạn</Link>
                 </div>
               </div>

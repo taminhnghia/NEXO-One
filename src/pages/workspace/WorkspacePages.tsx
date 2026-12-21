@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { formatDate, formatMoney, genId } from '../../utils/format';
 import { StatusText } from '../../components/common/StatusText';
@@ -34,6 +35,9 @@ export const WorkspaceCrmPage: React.FC = () => {
   const [view, setView] = useState<'kanban' | 'table'>('kanban');
 
   const stages: LeadStage[] = ['New Lead', 'Contacted', 'Qualified', 'Consultation', 'Proposal', 'Negotiation', 'Won'];
+  const quickRegs = db.v11.quickRegistrations || [];
+  const pendingQuick = quickRegs.filter((r) => r.regStatus === 'pending_profile').length;
+  const convertedQuick = quickRegs.filter((r) => r.regStatus === 'converted_customer').length;
 
   return (
     <div className="space-y-5">
@@ -44,6 +48,17 @@ export const WorkspaceCrmPage: React.FC = () => {
           <button onClick={() => setView('table')} className={`px-3 py-1 rounded ${view === 'table' ? 'bg-[#155EEF] text-white' : ''}`}>Bảng</button>
         </div>
       </div>
+
+      {quickRegs.length > 0 && (
+        <div className="p-3.5 bg-[#EFF5FF] border border-[#BFDBFE] rounded-lg flex flex-wrap items-center justify-between gap-3 text-xs text-[#081B33]">
+          <span>
+            <strong>Phễu Đăng ký 1 chạm:</strong> {pendingQuick} hồ sơ chờ khai báo thông tin · {convertedQuick} đã trở thành khách hàng.
+          </span>
+          <Link to="/quick-register" className="font-semibold text-[#155EEF] hover:underline">
+            Xem danh sách QREG →
+          </Link>
+        </div>
+      )}
 
       {view === 'kanban' ? (
         <div className="flex gap-3 overflow-x-auto pb-3">

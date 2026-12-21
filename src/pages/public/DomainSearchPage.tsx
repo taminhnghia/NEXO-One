@@ -15,10 +15,12 @@ import {
   Clock,
   ShieldCheck,
   ExternalLink,
+  Zap,
 } from 'lucide-react';
 import { DOMAIN_EXTENSIONS } from '../../utils/validators';
 import { formatMoney, genId } from '../../utils/format';
 import { useNexoStore } from '../../stores/useNexoStore';
+import { v11Actions } from '../../stores/useV11Store';
 import {
   checkDomainLive,
   normalizeDomainInput,
@@ -467,16 +469,42 @@ export const DomainSearchPage: React.FC = () => {
                         Đang kiểm tra
                       </button>
                     ) : canOrder ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleAdd(r.domain, r.ext, r.price, r.result?.status === 'likely_available')
-                        }
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md whitespace-nowrap"
-                      >
-                        <ShoppingCart className="w-3.5 h-3.5" />
-                        Chọn mua (Demo)
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const reg = v11Actions.createQuickRegistration({
+                              productId: 'PRD-001',
+                              productCode: 'NXO-DOM-001',
+                              productName: `Tên miền ${r.domain}`,
+                              serviceType: 'DOMAIN',
+                              planName: 'Đăng ký 1 năm',
+                              billingCycle: 'annually',
+                              quantity: 1,
+                              selectedConfig: { domain: r.domain, extension: r.ext, years: 1 },
+                              unitPrice: r.price,
+                              setupFee: 0,
+                              renewalPrice: r.price + 30000,
+                              requiresQuote: false,
+                            });
+                            navigate(`/quick-register/${reg.id}`);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md whitespace-nowrap"
+                        >
+                          <Zap className="w-3.5 h-3.5" />
+                          Đăng ký 1 chạm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleAdd(r.domain, r.ext, r.price, r.result?.status === 'likely_available')
+                          }
+                          title="Thêm vào giỏ hàng"
+                          className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-semibold text-[#081B33] bg-white border border-[#D0D5DD] hover:bg-[#F9FAFB] rounded-md whitespace-nowrap"
+                        >
+                          <ShoppingCart className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     ) : r.result?.status === 'registered' ? (
                       <Link
                         to={`/contact?topic=domain&domain=${encodeURIComponent(r.domain)}`}

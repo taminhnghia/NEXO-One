@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Check, Heart, Share2, ShoppingCart, ArrowRight, FileText, ShieldCheck } from 'lucide-react';
+import { Check, Heart, Share2, ShoppingCart, ArrowRight, FileText, ShieldCheck, Zap } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
+import { v11Actions } from '../../stores/useV11Store';
 import { calculateConfiguredUnitPrice } from '../../utils/pricing';
 import { formatMoney, genId } from '../../utils/format';
 import type { BillingCycle, CartItem } from '../../types';
@@ -101,6 +102,25 @@ export const ServiceDetailPage: React.FC = () => {
   const handleBuyNow = () => {
     addToCart(buildCartItem());
     navigate(product.requiresQuote ? '/quote' : '/checkout');
+  };
+
+  const handleQuickRegister = () => {
+    const reg = v11Actions.createQuickRegistration({
+      productId: product.id,
+      productCode: product.code,
+      productName: product.name,
+      serviceType: product.serviceType,
+      planId: activePlan?.id,
+      planName: activePlan?.name,
+      billingCycle,
+      quantity: qty,
+      selectedConfig: config,
+      unitPrice: pricing.unitPrice,
+      setupFee: pricing.setupFee,
+      renewalPrice: pricing.renewalPrice,
+      requiresQuote: product.requiresQuote,
+    });
+    navigate(`/quick-register/${reg.id}`);
   };
 
   const handleShare = () => {
@@ -359,16 +379,24 @@ export const ServiceDetailPage: React.FC = () => {
               <p className="text-sm text-[#344054]">
                 Dịch vụ này yêu cầu khảo sát phạm vi cụ thể trước khi phát hành báo giá chính thức.
               </p>
+              <button
+                type="button"
+                onClick={handleQuickRegister}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md"
+              >
+                <Zap className="w-4 h-4" />
+                Đăng ký 1 chạm
+              </button>
               <Link
                 to={`/quote?product=${product.slug}`}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#081B33] bg-[#F7F9FC] hover:bg-[#EFF5FF] border border-[#E4E7EC] rounded-md"
               >
                 <FileText className="w-4 h-4" />
                 Gửi yêu cầu báo giá
               </Link>
               <Link
                 to="/ai-advisor"
-                className="w-full inline-flex items-center justify-center px-4 py-2.5 text-sm font-medium border border-[#E4E7EC] rounded-md hover:border-[#155EEF]"
+                className="w-full inline-flex items-center justify-center px-4 py-2 text-xs font-medium text-[#155EEF] hover:underline"
               >
                 Tư vấn qua AI Advisor
               </Link>
@@ -432,16 +460,26 @@ export const ServiceDetailPage: React.FC = () => {
 
               <div className="space-y-2 pt-2">
                 <button
+                  type="button"
+                  onClick={handleQuickRegister}
+                  className="w-full py-3 inline-flex items-center justify-center gap-2 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md transition-colors"
+                >
+                  <Zap className="w-4 h-4" />
+                  Đăng ký 1 chạm
+                </button>
+                <button
+                  type="button"
                   onClick={handleBuyNow}
-                  className="w-full py-3 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md transition-colors"
+                  className="w-full py-2.5 text-sm font-semibold text-[#081B33] bg-[#F7F9FC] hover:bg-[#EFF5FF] border border-[#E4E7EC] rounded-md transition-colors"
                 >
                   Mua ngay (Checkout Demo)
                 </button>
                 <button
+                  type="button"
                   onClick={handleAddToCart}
-                  className="w-full py-2.5 inline-flex items-center justify-center gap-2 text-sm font-semibold text-[#081B33] bg-[#F7F9FC] hover:bg-[#EFF5FF] border border-[#E4E7EC] rounded-md transition-colors"
+                  className="w-full py-2 inline-flex items-center justify-center gap-2 text-xs font-semibold text-[#475467] hover:text-[#081B33] transition-colors"
                 >
-                  <ShoppingCart className="w-4 h-4" />
+                  <ShoppingCart className="w-3.5 h-3.5" />
                   Thêm vào giỏ hàng
                 </button>
                 <Link

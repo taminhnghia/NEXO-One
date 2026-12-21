@@ -372,11 +372,11 @@ export const HomePage: React.FC = () => {
                 <div>
                   <h2 className="text-2xl font-bold text-[#101828] tracking-tight">{dict.sections.ecosystem}</h2>
                   <p className="text-sm text-[#667085] mt-1">
-                    Các sản phẩm độc lập kết nối qua Integration Layer. Hiển thị đúng trạng thái thực tế (không tự tạo URL giả).
+                    Các sản phẩm độc lập kết nối qua Integration Layer. 6 nền tảng đã mở bán và hoạt động thực tế.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1 p-1 bg-[#F7F9FC] border border-[#E4E7EC] rounded-lg">
-                  {['ALL', 'Beta', 'Coming Soon', 'Planned'].map((f) => (
+                  {['ALL', 'Active', 'Beta', 'Coming Soon', 'Planned'].map((f) => (
                     <button
                       key={f}
                       onClick={() => setEcoFilter(f)}
@@ -384,7 +384,7 @@ export const HomePage: React.FC = () => {
                         ecoFilter === f ? 'bg-[#081B33] text-white' : 'text-[#344054] hover:text-[#101828]'
                       }`}
                     >
-                      {f === 'ALL' ? 'Tất cả (9)' : f}
+                      {f === 'ALL' ? `Tất cả (${db.ecosystemProducts.length})` : f}
                     </button>
                   ))}
                 </div>
@@ -405,8 +405,19 @@ export const HomePage: React.FC = () => {
                         Trạng thái tích hợp: <strong className="text-[#344054]">{eco.integrationStatus}</strong>
                       </p>
                     </div>
-                    <div className="mt-4 pt-3 border-t border-[#E4E7EC] flex items-center justify-between text-xs">
-                      <span className="text-[#667085] truncate pr-2">{eco.pricingSummary}</span>
+                    <div className="mt-4 pt-3 border-t border-[#E4E7EC] flex items-center justify-between gap-2 text-xs">
+                      {eco.websiteUrl && eco.websiteUrl.startsWith('https://') ? (
+                        <a
+                          href={eco.websiteUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[#155EEF] font-semibold hover:underline truncate"
+                        >
+                          {eco.websiteUrl.replace('https://', '')}
+                        </a>
+                      ) : (
+                        <span className="text-[#667085] truncate pr-2">{eco.pricingSummary}</span>
+                      )}
                       <Link to="/ecosystem" className="font-semibold text-[#155EEF] hover:underline whitespace-nowrap shrink-0">
                         Chi tiết
                       </Link>

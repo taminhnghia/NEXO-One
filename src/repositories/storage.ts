@@ -91,7 +91,41 @@ export class LocalDemoRepository implements DatabaseRepository {
         this.save(migrated);
         return migrated;
       }
-      return parsed as NexoDatabase;
+      const existing = parsed as NexoDatabase;
+      if (existing.v11 && !Array.isArray(existing.v11.quickRegistrations)) {
+        existing.v11.quickRegistrations = [];
+      }
+      // Keep ecosystem products synced with live production URLs and new ECO-10 HocHanh
+      const seededEco = buildSeedDatabase().ecosystemProducts;
+      const existingEcoMap = new Map((existing.ecosystemProducts || []).map((e) => [e.id, e]));
+      let ecoChanged = !Array.isArray(existing.ecosystemProducts) || existing.ecosystemProducts.length !== seededEco.length;
+      const mergedEco = seededEco.map((seedItem) => {
+        const cur = existingEcoMap.get(seedItem.id);
+        if (!cur) {
+          ecoChanged = true;
+          return seedItem;
+        }
+        if (seedItem.productStatus === 'Active' && (cur.productStatus !== 'Active' || cur.websiteUrl !== seedItem.websiteUrl)) {
+          ecoChanged = true;
+          return {
+            ...cur,
+            websiteUrl: seedItem.websiteUrl,
+            demoUrl: seedItem.demoUrl,
+            registrationUrl: seedItem.registrationUrl,
+            productStatus: seedItem.productStatus,
+            integrationStatus: seedItem.integrationStatus,
+            pricingSummary: seedItem.pricingSummary,
+            supportInfo: seedItem.supportInfo,
+            isDemo: seedItem.isDemo,
+          };
+        }
+        return cur;
+      });
+      if (ecoChanged) {
+        existing.ecosystemProducts = mergedEco;
+        this.save(existing);
+      }
+      return existing;
     } catch {
       const seeded = buildSeedDatabase();
       this.save(seeded);

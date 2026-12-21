@@ -1,8 +1,18 @@
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { StatusText } from '../../components/common/StatusText';
+
+function getSafeHttpsUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 export const EcosystemPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -60,10 +70,26 @@ export const EcosystemPage: React.FC = () => {
               </ul>
             </div>
             <div className="mt-5 pt-4 border-t border-[#E4E7EC] flex items-center justify-between gap-2">
-              <span className="text-[11px] text-[#667085]">Chưa có URL public</span>
+              {(() => {
+                const safeUrl = getSafeHttpsUrl(eco.websiteUrl);
+                if (!safeUrl) {
+                  return <span className="text-[11px] text-[#667085]">Chưa có URL public</span>;
+                }
+                const host = new URL(safeUrl).hostname;
+                return (
+                  <a
+                    href={safeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#155EEF] hover:underline truncate"
+                  >
+                    {host} <ExternalLink className="w-3 h-3 shrink-0" />
+                  </a>
+                );
+              })()}
               <Link
                 to={`/quote?product=${eco.slug}`}
-                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md"
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md shrink-0"
               >
                 Đăng ký tư vấn <ArrowRight className="w-3 h-3" />
               </Link>

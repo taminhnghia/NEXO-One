@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Search, CheckCircle2, ArrowRight, Code2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Search, CheckCircle2, ArrowRight, Code2, LogOut, ShieldCheck, UserCheck, ChevronDown, ChevronUp } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
+import { useAuth } from '../../contexts/AuthContext';
 import { formatDate, matchesSearch } from '../../utils/format';
 import { DEMO_ROLE_LIST } from '../../config/roles';
 import { contactSchema } from '../../utils/validators';
@@ -285,10 +286,60 @@ export const PromotionsPage: React.FC = () => {
 };
 
 export const ContactPage: React.FC = () => {
+  const [params] = useSearchParams();
+  const db = useNexoStore((s) => s.db);
   const createLead = useNexoStore((s) => s.createLead);
-  const [form, setForm] = useState({ fullName: '', email: '', phone: '', company: '', subject: '', message: '' });
+
+  const resolvePrefill = () => {
+    const domain = params.get('domain');
+    if (domain) {
+      return {
+        subject: `Tư vấn tên miền ${domain}`,
+        message: `Tôi muốn được tư vấn hỗ trợ chuyển về / hỏi mua lại tên miền ${domain}.`,
+      };
+    }
+    const slug = params.get('product') || params.get('service');
+    if (slug) {
+      const eco = db.ecosystemProducts.find((e) => e.slug === slug || e.id === slug);
+      if (eco) {
+        return {
+          subject: `Tư vấn sản phẩm ${eco.name} (${eco.code})`,
+          message: `Tôi quan tâm đến giải pháp ${eco.name} và muốn được tư vấn chi tiết.`,
+        };
+      }
+      const prod = db.products.find((p) => p.slug === slug || p.id === slug);
+      if (prod) {
+        return {
+          subject: `Tư vấn dịch vụ ${prod.name}`,
+          message: `Tôi quan tâm đến dịch vụ ${prod.name} (${prod.code}) và muốn được tư vấn triển khai.`,
+        };
+      }
+    }
+    return { subject: '', message: '' };
+  };
+
+  const prefill = resolvePrefill();
+  const [form, setForm] = useState({
+    fullName: '',
+    email: '',
+    phone: '',
+    company: '',
+    subject: prefill.subject,
+    message: prefill.message,
+  });
   const [err, setErr] = useState('');
   const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    const next = resolvePrefill();
+    if (next.subject) {
+      setForm((prev) => ({
+        ...prev,
+        subject: next.subject,
+        message: prev.message || next.message,
+      }));
+    }
+  }, [params]);
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -341,34 +392,254 @@ export const ContactPage: React.FC = () => {
 export const AuthDemoPage: React.FC<{ mode: 'login' | 'register' | 'forgot' }> = ({ mode }) => {
   const setActiveRole = useNexoStore((s) => s.setActiveRole);
   const navigate = useNavigate();
+  const {
+    authLoading,
+    authError,
+    clearAuthError,
+    member,
+    isSuperAdmin,
+    facebookStatus,
+    signInWithGoogle,
+    signInWithFacebook,
+    updateMemberDetails,
+    signOutAll,
+  } = useAuth();
+
+  const [demoOpen, setDemoOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [displayName, setDisplayName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [companyName, setCompanyName] = useState('');
+
+  useEffect(() => {
+    if (member) {
+      setDisplayName(member.displayName);
+      setPhone(member.phone);
+      setCompanyName(member.companyName);
+    }
+  }, [member]);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await updateMemberDetails({ displayName, phone, companyName });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <div className="max-w-[540px] mx-auto px-4 py-12">
-      <div className="bg-white border border-[#E4E7EC] rounded-lg p-6 sm:p-8 space-y-5">
+    <div className="max-w-[580px] mx-auto px-4 py-12">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg p-6 sm:p-8 space-y-6">
         <div>
-          <p className="text-xs font-semibold text-[#155EEF]">Demo Authentication</p>
+          <p className="text-xs font-semibold text-[#155EEF]">Tài khoản thành viên NEXO ONE</p>
           <h1 className="text-2xl font-bold text-[#081B33] mt-1">
-            {mode === 'login' ? 'Đăng nhập NEXO ONE (Demo)' : mode === 'register' ? 'Tạo tài khoản (Demo)' : 'Khôi phục mật khẩu (Readiness)'}
+            {member
+              ? 'Hồ sơ thành viên đã đăng nhập'
+              : mode === 'register'
+                ? 'Đăng ký thành viên mới'
+                : mode === 'forgot'
+                  ? 'Đăng nhập bằng ID liên kết'
+                  : 'Đăng nhập NEXO ONE'}
           </h1>
-          <p className="text-xs text-[#667085] mt-1.5">
-            Chế độ V1.0 chưa kết nối Supabase Auth thật. Hãy chọn một vai trò Demo bên dưới để truy cập ngay từng phân hệ.
+          <p className="text-xs text-[#667085] mt-1.5 leading-relaxed">
+            {mode === 'forgot'
+              ? 'NEXO ONE sử dụng đăng nhập trực tiếp qua Google ID hoặc Facebook ID nên không cần mật khẩu riêng.'
+              : 'Đăng ký hoặc đăng nhập nhanh chỉ bằng một chạm với Google ID (Firebase Auth) hoặc Facebook ID (OAuth 2.0).'}
           </p>
         </div>
 
-        <div className="space-y-2 max-h-[380px] overflow-y-auto">
-          {DEMO_ROLE_LIST.filter((r) => r.key !== 'visitor').map((r) => (
-            <button
-              key={r.key}
-              onClick={() => { setActiveRole(r.key); navigate(r.defaultRoute); }}
-              className="w-full text-left p-3.5 border border-[#E4E7EC] rounded-md hover:border-[#155EEF] hover:bg-[#EFF5FF]/40 flex items-center justify-between gap-3"
-            >
-              <div>
-                <p className="text-sm font-semibold text-[#081B33]">{r.label}</p>
-                <p className="text-xs text-[#667085]">{r.description}</p>
-              </div>
-              <ArrowRight className="w-4 h-4 text-[#155EEF] shrink-0" />
+        {authError && (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-md flex items-start justify-between gap-3">
+            <p className="text-xs text-[#DC2626] leading-relaxed">{authError}</p>
+            <button type="button" onClick={clearAuthError} className="text-xs font-semibold text-[#DC2626] shrink-0">
+              Đóng
             </button>
-          ))}
+          </div>
+        )}
+
+        {member ? (
+          <div className="space-y-5">
+            <div className="flex items-center gap-4 p-4 bg-[#F7F9FC] border border-[#E4E7EC] rounded-lg">
+              {member.photoURL ? (
+                <img
+                  src={member.photoURL}
+                  alt={member.displayName}
+                  className="w-12 h-12 rounded-full object-cover border border-[#E4E7EC]"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-full bg-[#155EEF] text-white flex items-center justify-center font-bold text-base">
+                  {member.displayName.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-[#081B33] truncate">{member.displayName}</p>
+                <p className="text-xs text-[#667085] truncate">{member.email || 'Chưa chia sẻ email công khai'}</p>
+                <p className="text-[11px] font-semibold mt-1 inline-flex items-center gap-1.5 text-[#155EEF]">
+                  {isSuperAdmin ? (
+                    <>
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#16A34A]" />
+                      <span className="text-[#16A34A]">Super Admin · Toàn quyền hệ thống</span>
+                    </>
+                  ) : (
+                    <>
+                      <UserCheck className="w-3.5 h-3.5" />
+                      <span>Xác thực qua {member.provider === 'google' ? 'Google ID' : 'Facebook ID'}</span>
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveProfile} className="space-y-3 text-sm">
+              <div>
+                <label className="block text-xs font-medium text-[#344054] mb-1">Họ và tên hiển thị</label>
+                <input
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="w-full px-3 py-2 border border-[#E4E7EC] rounded-md"
+                  required
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#344054] mb-1">Số điện thoại</label>
+                  <input
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="0901 234 567"
+                    className="w-full px-3 py-2 border border-[#E4E7EC] rounded-md"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#344054] mb-1">Công ty / Tổ chức</label>
+                  <input
+                    value={companyName}
+                    onChange={(e) => setCompanyName(e.target.value)}
+                    placeholder="Công ty TNHH ABC"
+                    className="w-full px-3 py-2 border border-[#E4E7EC] rounded-md"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md disabled:opacity-60"
+                >
+                  {saving ? 'Đang lưu...' : 'Lưu thông tin thành viên'}
+                </button>
+                <Link
+                  to={isSuperAdmin ? '/super-admin' : '/account'}
+                  className="px-4 py-2 text-xs font-semibold text-[#081B33] bg-[#F7F9FC] border border-[#E4E7EC] hover:border-[#155EEF] rounded-md"
+                >
+                  {isSuperAdmin ? 'Vào Super Admin Console' : 'Vào Customer Portal'}
+                </Link>
+                {isSuperAdmin && (
+                  <Link
+                    to="/admin"
+                    className="px-4 py-2 text-xs font-semibold text-[#155EEF] bg-[#EFF5FF] hover:bg-blue-100 rounded-md"
+                  >
+                    Admin Console
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={signOutAll}
+                  className="ml-auto inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-[#DC2626] hover:bg-red-50 rounded-md"
+                >
+                  <LogOut className="w-3.5 h-3.5" /> Đăng xuất
+                </button>
+              </div>
+            </form>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <button
+              type="button"
+              disabled={authLoading}
+              onClick={signInWithGoogle}
+              className="w-full flex items-center justify-center gap-3 px-4 py-3 text-sm font-semibold text-[#081B33] bg-white border border-[#D0D5DD] hover:border-[#155EEF] hover:bg-[#F7F9FC] rounded-md transition-colors disabled:opacity-60"
+            >
+              <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#EA4335" d="M12 5.04c1.9 0 3.6.66 4.94 1.94l3.7-3.7C18.4 1.19 15.48 0 12 0 7.31 0 3.25 2.69 1.28 6.61l4.3 3.34C6.6 6.89 9.08 5.04 12 5.04z" />
+                <path fill="#4285F4" d="M23.49 12.27c0-.85-.08-1.67-.22-2.46H12v4.65h6.44a5.5 5.5 0 0 1-2.39 3.61l3.85 2.98c2.25-2.08 3.59-5.14 3.59-8.78z" />
+                <path fill="#FBBC05" d="M5.58 14.05A7.2 7.2 0 0 1 5.2 12c0-.71.13-1.4.38-2.05L1.28 6.61A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4.3-3.34z" />
+                <path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.85-2.98c-1.07.72-2.44 1.15-4.1 1.15-2.92 0-5.4-1.85-6.42-4.44l-4.3 3.34C3.25 21.31 7.31 24 12 24z" />
+              </svg>
+              <span>{authLoading ? 'Đang xác thực...' : 'Tiếp tục với Google ID'}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={authLoading}
+              onClick={signInWithFacebook}
+              className="w-full flex items-center justify-center gap-3 px-4 py-3 text-sm font-semibold text-white bg-[#1877F2] hover:bg-[#166FE5] rounded-md transition-colors disabled:opacity-60"
+            >
+              <svg className="w-5 h-5 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+              </svg>
+              <span>{authLoading ? 'Đang mở cửa sổ...' : 'Tiếp tục với Facebook ID'}</span>
+            </button>
+
+            {!facebookStatus.configured && (
+              <p className="text-[11px] text-[#B54708] bg-amber-50 border border-amber-200 rounded-md p-2.5 leading-relaxed">
+                Đăng nhập Facebook cần cấu hình <strong>FACEBOOK_CLIENT_ID</strong> và <strong>FACEBOOK_CLIENT_SECRET</strong> trong <strong>Settings &gt; Secrets</strong>. Google ID đã sẵn sàng hoạt động ngay.
+              </p>
+            )}
+
+            <div className="pt-2 text-center text-xs text-[#667085]">
+              {mode === 'login' ? (
+                <>
+                  Chưa có tài khoản?{' '}
+                  <Link to="/auth/register" className="text-[#155EEF] font-semibold hover:underline">
+                    Đăng ký ngay
+                  </Link>
+                </>
+              ) : (
+                <>
+                  Đã có tài khoản?{' '}
+                  <Link to="/auth/login" className="text-[#155EEF] font-semibold hover:underline">
+                    Đăng nhập
+                  </Link>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div className="pt-4 border-t border-[#E4E7EC]">
+          <button
+            type="button"
+            onClick={() => setDemoOpen((o) => !o)}
+            className="w-full flex items-center justify-between text-xs font-semibold text-[#667085] hover:text-[#081B33]"
+          >
+            <span>Chuyển nhanh vai trò Demo (12 phân hệ)</span>
+            {demoOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </button>
+
+          {demoOpen && (
+            <div className="space-y-2 mt-3 max-h-[300px] overflow-y-auto">
+              {DEMO_ROLE_LIST.filter((r) => r.key !== 'visitor').map((r) => (
+                <button
+                  key={r.key}
+                  onClick={() => {
+                    setActiveRole(r.key);
+                    navigate(r.defaultRoute);
+                  }}
+                  className="w-full text-left p-3 border border-[#E4E7EC] rounded-md hover:border-[#155EEF] hover:bg-[#EFF5FF]/40 flex items-center justify-between gap-3"
+                >
+                  <div>
+                    <p className="text-xs font-semibold text-[#081B33]">{r.label}</p>
+                    <p className="text-[11px] text-[#667085]">{r.description}</p>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#155EEF] shrink-0" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

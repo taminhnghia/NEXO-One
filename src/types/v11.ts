@@ -536,6 +536,44 @@ export interface MatchingWeights {
   locationLanguage: number;
 }
 
+export type QuickRegistrationStatus = 'pending_profile' | 'converted_customer' | 'cancelled';
+
+export interface QuickServiceRegistration extends BaseEntity {
+  productId: string;
+  productCode: string;
+  productName: string;
+  serviceType: string;
+  planId?: string;
+  planName?: string;
+  billingCycle: 'one_time' | 'monthly' | 'quarterly' | 'annually' | 'project';
+  quantity: number;
+  selectedConfig: Record<string, string | number | boolean>;
+  unitPrice: number;
+  setupFee: number;
+  renewalPrice: number;
+  requiresQuote: boolean;
+  referralCode?: string;
+  leadId?: string;
+  regStatus: QuickRegistrationStatus;
+  expiresAt: string;
+  // Stage 2: Customer profile filled after 1-tap reservation
+  customerType?: 'personal' | 'business';
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  companyName?: string;
+  taxCode?: string;
+  address?: string;
+  companySize?: 'individual' | 'startup' | 'sme' | 'enterprise';
+  notes?: string;
+  // Linked records created when converted to a full customer
+  customerId?: string;
+  organizationId?: string;
+  orderId?: string;
+  quotationId?: string;
+  completedAt?: string;
+}
+
 export interface V11DatabaseExtension {
   partnerProfiles: PartnerProfile[];
   partnerApplications: PartnerApplication[];
@@ -562,4 +600,5 @@ export interface V11DatabaseExtension {
   processedPaymentEvents: string[];
   activePartnerProfileId: string;
   migrationLog: { fromVersion: number; toVersion: number; migratedAt: string; backupKey?: string }[];
+  quickRegistrations?: QuickServiceRegistration[];
 }
