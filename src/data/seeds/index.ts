@@ -42,27 +42,48 @@ import {
   SEED_USERS,
 } from './operationsSeed';
 import { buildV11Extension } from './v11Seed';
+import { buildV12Extension } from './v12Seed';
 
 export function buildSeedDatabase(): NexoDatabase {
+  const organizations = structuredClone(SEED_ORGANIZATIONS);
+  const products = structuredClone(SEED_PRODUCTS);
+  const partners = structuredClone(SEED_PARTNERS);
+  const orders = structuredClone(SEED_ORDERS);
+  const projects = structuredClone(SEED_PROJECTS);
+  const subscriptions = structuredClone(SEED_SUBSCRIPTIONS);
+  const v11 = buildV11Extension({
+    partners,
+    orders,
+    projects,
+    subscriptions,
+    productIds: products.map((p) => p.id),
+  });
+  const v12 = buildV12Extension({
+    partnerProfiles: v11.partnerProfiles,
+    organizations,
+    subscriptions,
+    products,
+  });
+
   return {
     schemaVersion: SCHEMA_VERSION,
     seededAt: new Date().toISOString(),
-    organizations: structuredClone(SEED_ORGANIZATIONS),
+    organizations,
     users: structuredClone(SEED_USERS),
     categories: structuredClone(SEED_CATEGORIES),
-    products: structuredClone(SEED_PRODUCTS),
+    products,
     businessPackages: structuredClone(SEED_BUSINESS_PACKAGES),
     ecosystemProducts: structuredClone(SEED_ECOSYSTEM_PRODUCTS),
     industries: structuredClone(SEED_INDUSTRIES),
     customers: structuredClone(SEED_CUSTOMERS),
     employees: structuredClone(SEED_EMPLOYEES),
-    partners: structuredClone(SEED_PARTNERS),
+    partners,
     leads: structuredClone(SEED_LEADS),
     quotations: structuredClone(SEED_QUOTATIONS),
-    orders: structuredClone(SEED_ORDERS),
-    subscriptions: structuredClone(SEED_SUBSCRIPTIONS),
+    orders,
+    subscriptions,
     assets: structuredClone(SEED_ASSETS),
-    projects: structuredClone(SEED_PROJECTS),
+    projects,
     tasks: structuredClone(SEED_TASKS),
     tickets: structuredClone(SEED_TICKETS),
     campaigns: structuredClone(SEED_CAMPAIGNS),
@@ -94,12 +115,7 @@ export function buildSeedDatabase(): NexoDatabase {
     recentlyViewedIds: ['PRD-005', 'PRD-011', 'PRD-051'],
     searchHistory: ['Business Hosting', 'ROAR Coffee', 'Website', 'n8n'],
     activePartnerReferralCode: null,
-    v11: buildV11Extension({
-      partners: structuredClone(SEED_PARTNERS),
-      orders: structuredClone(SEED_ORDERS),
-      projects: structuredClone(SEED_PROJECTS),
-      subscriptions: structuredClone(SEED_SUBSCRIPTIONS),
-      productIds: SEED_PRODUCTS.map((p) => p.id),
-    }),
+    v11,
+    v12,
   };
 }

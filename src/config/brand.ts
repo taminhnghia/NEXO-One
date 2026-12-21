@@ -1,12 +1,12 @@
 export const BRAND = {
   name: 'NEXO ONE',
   code: 'NXO',
-  version: 'V1.1',
+  version: 'V1.2',
   repoName: 'NEXO-One',
   taglineVi: 'Một nền tảng. Mọi giải pháp.',
   taglineEn: 'One Platform. Every Solution.',
-  heroVi: 'Công nghệ cho mọi bước phát triển.',
-  heroEn: 'Technology for Every Stage of Growth.',
+  heroVi: 'Một nền tảng cho mọi nhu cầu công nghệ.',
+  heroEn: 'One Platform for Every Technology Need.',
   colors: {
     primaryNavy: '#081B33',
     primaryBlue: '#155EEF',
@@ -34,5 +34,6 @@ export const BRAND = {
 
 export const STORAGE_KEY = 'nexo_one_db_v1';
 export const BACKUP_KEY = 'nexo_one_db_v1_backup_before_v2';
-export const SCHEMA_VERSION = 2;
+export const BACKUP_KEY_V12 = 'nexo_one_db_v1_backup_before_v3';
+export const SCHEMA_VERSION = 3;
 export const DEMO_MODE = true;

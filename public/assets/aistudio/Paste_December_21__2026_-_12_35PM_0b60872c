@@ -1,0 +1,2071 @@
+PROJECT: NEXO ONE
+VERSION: V1.2
+RELEASE NAME: DIGITAL COMMERCE & SERVICE MARKETPLACE
+
+REPOSITORY:
+https://github.com/taminhnghia/NEXO-One.git
+
+CURRENT LIVE WEBSITE:
+https://nexo-one-drab.vercel.app/
+
+CURRENT BASELINE COMMIT:
+12f4e256f53d02bbd579851a954e8555d97d52fc
+
+============================================================
+01. PROJECT UPGRADE INSTRUCTIONS
+============================================================
+
+Nâng cấp trực tiếp ứng dụng NEXO ONE hiện tại lên V1.2.
+
+Đây là dự án đã có source code, dữ liệu Demo,
+Customer Portal, Partner Network, Employee Workspace,
+Admin, Marketplace và Domain Lookup API.
+
+Trước khi thay đổi, đọc source code mới nhất của dự án.
+
+Không tạo lại dự án từ đầu.
+
+Không thay đổi framework hiện tại.
+
+Không xóa chức năng đã có.
+
+Không ghi đè những thay đổi mới hơn trên GitHub.
+
+Bảo toàn các file và chức năng tra cứu tên miền trực tuyến:
+
+- api/domain-check.ts
+- server.ts
+- src/services/domainLookupService.ts
+- src/pages/public/DomainSearchPage.tsx
+- src/pages/public/HomePage.tsx
+- vercel.json
+
+Đảm bảo tiếp tục deploy được trên Vercel.
+
+Giữ Demo Mode hoạt động mà không yêu cầu đăng ký
+Supabase, API trả phí, thẻ tín dụng hoặc dịch vụ bên ngoài.
+
+Ưu tiên hoàn thành các luồng nghiệp vụ thực tế.
+
+Không tạo thêm menu nếu menu đó không có nội dung
+hoặc chức năng sử dụng được.
+
+============================================================
+02. V1.2 MAIN OBJECTIVES
+============================================================
+
+1. Khắc phục các lỗi nghiệp vụ còn tồn tại trong V1.1.
+2. Đồng bộ hệ thống bán hàng và Partner Network.
+3. Hoàn thiện trải nghiệm thương mại điện tử dịch vụ.
+4. Nâng cấp Frontend Website.
+5. Xây dựng trang chi tiết chuyên biệt theo từng dịch vụ.
+6. Nâng cấp Domain Search thành Domain Management Center.
+7. Xây dựng Hosting & Cloud Configurator.
+8. Xây dựng Website Template Store.
+9. Xây dựng Software & SaaS Store.
+10. Xây dựng Marketing Service Store.
+11. Xây dựng AI & Automation Store.
+12. Xây dựng Marketplace cho đối tác tự đăng bán.
+13. Nâng cấp Freelancer & Agency Directory.
+14. Nâng cấp Partner Mini Store.
+15. Bổ sung giỏ hàng dịch vụ phức hợp.
+16. Hoàn thiện giá bán, giá vốn, hoa hồng và lợi nhuận.
+17. Tăng chất lượng SEO, UI/UX và Mobile Experience.
+18. Hoàn thiện kiểm thử tích hợp.
+
+============================================================
+03. P0 – FIX WORK ORDER DATA ISOLATION
+============================================================
+
+Kiểm tra:
+
+src/pages/partner/PartnerNetworkPortalPages.tsx
+
+Hiện tại danh sách Work Orders có đoạn:
+
+db.v11.workOrders.map(...)
+
+Thay thế bằng cơ chế selector có kiểm tra quyền.
+
+Đảm bảo:
+
+- Freelancer chỉ thấy công việc được giao.
+- Agency chỉ thấy Work Order của Agency.
+- Nhân viên Agency chỉ thấy công việc được phân quyền.
+- Sales Partner không tự động có quyền xem chi phí triển khai.
+- Khách hàng chỉ thấy phần nội dung đã được công khai.
+- Project Manager chỉ thấy các dự án được giao.
+- Finance xem phạm vi tài chính theo quyền.
+- Admin được truy cập theo phạm vi quản trị.
+
+Loại bỏ fallback tự động chọn partnerProfiles[0]
+khi không xác định được hồ sơ đối tác hợp lệ.
+
+Tạo các selector:
+
+- getAccessibleWorkOrders.
+- getAccessibleProjects.
+- getAccessibleDeliverables.
+- getAccessiblePartnerProfile.
+- getAccessiblePartnerLedger.
+
+Kiểm tra quyền tại cả giao diện và các hàm cập nhật dữ liệu:
+
+- acceptWorkOrder.
+- updateWorkOrderStatus.
+- submitDeliverable.
+- reviewDeliverable.
+- approveWorkOrderPayment.
+- createPayoutRequest.
+
+Không cho phép một đối tác thay đổi Work Order
+của đối tác khác.
+
+Khi chưa có quyền, hiển thị Access Denied phù hợp.
+
+============================================================
+04. P0 – UNIFY RENEWAL WORKFLOW
+============================================================
+
+Kiểm tra:
+
+- CustomerPortalPages.tsx.
+- CustomerRenewalCenterPage.tsx.
+- useNexoStore.ts.
+- useV11Store.ts.
+- renewalService.ts.
+
+Loại bỏ khả năng gia hạn trực tiếp dịch vụ
+bằng lệnh renewSubscription(s.id)
+khi chưa hoàn thành quy trình thanh toán.
+
+Tất cả nút gia hạn phải sử dụng cùng một luồng:
+
+Subscription
+→ Renewal Quote
+→ Billing Cycle
+→ Renewal Order
+→ Payment
+→ Update Expiry
+→ Renewal Commission
+→ Audit Log.
+
+Khi khách nhấn Gia hạn, mở Renewal Center
+với subscription đã được chọn sẵn.
+
+Không cập nhật ngày hết hạn trước khi thanh toán hợp lệ.
+
+Hỗ trợ:
+
+- Gia hạn một dịch vụ.
+- Gia hạn nhiều dịch vụ.
+- Gia hạn theo tháng.
+- Gia hạn theo quý.
+- Gia hạn 6 tháng.
+- Gia hạn 1, 2, 3, 5 năm.
+- Gia hạn sớm.
+- Gia hạn dịch vụ đã hết hạn.
+- Gia hạn có thay đổi cấu hình.
+
+Tạo Renewal Order History.
+
+Thanh toán thất bại không được thay đổi thời hạn.
+
+Không gia hạn trùng nếu cùng payment event được xử lý lại.
+
+============================================================
+05. P0 – UNIFY COMMISSION AND PARTNER LEDGER
+============================================================
+
+Kiểm tra các nguồn dữ liệu đang tồn tại:
+
+- db.partners
+- db.commissions
+- db.v11.partnerProfiles
+- db.v11.partnerLedger
+- db.v11.commissionRules
+
+Xây dựng một Commission Service và một Partner Ledger
+làm nguồn dữ liệu chuẩn cho nghiệp vụ tài chính.
+
+Duy trì adapter tương thích cho dữ liệu V1.0 và V1.1.
+
+Không duy trì hai số dư độc lập có thể sai lệch.
+
+Tất cả các nghiệp vụ sau phải sử dụng chung service:
+
+- First Purchase.
+- Renewal.
+- Recurring Payment.
+- Upgrade.
+- Cross-sell.
+- Partial Payment.
+- Full Refund.
+- Partial Refund.
+- Commission Approval.
+- Service Partner Income.
+- Payout Reservation.
+- Payout Approval.
+- Payout Rejection.
+- Settlement.
+
+Loại bỏ tỷ lệ hoa hồng hardcode trong nghiệp vụ gia hạn.
+
+Không sử dụng commissionRatePct: 8
+làm chính sách mặc định cho mọi dịch vụ.
+
+Chính sách phải được xác định theo:
+
+- Product.
+- Service Category.
+- Partner.
+- Partner Level.
+- Contract.
+- Commission Rule Version.
+- Original Subscription.
+- Effective Date.
+- Customer Attribution.
+- Renewal Attribution Policy.
+
+Mỗi giao dịch phải lưu:
+
+- Source Event ID.
+- Order ID.
+- Order Item ID.
+- Subscription ID nếu có.
+- Partner ID.
+- Commission Rule Snapshot.
+- Calculation Base.
+- Commission Rate.
+- Commission Amount.
+- Currency.
+- Ledger Entry ID.
+- Reversal Reference.
+- Idempotency Key.
+
+Không cho phép xử lý trùng giao dịch.
+
+Dashboard, báo cáo và số dư phải được đối chiếu
+với Partner Ledger.
+
+============================================================
+06. P0 – CUSTOMER OWNERSHIP & ATTRIBUTION
+============================================================
+
+Xây dựng Customer Ownership Management.
+
+Phân biệt:
+
+- Original Referral Partner.
+- Original Sales Partner.
+- Current Account Manager.
+- Current Service Partner.
+- Renewal Partner.
+- Customer Success Manager.
+
+Khi khách hàng gia hạn:
+
+Không tự động lấy mã referral đang hoạt động
+trong trình duyệt làm căn cứ hưởng hoa hồng.
+
+Ưu tiên hợp đồng và chính sách gắn với thuê bao gốc.
+
+Hỗ trợ các quy tắc:
+
+- Original Partner.
+- Current Account Manager.
+- Shared Commission.
+- No Renewal Commission.
+- Time-limited Commission.
+- Contract-specific Commission.
+
+Khi chuyển quyền chăm sóc khách hàng:
+
+- Yêu cầu lý do.
+- Ghi ngày hiệu lực.
+- Ghi người phê duyệt.
+- Lưu lịch sử đối tác cũ và mới.
+- Không thay đổi giao dịch đã quyết toán.
+
+============================================================
+07. P0 – WORK ORDER ACCEPTANCE & PAYMENT
+============================================================
+
+Kiểm tra updateWorkOrderStatus.
+
+Không được ghi nhận thu nhập chỉ vì người dùng
+chuyển trạng thái sang Payment Eligible.
+
+Xây dựng Work Order State Machine.
+
+Các điều kiện trước khi ghi nhận thu nhập:
+
+- Work Order hợp lệ.
+- Đối tác đúng phạm vi.
+- Có thỏa thuận chi phí.
+- Đã bàn giao theo yêu cầu.
+- Đúng phiên bản sản phẩm.
+- Đủ điều kiện nghiệm thu theo hợp đồng.
+- Không có tranh chấp ngăn thanh toán.
+- Người duyệt có quyền.
+- Chưa ghi nhận khoản thu nhập trước đó.
+
+Hỗ trợ nghiệm thu từng milestone.
+
+Hỗ trợ thanh toán một phần khi hợp đồng cho phép.
+
+Nếu yêu cầu chỉnh sửa sau khi đã duyệt,
+xử lý theo quy trình thay đổi và điều chỉnh có audit.
+
+============================================================
+08. FRONTEND WEBSITE – COMMERCIAL REDESIGN
+============================================================
+
+Nâng cấp giao diện trang chủ và các trang bán hàng
+theo hướng Modern Enterprise Technology Platform.
+
+Giữ nhận diện:
+
+NEXO ONE.
+One Platform. Every Solution.
+Một nền tảng. Mọi giải pháp.
+
+Màu sắc:
+
+- Navy #081B33.
+- Blue #155EEF.
+- Teal #00B8A9.
+- White #FFFFFF.
+- Light Gray #F7F9FC.
+
+Không sử dụng gradient cho nhận diện chính.
+
+Thiết kế:
+
+- Chuyên nghiệp.
+- Hiện đại.
+- Khoảng trắng hợp lý.
+- Hình ảnh và mockup sản phẩm chất lượng cao.
+- Typography rõ ràng.
+- Hạn chế các khối card lặp lại.
+- CTA nổi bật.
+- Không lạm dụng icon trang trí.
+- Không sử dụng emoji thay icon.
+
+Tham khảo nguyên lý trải nghiệm:
+
+- Hostinger.
+- GoDaddy.
+- DigitalOcean.
+- Shopify.
+- Envato.
+- Fiverr.
+- Odoo.
+- Zoho One.
+- Best Care.
+- OHI.
+
+Tạo thiết kế nguyên bản cho NEXO ONE.
+
+============================================================
+09. HEADER & MEGA MENU V1.2
+============================================================
+
+Tổ chức lại Main Navigation:
+
+1. Tên miền.
+2. Hosting & Cloud.
+3. Website & App.
+4. Phần mềm.
+5. Marketing.
+6. AI & Automation.
+7. Marketplace.
+8. Giải pháp.
+9. Đối tác.
+10. Tài nguyên.
+
+Tối ưu số lượng mục hiển thị theo chiều rộng màn hình.
+
+Tích hợp:
+
+- Global Search.
+- Wishlist.
+- Compare.
+- Cart.
+- Notifications.
+- Account.
+- Language.
+- Currency.
+- Customer Portal.
+- Partner Portal.
+
+Mega Menu phải có:
+
+- Nhóm dịch vụ.
+- Icon.
+- Mô tả ngắn.
+- Giá từ khi có dữ liệu hợp lệ.
+- Badge New.
+- Badge Popular.
+- CTA.
+- Featured solution.
+- Liên kết trực tiếp tới trang chi tiết.
+
+Mobile Menu:
+
+- Accordion.
+- Search.
+- Quick Services.
+- Recently Viewed.
+- Account.
+- Cart.
+- Support.
+
+============================================================
+10. HOMEPAGE V1.2
+============================================================
+
+Xây dựng Homepage theo thứ tự:
+
+01. Announcement Bar.
+02. Main Header.
+03. Hero Banner.
+04. Live Domain Search.
+05. Quick Service Shortcuts.
+06. Business Needs.
+07. Featured Products.
+08. Website Template Showcase.
+09. Cloud & Hosting Pricing.
+10. Business Software Ecosystem.
+11. AI & Automation.
+12. Marketing Solutions.
+13. Find Experts.
+14. Service Marketplace.
+15. Industry Solutions.
+16. Business Packages.
+17. Free Tools.
+18. Featured Projects.
+19. Partner Recruitment.
+20. Knowledge Hub.
+21. FAQ.
+22. Final CTA.
+23. Footer.
+
+Hero headline:
+
+Một nền tảng cho mọi nhu cầu công nghệ.
+
+Supporting text:
+
+Từ tên miền, website, phần mềm quản trị đến AI,
+Marketing và đội ngũ chuyên gia đồng hành cùng doanh nghiệp.
+
+CTA:
+
+- Tra cứu tên miền.
+- Tạo website.
+- Tìm giải pháp.
+- Tìm chuyên gia.
+- Trở thành đối tác.
+
+Cho phép quản trị thay đổi nội dung từ CMS.
+
+Không hiển thị các số liệu thành tích, đánh giá,
+logo khách hàng hoặc chứng nhận giả như dữ liệu thật.
+
+============================================================
+11. DOMAIN MANAGEMENT CENTER
+============================================================
+
+Giữ hệ thống RDAP & DNS trực tuyến hiện tại.
+
+Nâng cấp thành Domain Center.
+
+Routes:
+
+/domains
+/domain-search
+/domains/pricing
+/domains/transfer
+/domains/renewal
+/domains/bulk-search
+/domains/suggestions
+/domains/extensions
+/domains/:extension
+/account/domains
+/account/domains/:id
+
+Tính năng:
+
+- Tra cứu một tên miền.
+- Tra cứu nhiều tên miền.
+- Tra cứu nhiều đuôi.
+- Tìm theo tên thương hiệu.
+- Gợi ý tên miền liên quan.
+- Lịch sử tìm kiếm.
+- Danh sách yêu thích.
+- So sánh giá.
+- Thêm vào giỏ.
+- Yêu cầu tư vấn.
+- Quản lý tên miền đang sở hữu.
+- Nhắc gia hạn.
+- Quản lý nhà cung cấp.
+- Xem thông tin RDAP và DNS khi có dữ liệu.
+
+Hỗ trợ danh mục:
+
+.com
+.vn
+.com.vn
+.net
+.org
+.asia
+.app
+.io
+.ai
+.co
+.biz
+.info
+.store
+.shop
+.tech
+.online
+.site
+.cloud
+.digital
+.agency
+.pro
+.me
+.xyz
+.edu.vn
+.net.vn
+.org.vn
+.id.vn
+.io.vn
+.ai.vn
+
+Nâng cấp theo danh sách provider thực sự hỗ trợ.
+
+Không giả kết quả tra cứu.
+
+Phân biệt rõ các trạng thái:
+
+- Registered.
+- DNS Detected.
+- No RDAP Record.
+- Availability Confirmed by Registrar.
+- Reserved khi có xác nhận.
+- Premium khi có xác nhận.
+- Restricted khi có xác nhận.
+- Unknown.
+- Unsupported.
+- Temporary Error.
+
+Không khẳng định tên miền còn trống
+chỉ vì không có DNS hoặc RDAP trả về 404.
+
+Với .vn và tên miền cấp dưới .vn:
+
+- Kiểm tra DNS thực tế khi có thể.
+- Cung cấp liên kết xác minh chính thức.
+- Hiển thị chưa xác định nếu thiếu nguồn xác nhận.
+- Chuẩn bị adapter nhà đăng ký Việt Nam.
+
+Với Bulk Search:
+
+- Giới hạn số lượng hợp lý.
+- Kiểm soát concurrency.
+- Cache kết quả theo TTL.
+- Timeout.
+- Retry có giới hạn.
+- Hủy truy vấn cũ khi truy vấn mới bắt đầu.
+- Rate limiting cho API.
+- Không cho người dùng cung cấp URL máy chủ truy vấn tùy ý.
+
+Đảm bảo hoạt động trên Vercel Functions.
+
+============================================================
+12. DOMAIN PRICING ENGINE
+============================================================
+
+Loại bỏ giá tên miền hardcode trong DomainSearchPage.tsx.
+
+Loại bỏ logic:
+
+renewalPrice: price + 30000
+
+Không sử dụng mặc định PRD-001 cho tất cả tên miền
+nếu chưa có mapping rõ ràng.
+
+Tạo Domain Extension Master Data:
+
+- TLD Code.
+- Extension.
+- Registry.
+- Registrar.
+- Country.
+- Category.
+- Registration Price.
+- Renewal Price.
+- Transfer Price.
+- Restore Price.
+- Registration Cost.
+- Renewal Cost.
+- Transfer Cost.
+- Minimum Years.
+- Maximum Years.
+- First-year Promotion.
+- Premium Domain Support.
+- Tax Rule.
+- Partner Commission Rule.
+- Eligibility Requirements.
+- Currency.
+- Effective Date.
+- Status.
+
+Admin quản lý bảng giá từng đuôi tên miền.
+
+Giá Demo phải có nhãn tương ứng.
+
+Trang tra cứu hiển thị:
+
+- Giá năm đầu.
+- Giá gia hạn.
+- Giá chuyển về.
+- Tổng chi phí thời hạn lựa chọn.
+- Điều kiện áp dụng.
+
+Tạo Domain Bundle:
+
+- Domain + Hosting.
+- Domain + Email.
+- Domain + Website.
+- Domain + Hosting + Website.
+- Domain + Website + Marketing.
+
+Khi chưa có Registrar API:
+
+Chỉ cho phép tạo yêu cầu đăng ký hoặc đơn hàng Demo.
+
+Không tự động xác nhận quyền sở hữu tên miền.
+
+============================================================
+13. DYNAMIC SERVICE EXPERIENCE ENGINE
+============================================================
+
+Refactor ServiceDetailPage.tsx.
+
+Tạo Service Detail Templates chuyên biệt:
+
+- DomainDetailTemplate.
+- HostingDetailTemplate.
+- CloudServerDetailTemplate.
+- EmailDetailTemplate.
+- WebsiteDetailTemplate.
+- SoftwareDetailTemplate.
+- ERPDetailTemplate.
+- MarketingDetailTemplate.
+- BrandingDetailTemplate.
+- AIServiceDetailTemplate.
+- ManagedITDetailTemplate.
+- DigitalDownloadTemplate.
+- FreelancerServiceTemplate.
+- ConsultingDetailTemplate.
+
+Mỗi template dùng chung:
+
+- Breadcrumb.
+- ProductHeader.
+- PricingSummary.
+- FeatureComparison.
+- Addons.
+- Reviews.
+- FAQ.
+- RelatedProducts.
+- StickyPurchaseBar.
+
+Mỗi template có cấu hình riêng theo nghiệp vụ.
+
+Admin chọn Detail Template cho từng sản phẩm.
+
+Không hardcode toàn bộ theo Product ID.
+
+Mọi thay đổi cấu hình phải cập nhật giá trực tiếp
+và được giữ nguyên khi chuyển sang giỏ hàng,
+báo giá, đơn hàng và trang quản lý dịch vụ.
+
+============================================================
+14. HOSTING STORE
+============================================================
+
+Tạo trang chuyên biệt:
+
+/hosting
+/hosting/personal
+/hosting/business
+/hosting/wordpress
+/hosting/ecommerce
+/hosting/cloud
+/hosting/reseller
+
+Hiển thị:
+
+- Dung lượng.
+- Số website.
+- Bandwidth.
+- CPU.
+- RAM.
+- Email.
+- Database.
+- SSL.
+- Backup.
+- Data Center.
+- Support Level.
+- Migration.
+- Billing Cycle.
+- Renewal Price.
+- Setup Fee.
+
+Cho phép:
+
+- So sánh tối đa 4 gói.
+- Chọn thời hạn.
+- Chọn tên miền mới.
+- Sử dụng tên miền đã có.
+- Chuyển website.
+- Mua backup bổ sung.
+- Mua Email.
+- Thuê quản trị website.
+- Tính tổng chi phí.
+- Checkout.
+
+Không công bố SLA hoặc cấu hình nhà cung cấp
+chưa được xác minh như cam kết thực tế.
+
+============================================================
+15. CLOUD & VPS CONFIGURATOR
+============================================================
+
+Routes:
+
+/cloud
+/cloud/vps
+/cloud/server
+/cloud/dedicated
+/cloud/storage
+/cloud/backup
+/cloud/configurator
+
+Tạo trình cấu hình:
+
+- Region.
+- Data Center.
+- vCPU.
+- RAM.
+- SSD/NVMe.
+- Operating System.
+- Bandwidth.
+- Public IP.
+- Backup.
+- Snapshot.
+- Managed Service.
+- Control Panel.
+- Monitoring.
+- Billing Cycle.
+
+Giao diện:
+
+- Slider.
+- Preset Packages.
+- Interactive Pricing.
+- Resource Summary.
+- Compare Configurations.
+- Save Configuration.
+
+Tính chi phí:
+
+- Theo tháng.
+- Theo năm.
+- Chi phí khởi tạo.
+- Phí bản quyền.
+- Dịch vụ bổ sung.
+- Giá gia hạn.
+
+Chỉ hỗ trợ kết hợp cấu hình được phép trong catalog.
+
+Chưa cấp phát máy chủ thật khi chưa tích hợp provider.
+
+============================================================
+16. BUSINESS EMAIL STORE
+============================================================
+
+Routes:
+
+/email
+/email/business
+/email/google-workspace
+/email/microsoft-365
+/email/migration
+/email/comparison
+
+Tạo công cụ cấu hình:
+
+- Số tài khoản.
+- Số tên miền.
+- Dung lượng.
+- Loại bản quyền.
+- Thời hạn.
+- Di chuyển dữ liệu.
+- Backup.
+- Hỗ trợ cấu hình.
+- Đào tạo.
+- Quản trị người dùng.
+
+Cho phép khách hàng so sánh:
+
+- Business Email.
+- Google Workspace.
+- Microsoft 365.
+- VinaOffice theo chức năng phù hợp.
+
+Không tự tạo tính năng hoặc cam kết bản quyền
+bên thứ ba khi chưa được xác nhận.
+
+============================================================
+17. WEBSITE TEMPLATE STORE
+============================================================
+
+Xây dựng trung tâm kinh doanh website.
+
+Routes:
+
+/websites
+/websites/templates
+/websites/templates/:slug
+/websites/preview/:slug
+/websites/builder
+/websites/custom-design
+/websites/maintenance
+
+Khởi tạo 30 nhóm ngành:
+
+WEB01 – Corporate.
+WEB02 – Restaurant.
+WEB03 – Coffee Shop.
+WEB04 – Hotel.
+WEB05 – Homestay.
+WEB06 – Resort.
+WEB07 – Travel.
+WEB08 – Spa.
+WEB09 – Beauty Clinic.
+WEB10 – Healthcare.
+WEB11 – Dental.
+WEB12 – Real Estate.
+WEB13 – Rental Property.
+WEB14 – Fashion.
+WEB15 – Cosmetics.
+WEB16 – Food.
+WEB17 – Nutrition.
+WEB18 – Agriculture.
+WEB19 – Manufacturing.
+WEB20 – Import Export.
+WEB21 – Logistics.
+WEB22 – Furniture.
+WEB23 – Construction.
+WEB24 – Education.
+WEB25 – Recruitment.
+WEB26 – Legal Consulting.
+WEB27 – Automotive.
+WEB28 – Technology.
+WEB29 – E-commerce.
+WEB30 – Landing Page.
+
+Tạo tối thiểu 30 mẫu website Demo nguyên bản.
+
+Các mẫu phải đa dạng về:
+
+- Bố cục.
+- Typography.
+- Ngành nghề.
+- Hình ảnh.
+- Màu sắc.
+- Chức năng.
+- Nội dung.
+- Hành trình người dùng.
+
+Không tạo 30 mẫu chỉ thay tên và màu sắc.
+
+Ưu tiên hoàn thiện sâu các mẫu:
+
+- Coffee.
+- Restaurant.
+- Hotel.
+- Spa.
+- E-commerce.
+- Corporate.
+
+Mỗi mẫu có:
+
+- Template Code.
+- Template Name.
+- Industry.
+- Screenshots.
+- Live Preview.
+- Desktop Preview.
+- Tablet Preview.
+- Mobile Preview.
+- Page List.
+- Included Features.
+- Optional Modules.
+- Technology.
+- Delivery Time.
+- License.
+- Price.
+- Maintenance Fee.
+- Author.
+- Version.
+- Update History.
+
+Preview phải hiển thị giao diện thực tế có thể tương tác
+đối với các mẫu được đánh dấu Live Preview.
+
+============================================================
+18. WEBSITE BUILDER & ORDER CONFIGURATION
+============================================================
+
+Cho phép khách hàng:
+
+- Chọn mẫu.
+- Đổi màu thương hiệu.
+- Upload logo để preview cục bộ.
+- Thay tên doanh nghiệp.
+- Chọn font.
+- Thay thông tin liên hệ.
+- Chọn ngôn ngữ.
+- Chọn số lượng trang.
+- Chọn module.
+- Chọn Domain.
+- Chọn Hosting.
+- Chọn Email.
+- Chọn SEO.
+- Chọn maintenance.
+- Xem dự toán.
+
+Website Modules:
+
+- Product Catalog.
+- Shopping Cart.
+- Payment.
+- Booking.
+- Reservation.
+- Membership.
+- Blog.
+- Live Chat.
+- AI Chatbot.
+- Multilingual.
+- Customer Portal.
+- Partner Portal.
+- CRM Integration.
+- ERP Integration.
+- Map.
+- Appointment.
+- Loyalty.
+- Reviews.
+- Promotions.
+
+Hỗ trợ 3 mô hình bán:
+
+A. Template License.
+B. One-time Website Implementation.
+C. Website Subscription.
+
+Mỗi phương án có giá, phạm vi bàn giao,
+quyền sử dụng và điều kiện duy trì riêng.
+
+Cho phép lưu cấu hình và xuất báo giá PDF.
+
+============================================================
+19. SOFTWARE & SAAS STORE
+============================================================
+
+Tạo Software Store chuyên nghiệp.
+
+Sản phẩm hệ sinh thái:
+
+- NEXO ERP.
+- VinaOffice.
+- NTrip.
+- NTrip Pro.
+- NESTRA.
+- NESTRA Pro.
+- ViecAI.
+- Vista24.
+- iMix.
+
+Giữ từng dự án hoạt động độc lập.
+
+Mỗi Software Product có:
+
+- Product Overview.
+- Use Cases.
+- Screenshots.
+- Feature Groups.
+- Modules.
+- Pricing.
+- Subscription Plans.
+- Industry Fit.
+- User Limits.
+- Trial.
+- Documentation.
+- Integration.
+- Implementation Services.
+- Training.
+- Support.
+- Demo Request.
+- Official Website.
+
+Trạng thái sản phẩm lấy từ Admin.
+
+Không giả kết nối API hoặc SSO.
+
+Xây dựng ERP Configurator:
+
+- Số doanh nghiệp.
+- Số chi nhánh.
+- Số người dùng.
+- Kho.
+- Cửa hàng.
+- Module.
+- Migration.
+- Customization.
+- Training.
+- Support.
+- Implementation.
+
+Tạo dự toán phần mềm và chi phí triển khai riêng.
+
+============================================================
+20. MARKETING SERVICE STORE
+============================================================
+
+Tạo chuyên trang Marketing Services.
+
+Routes:
+
+/marketing
+/marketing/packages
+/marketing/social-media
+/marketing/seo
+/marketing/advertising
+/marketing/content
+/marketing/video
+/marketing/outsourcing
+/marketing/configurator
+
+Tạo Marketing Package Builder.
+
+Customer chọn:
+
+- Ngành nghề.
+- Mục tiêu.
+- Số thương hiệu.
+- Số fanpage.
+- Số kênh.
+- Số bài viết.
+- Số thiết kế.
+- Số video.
+- Số kịch bản.
+- Số buổi chụp hình.
+- Số video ngắn.
+- Lịch đăng.
+- SEO.
+- Website Content.
+- Advertising Management.
+- Community Management.
+- Monthly Reporting.
+- Contract Duration.
+
+Kênh:
+
+- Facebook.
+- Instagram.
+- TikTok.
+- YouTube.
+- Zalo.
+- LinkedIn.
+- Website.
+- Google.
+- Email.
+- E-commerce Platforms.
+
+Hiển thị tách biệt:
+
+- Strategy Fee.
+- Content Production Fee.
+- Design Fee.
+- Video Production Fee.
+- Management Fee.
+- Advertising Budget.
+- Third-party Costs.
+- Tax.
+- Total Monthly Cost.
+
+Không gộp ngân sách quảng cáo với doanh thu
+phí dịch vụ hoặc cơ sở hoa hồng.
+
+Cho phép chuyển cấu hình thành:
+
+- Marketing Proposal.
+- Quotation.
+- Contract Draft.
+- Campaign.
+- Content Plan.
+- Project Tasks.
+
+============================================================
+21. BRANDING & CREATIVE STORE
+============================================================
+
+Tạo danh mục:
+
+- Brand Strategy.
+- Naming.
+- Logo.
+- Brand Identity.
+- Brand Book.
+- Packaging.
+- Catalogue.
+- Brochure.
+- Product Photography.
+- Video.
+- TVC.
+- Motion Graphics.
+- Social Design.
+- Presentation.
+- Menu Design.
+- Print Design.
+
+Mỗi dịch vụ có cấu hình:
+
+- Number of Concepts.
+- Number of Revisions.
+- Deliverable Files.
+- Source Files.
+- Print-ready Files.
+- Delivery Time.
+- Usage Rights.
+- Rush Delivery.
+- Optional Services.
+
+Cho phép khách hàng tạo Creative Brief.
+
+Creative Brief gồm:
+
+- Brand Name.
+- Industry.
+- Target Customer.
+- Brand Personality.
+- Preferred Colors.
+- References.
+- Competitors.
+- Existing Assets.
+- Required Deliverables.
+- Budget.
+- Deadline.
+
+Cho phép chuyển thành Project và Work Order.
+
+============================================================
+22. AI & AUTOMATION STORE
+============================================================
+
+Tạo AI Service Store.
+
+Danh mục:
+
+- AI Website Chatbot.
+- AI Sales Assistant.
+- AI Customer Support.
+- AI Content Assistant.
+- AI Marketing Assistant.
+- AI Knowledge Base.
+- AI Document Processing.
+- AI Reporting.
+- AI Voice.
+- Workflow Automation.
+- n8n Integration.
+- Social Publishing Automation.
+- ERP Automation.
+- E-commerce Automation.
+
+AI Configurator:
+
+- Business Use Case.
+- Number of Users.
+- Channels.
+- Monthly Conversations.
+- Knowledge Sources.
+- Document Volume.
+- Integrations.
+- Automation Frequency.
+- Approval Requirements.
+- Human Handoff.
+- Support Level.
+
+Hiển thị:
+
+- Setup Fee.
+- Implementation Fee.
+- Monthly Maintenance.
+- Usage Estimate.
+- Third-party API Cost.
+- Optional Training.
+
+Không yêu cầu kích hoạt API trả phí để dùng Demo.
+
+============================================================
+23. MULTI-VENDOR SERVICE MARKETPLACE
+============================================================
+
+Đây là phân hệ quan trọng của V1.2.
+
+Cho phép đối tác được duyệt tự đăng bán
+dịch vụ và sản phẩm số của mình.
+
+Seller Types:
+
+- Freelancer.
+- Agency.
+- Service Provider.
+- Technology Partner.
+- Digital Creator.
+- Software Vendor.
+- Training Partner.
+
+Product Ownership:
+
+- NEXO_OWNED.
+- RESELLER_PRODUCT.
+- PARTNER_SERVICE.
+- PARTNER_DIGITAL_PRODUCT.
+- MANAGED_SOLUTION.
+
+Seller có thể:
+
+- Tạo dịch vụ.
+- Chọn danh mục.
+- Tạo mô tả.
+- Upload hình ảnh.
+- Thêm video giới thiệu.
+- Tạo gallery.
+- Thêm portfolio.
+- Tạo bảng giá.
+- Chọn thời gian bàn giao.
+- Chọn số lần chỉnh sửa.
+- Cấu hình năng lực tiếp nhận.
+- Cấu hình khu vực phục vụ.
+- Thêm FAQ.
+- Thêm yêu cầu khách hàng.
+- Thêm dịch vụ bổ sung.
+- Gửi xét duyệt.
+- Tạm ngưng bán.
+
+Listing Status:
+
+- Draft.
+- Submitted.
+- Under Review.
+- Revision Requested.
+- Approved.
+- Published.
+- Paused.
+- Suspended.
+- Archived.
+
+Admin duyệt trước khi công khai.
+
+Không cho phép Seller tự duyệt dịch vụ của mình.
+
+============================================================
+24. SERVICE GIG DETAIL PAGE
+============================================================
+
+Tạo trang chi tiết dịch vụ của từng đối tác.
+
+Route:
+
+/marketplace/services/:slug
+
+Cấu trúc:
+
+- Breadcrumb.
+- Service Title.
+- Seller Profile.
+- Verified Status khi có xác nhận.
+- Rating hợp lệ.
+- Portfolio Gallery.
+- Service Description.
+- Deliverables.
+- Pricing Packages.
+- Delivery Time.
+- Revision Count.
+- Add-ons.
+- Buyer Requirements.
+- Service Workflow.
+- FAQ.
+- Reviews.
+- Related Services.
+- Related Experts.
+- Contact Seller.
+- Request Quote.
+- Order Now.
+
+Mỗi đối tác có thể tạo ba gói:
+
+- Basic.
+- Standard.
+- Premium.
+
+Ví dụ dịch vụ Logo:
+
+Basic:
+
+- 1 concept.
+- 2 revisions.
+- PNG, JPG.
+- 3 ngày.
+
+Standard:
+
+- 2 concepts.
+- 4 revisions.
+- PNG, JPG, SVG.
+- 5 ngày.
+
+Premium:
+
+- 3 concepts.
+- 6 revisions.
+- Source Files.
+- Mini Brand Guide.
+- 7 ngày.
+
+Đây là ví dụ dữ liệu Demo,
+mọi thông số phải quản trị được.
+
+============================================================
+25. MARKETPLACE ORDER MANAGEMENT
+============================================================
+
+Quy trình mua dịch vụ đối tác:
+
+Customer chọn dịch vụ
+→ Chọn gói
+→ Chọn Add-ons
+→ Điền Brief
+→ Xác nhận phạm vi
+→ Thanh toán Demo
+→ Seller nhận đơn
+→ Seller xác nhận
+→ Triển khai
+→ Bàn giao
+→ Yêu cầu chỉnh sửa
+→ Nghiệm thu
+→ Đủ điều kiện đối soát
+→ Thanh toán đối tác Demo
+→ Đánh giá.
+
+Order Status:
+
+- Pending Payment.
+- Awaiting Requirements.
+- Waiting Seller Acceptance.
+- In Progress.
+- Delivered.
+- Revision Requested.
+- Accepted.
+- Completed.
+- Disputed.
+- Cancelled.
+- Refunded.
+
+Hỗ trợ:
+
+- Cancel Request.
+- Deadline Extension.
+- Additional Scope.
+- Custom Offer.
+- Partial Delivery.
+- Revision History.
+- Delivery Approval.
+- Dispute.
+- Refund.
+- Settlement.
+
+Không triển khai giữ tiền thật hoặc chuyển tiền thật
+trong phiên bản Demo.
+
+============================================================
+26. MARKETPLACE REVENUE ENGINE
+============================================================
+
+Quản lý các nguồn thu:
+
+- Platform Commission.
+- Service Management Fee.
+- Listing Fee.
+- Subscription Fee.
+- Featured Listing Fee.
+- Payment Processing Fee.
+- Implementation Fee.
+- Partner Service Fee.
+
+Cho phép cấu hình:
+
+- Flat Fee.
+- Percentage.
+- Tier-based Fee.
+- Category-based Fee.
+- Seller Level Fee.
+- Contract-specific Fee.
+
+Ví dụ Demo:
+
+Giá dịch vụ khách hàng mua: 10.000.000.
+Phí nền tảng: 15%.
+Thu nhập đối tác trước điều chỉnh: 8.500.000.
+Phí nền tảng: 1.500.000.
+
+Nếu có Affiliate:
+
+Hệ thống xác định rõ hoa hồng được lấy từ
+phí nền tảng hay ngân sách riêng.
+
+Không ghi doanh thu trùng.
+
+Phân biệt:
+
+- Gross Merchandise Value.
+- Customer Payment.
+- Platform Fee.
+- Seller Payable.
+- Affiliate Commission.
+- Tax.
+- Refund.
+- Net Platform Contribution.
+
+Không mặc định toàn bộ GMV là doanh thu của nền tảng.
+
+============================================================
+27. FIND EXPERTS & AGENCY DIRECTORY
+============================================================
+
+Nâng cấp trang tìm chuyên gia:
+
+/experts
+/experts/:slug
+/agencies
+/agencies/:slug
+
+Bộ lọc:
+
+- Service.
+- Skills.
+- Industry.
+- Experience.
+- Budget.
+- Province.
+- Remote.
+- On-site.
+- Language.
+- Availability.
+- Delivery Time.
+- Rating.
+- Verified Status.
+
+Hồ sơ chi tiết:
+
+- Avatar.
+- Cover.
+- Professional Title.
+- Introduction.
+- Experience.
+- Skills.
+- Portfolio.
+- Published Services.
+- Price Range.
+- Availability Calendar.
+- Completed Projects.
+- Verified Reviews.
+- Certificates.
+- Contact.
+- Request Quote.
+- Invite to Project.
+- Compare Expert.
+- Save Expert.
+
+Chỉ hiển thị thông tin được phép công khai.
+
+Không sử dụng hồ sơ Demo như hồ sơ chuyên gia thật.
+
+============================================================
+28. PARTNER MINI WEBSITE BUILDER
+============================================================
+
+Nâng cấp Mini Store thành Partner Website Builder.
+
+Route công khai:
+
+/p/:partnerSlug
+
+Quản trị:
+
+/partner/website
+/partner/website/design
+/partner/website/products
+/partner/website/services
+/partner/website/leads
+/partner/website/analytics
+
+Tạo tối thiểu 6 mẫu giao diện:
+
+1. Personal Consultant.
+2. Technology Reseller.
+3. Digital Agency.
+4. Freelancer Portfolio.
+5. Regional Partner.
+6. Business Solutions.
+
+Cho phép đối tác tùy chỉnh:
+
+- Logo.
+- Avatar.
+- Cover.
+- Brand Color.
+- About.
+- Service Categories.
+- Featured Products.
+- Featured Services.
+- Portfolio.
+- Social Links.
+- Contact.
+- Working Hours.
+- Booking Consultation.
+- FAQ.
+- Testimonials được duyệt.
+
+Hỗ trợ:
+
+- Draft.
+- Preview.
+- Publish.
+- Unpublish.
+- Mobile Preview.
+- QR Code.
+- Referral Link.
+- Conversion Analytics.
+
+Không cho phép thay đổi chính sách nền tảng,
+giá ngoài quyền hoặc tự công bố chứng nhận.
+
+============================================================
+29. DYNAMIC SHOPPING CART
+============================================================
+
+Giỏ hàng phải hỗ trợ hỗn hợp:
+
+- Domain.
+- Hosting.
+- VPS.
+- Email.
+- Software Subscription.
+- Digital Download.
+- Website Project.
+- Marketing Subscription.
+- Freelancer Service.
+- Agency Service.
+- Custom Quote.
+
+Tự động phân nhóm:
+
+- Có thể thanh toán.
+- Cần báo giá.
+- Cần xác nhận.
+- Cần bổ sung thông tin.
+- Sản phẩm từ các Seller khác nhau.
+
+Mỗi Cart Item lưu:
+
+- Product ID.
+- Seller ID.
+- Service Type.
+- Configuration Snapshot.
+- Plan.
+- Add-ons.
+- Quantity.
+- Setup Fee.
+- Unit Price.
+- Recurring Price.
+- Renewal Price.
+- Discount.
+- Tax.
+- Delivery Method.
+- Approval Requirement.
+
+Không gộp hai tên miền khác nhau.
+
+Không gộp hai cấu hình hoặc hai Seller khác nhau.
+
+Nếu giỏ hàng có nhiều Seller:
+
+Tạo Parent Order và Child Orders tương ứng.
+
+Không tự động xác nhận dịch vụ cần báo giá.
+
+============================================================
+30. CUSTOMER PORTAL UPGRADE
+============================================================
+
+Bổ sung:
+
+- My Domains.
+- My Website Projects.
+- My Hosting.
+- My Cloud.
+- My Software.
+- My Marketing.
+- My Marketplace Orders.
+- My Hired Experts.
+- My Saved Experts.
+- My Service Requests.
+- My Custom Offers.
+- My Renewals.
+- My Digital Downloads.
+- My Documents.
+- My Digital Assets.
+- My Disputes.
+
+Tạo Unified Timeline:
+
+- Đặt hàng.
+- Thanh toán.
+- Triển khai.
+- Thay đổi cấu hình.
+- Bàn giao.
+- Hỗ trợ.
+- Gia hạn.
+
+Cho phép khách hàng tìm kiếm tất cả dịch vụ
+theo tên, mã đơn hàng, tên miền, dự án,
+nhà cung cấp hoặc trạng thái.
+
+============================================================
+31. DIGITAL PASSPORT
+============================================================
+
+Nâng cấp Digital Assets thành Digital Passport.
+
+Mỗi doanh nghiệp có hồ sơ tài sản số:
+
+- Brand Identity.
+- Domain.
+- Website.
+- Hosting.
+- Cloud.
+- Email.
+- SSL.
+- Software.
+- Software License.
+- Social Channels.
+- Advertising Channels.
+- Digital Contracts.
+- Service Providers.
+- Responsible Staff.
+- Renewal Calendar.
+- Technology Budget.
+
+Tạo Business Digital Overview.
+
+Hiển thị:
+
+- Tổng số tài sản.
+- Số tài sản đang hoạt động.
+- Tài sản sắp hết hạn.
+- Chi phí tháng.
+- Chi phí năm.
+- Chi phí theo nhà cung cấp.
+- Chi phí theo thương hiệu.
+- Chi phí theo doanh nghiệp.
+- Dịch vụ trùng lặp cần xem xét.
+
+Cho phép sử dụng với tài sản mua từ nhà cung cấp ngoài.
+
+Không lưu mật khẩu hoặc khóa truy cập nhạy cảm
+trong dữ liệu Demo.
+
+============================================================
+32. ADMIN COMMERCIAL MANAGEMENT
+============================================================
+
+Bổ sung hoặc nâng cấp các module Admin:
+
+- Service Template Manager.
+- Domain Extensions.
+- Domain Pricing.
+- Registrar Management.
+- Hosting Plans.
+- Cloud Configurations.
+- Email Plans.
+- Website Templates.
+- Website Modules.
+- SaaS Plans.
+- Software Modules.
+- Marketing Packages.
+- Creative Services.
+- AI Solutions.
+- Marketplace Sellers.
+- Marketplace Listings.
+- Listing Approvals.
+- Marketplace Orders.
+- Marketplace Fees.
+- Expert Profiles.
+- Partner Websites.
+- Seller Settlements.
+- Disputes.
+- Refunds.
+- Revenue Reports.
+- Profitability.
+- Referral Attribution.
+- Ledger Reconciliation.
+
+Mỗi module phải có chức năng phù hợp:
+
+- Search.
+- Filter.
+- Sort.
+- Detail.
+- Create.
+- Edit.
+- Approve.
+- Archive.
+- Export.
+- Audit History.
+
+Không tạo chức năng xóa cứng đối với chứng từ
+và giao dịch tài chính đã phát sinh.
+
+============================================================
+33. DEMO MASTER DATA V1.2
+============================================================
+
+Không xóa dữ liệu hiện có.
+
+Tạo migration V1.1 sang V1.2.
+
+Bổ sung:
+
+- 30 Domain Extensions.
+- 15 Hosting Plans.
+- 15 VPS/Cloud Configurations.
+- 10 Email Plans.
+- 30 Website Templates.
+- 20 Website Modules.
+- 10 Marketing Packages.
+- 15 Creative Services.
+- 15 AI Services.
+- 30 Partner Marketplace Listings.
+- 15 Freelancer Public Profiles.
+- 5 Agency Profiles.
+- 6 Partner Website Themes.
+- 15 Marketplace Orders.
+- 10 Custom Offers.
+- 10 Review Requests.
+- 10 Seller Settlement Records.
+- 5 Dispute Cases.
+
+Dữ liệu Demo phải liên kết đúng ID và nghiệp vụ.
+
+Không sử dụng dữ liệu cá nhân thật.
+
+Không sử dụng số liệu Demo như thành tích thật.
+
+============================================================
+34. API & VERCEL COMPATIBILITY
+============================================================
+
+Giữ endpoint hiện có:
+
+GET /api/domain-check?domain=example.com
+
+Đảm bảo:
+
+- Vercel Functions hoạt động.
+- SPA rewrites không ghi đè /api.
+- Refresh trang con không gây 404.
+- Browser fallback hoạt động khi phù hợp.
+- Không làm hỏng local development server.
+- Không đưa secret ra frontend.
+- Không yêu cầu biến môi trường mới để chạy Demo.
+- Không tự kích hoạt provider trả phí.
+
+Tạo cấu trúc adapter cho:
+
+- Domain Registrars.
+- Hosting Providers.
+- Cloud Providers.
+- Email Providers.
+- Payment Providers.
+- Marketplace Payout.
+- AI Providers.
+- NEXO ERP.
+- VinaOffice.
+
+Mọi tích hợp chưa kết nối phải có trạng thái chính xác.
+
+============================================================
+35. REQUIRED INTEGRATION TESTS
+============================================================
+
+Bổ sung Integration Tests sử dụng chính các actions,
+repositories và services mà giao diện đang gọi.
+
+Không chỉ test các utility function độc lập.
+
+TEST 01:
+Partner A không xem được Work Order của Partner B.
+
+TEST 02:
+Partner A không thể nộp sản phẩm bàn giao
+cho Work Order của Partner B.
+
+TEST 03:
+Không thể tự chuyển Work Order sang Payment Eligible
+khi chưa nghiệm thu đủ điều kiện.
+
+TEST 04:
+Gia hạn từ My Services phải đi qua Renewal Center.
+
+TEST 05:
+Thanh toán gia hạn thất bại không thay đổi Expiry Date.
+
+TEST 06:
+Hoa hồng gia hạn sử dụng chính sách hợp đồng gốc.
+
+TEST 07:
+CTV B không tự động nhận hoa hồng gia hạn
+của hợp đồng do CTV A bán.
+
+TEST 08:
+Đơn hàng thành công tạo đúng một Commission Event
+và một Ledger Entry tương ứng.
+
+TEST 09:
+Duyệt hoa hồng cập nhật đồng bộ số dư Portal và Admin.
+
+TEST 10:
+Payout vượt số dư phải bị từ chối.
+
+TEST 11:
+Hoàn tiền một phần điều chỉnh đúng Ledger.
+
+TEST 12:
+Thay đổi giá Domain trong Admin cập nhật
+giá tìm kiếm và giỏ hàng mới.
+
+TEST 13:
+DNS không có dữ liệu không trả kết quả
+chắc chắn còn trống.
+
+TEST 14:
+Tên miền đã đăng ký không thể được xác nhận
+đăng ký mới.
+
+TEST 15:
+Hai tên miền khác nhau tạo hai Cart Items.
+
+TEST 16:
+Khách chọn Website Template và cấu hình module,
+báo giá giữ đúng cấu hình.
+
+TEST 17:
+Marketing Package tách phí dịch vụ và Ads Budget.
+
+TEST 18:
+Seller tạo dịch vụ phải được Admin duyệt
+trước khi xuất hiện công khai.
+
+TEST 19:
+Một giỏ hàng có hai Seller tạo đúng
+Parent Order và Child Orders.
+
+TEST 20:
+Dữ liệu Demo V1.1 vẫn hoạt động sau migration V1.2.
+
+TEST 21:
+Referral từ Partner Mini Website được ghi nhận
+đúng vào đơn hàng.
+
+TEST 22:
+Marketplace không ghi nhận toàn bộ GMV
+thành doanh thu phí nền tảng.
+
+TEST 23:
+Refresh trực tiếp các route quan trọng trên Vercel
+không phát sinh lỗi 404.
+
+TEST 24:
+API domain-check tiếp tục hoạt động sau nâng cấp.
+
+============================================================
+36. IMPLEMENTATION PHASES
+============================================================
+
+PHASE 1 – BUSINESS INTEGRITY
+
+- Organization Isolation.
+- Partner Isolation.
+- Renewal Workflow.
+- Commission Engine.
+- Partner Ledger.
+- Attribution.
+- Acceptance.
+- Integration Tests.
+
+PHASE 2 – DIGITAL COMMERCE
+
+- Frontend Upgrade.
+- Domain Center.
+- Domain Pricing.
+- Service Detail Templates.
+- Hosting.
+- Cloud.
+- Business Email.
+- Dynamic Cart.
+
+PHASE 3 – SOLUTIONS STORE
+
+- Website Template Store.
+- Website Configurator.
+- Software Store.
+- Marketing Store.
+- Branding Store.
+- AI Store.
+
+PHASE 4 – SERVICE MARKETPLACE
+
+- Seller Registration.
+- Seller Listings.
+- Admin Approval.
+- Service Gig Detail.
+- Marketplace Orders.
+- Freelancer Directory.
+- Agency Directory.
+- Partner Website Builder.
+- Seller Settlement.
+
+PHASE 5 – QUALITY
+
+- Responsive.
+- SEO.
+- Performance.
+- Test.
+- TypeScript.
+- Build.
+- Vercel Compatibility.
+- Documentation.
+
+Thực hiện liên tục theo thứ tự ưu tiên.
+
+Nếu giới hạn môi trường không cho phép hoàn thành
+toàn bộ phạm vi, giữ ứng dụng chạy ổn định,
+hoàn tất từng luồng xuyên suốt và ghi rõ phần còn thiếu.
+
+Không tạo dữ liệu giả để tuyên bố đã hoàn thành chức năng.
+
+============================================================
+37. DOCUMENTATION & RELEASE
+============================================================
+
+Cập nhật:
+
+- README.md.
+- CHANGELOG.md.
+- docs/FEATURE_STATUS.md.
+- docs/V1.2_AUDIT.md.
+- docs/DOMAIN_CENTER.md.
+- docs/SERVICE_TEMPLATES.md.
+- docs/WEBSITE_STORE.md.
+- docs/MARKETPLACE.md.
+- docs/SELLER_MANAGEMENT.md.
+- docs/COMMISSION_ENGINE.md.
+- docs/RENEWAL_WORKFLOW.md.
+- docs/INTEGRATION_TESTS.md.
+- docs/VERCEL_DEPLOYMENT.md.
+- docs/PRODUCTION_READINESS.md.
+
+Phân loại trạng thái:
+
+- Implemented & Tested.
+- Implemented – Not Yet Tested.
+- Partial.
+- Demo Only.
+- UI Only.
+- Planned.
+- External Integration Required.
+
+Ghi rõ kết quả:
+
+- Files Created.
+- Files Modified.
+- Business Rules Fixed.
+- Tests Executed.
+- Tests Passed.
+- Tests Failed.
+- Remaining Issues.
+- Production Dependencies.
+
+============================================================
+38. FINAL EXECUTION
+============================================================
+
+Bắt đầu nâng cấp trực tiếp NEXO ONE V1.2.
+
+Không chỉ trả lời bằng kế hoạch.
+
+Không xây dựng lại ứng dụng từ đầu.
+
+Không làm mất Domain Lookup trực tuyến.
+
+Không thay đổi cấu hình Vercel đang hoạt động
+nếu không cần thiết.
+
+Không phá vỡ dữ liệu và chức năng của V1.1.
+
+Không kích hoạt thanh toán thật.
+
+Không tự mua tên miền.
+
+Không sử dụng API có phí khi chưa cấu hình.
+
+Thực hiện:
+
+1. Audit source code.
+2. Fix P0 business issues.
+3. Develop V1.2 modules.
+4. Migrate existing demo data.
+5. Run integration tests.
+6. Run TypeScript checks.
+7. Run production build.
+8. Fix detected issues.
+9. Verify Vercel compatibility.
+10. Update documentation.
+
+Mục tiêu:
+
+NEXO ONE trở thành nền tảng thương mại công nghệ
+và dịch vụ số đa nhà cung cấp, nơi khách hàng
+có thể mua sản phẩm, cấu hình giải pháp,
+thuê chuyên gia, đặt dịch vụ, theo dõi triển khai
+và quản lý toàn bộ tài sản số của doanh nghiệp.
+
+START IMPLEMENTATION NOW.

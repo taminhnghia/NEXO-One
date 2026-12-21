@@ -1,4 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Eye, Search } from 'lucide-react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -12,9 +14,11 @@ import {
 } from 'recharts';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { v11Actions } from '../../stores/useV11Store';
-import { formatDate, formatMoney } from '../../utils/format';
+import { formatDate, formatMoney, matchesSearch } from '../../utils/format';
 import { StatusText } from '../../components/common/StatusText';
+import { AdminOrderEditorDrawer } from '../../components/admin/AdminOrderEditorDrawer';
 import { ROLE_DEFINITIONS } from '../../config/roles';
+import type { OrderStatus } from '../../types';
 
 export const AdminExecutiveDashboard: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -126,6 +130,46 @@ export const AdminOrdersPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
   const updateOrderStatus = useNexoStore((s) => s.updateOrderStatus);
   const addToast = useNexoStore((s) => s.addToast);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { orderId: routeOrderId } = useParams<{ orderId?: string }>();
+  const basePath = location.pathname.startsWith('/super-admin') ? '/super-admin/orders' : '/admin/orders';
+
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<OrderStatus | 'all'>('all');
+  const [localOrderId, setLocalOrderId] = useState<string | null>(null);
+
+  const activeOrderId = routeOrderId || localOrderId;
+  const activeOrder = useMemo(
+    () => (activeOrderId ? db.orders.find((o) => o.id === activeOrderId || o.code === activeOrderId) || null : null),
+    [db.orders, activeOrderId]
+  );
+
+  const openOrder = (id: string) => {
+    setLocalOrderId(id);
+    if (routeOrderId) navigate(`${basePath}/${id}`);
+  };
+
+  const closeOrder = () => {
+    setLocalOrderId(null);
+    if (routeOrderId) navigate(basePath);
+  };
+
+  const filteredOrders = useMemo(() => {
+    return db.orders.filter((o) => {
+      if (statusFilter !== 'all' && o.orderStatus !== statusFilter) return false;
+      if (!query.trim()) return true;
+      const haystack = [
+        o.code,
+        o.customerName,
+        o.customerEmail,
+        o.companyName || '',
+        o.referralCode || '',
+        ...o.items.map((it) => `${it.productCode} ${it.productName}`),
+      ].join(' ');
+      return matchesSearch(haystack, query);
+    });
+  }, [db.orders, statusFilter, query]);
 
   const act = (id: string, status: 'paid' | 'processing' | 'completed' | 'refunded' | 'cancelled') => {
     const res = updateOrderStatus(id, status);
@@ -134,37 +178,109 @@ export const AdminOrdersPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold text-[#081B33] dark:text-white">Quản lý Đơn hàng ({db.orders.length})</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-[#081B33] dark:text-white">Quản lý Đơn hàng ({db.orders.length})</h1>
+          <p className="text-xs text-[#667085] mt-1">Nhấn vào mã đơn hoặc nút Review / Sửa để mở chi tiết, chỉnh sửa dịch vụ, giá, thuế và ghi chú kiểm duyệt.</p>
+        </div>
+      </div>
+
+      {/* Filter Toolbar */}
+      <div className="flex flex-wrap items-center gap-3 bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-3.5 h-3.5 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Tìm mã đơn, khách hàng, email, dịch vụ, mã đối tác..."
+            className="w-full pl-9 pr-3 py-2 text-xs border border-[#E4E7EC] dark:border-slate-700 rounded-md bg-transparent"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as OrderStatus | 'all')}
+          className="px-3 py-2 text-xs border border-[#E4E7EC] dark:border-slate-700 rounded-md bg-white dark:bg-slate-800"
+        >
+          <option value="all">Tất cả trạng thái ({db.orders.length})</option>
+          <option value="pending_payment">Chờ thanh toán</option>
+          <option value="paid">Đã thanh toán</option>
+          <option value="processing">Đang triển khai</option>
+          <option value="completed">Hoàn tất</option>
+          <option value="cancelled">Đã hủy</option>
+          <option value="refunded">Hoàn tiền</option>
+          <option value="failed">Thất bại</option>
+        </select>
+        <span className="text-xs text-[#667085] font-mono">Hiển thị: {filteredOrders.length} đơn</span>
+      </div>
+
       <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
-        <table className="w-full text-xs border-collapse min-w-[780px]">
+        <table className="w-full text-xs border-collapse min-w-[860px]">
           <thead>
             <tr className="bg-[#F7F9FC] dark:bg-slate-800/60 border-b border-[#E4E7EC] dark:border-slate-700 text-left">
               <th className="p-3 font-semibold">Mã đơn</th>
               <th className="p-3 font-semibold">Khách hàng</th>
+              <th className="p-3 font-semibold">Dịch vụ</th>
               <th className="p-3 font-semibold">Ngày</th>
               <th className="p-3 font-semibold text-right">Tổng tiền</th>
               <th className="p-3 font-semibold">Trạng thái</th>
-              <th className="p-3 font-semibold text-right">Chuyển trạng thái</th>
+              <th className="p-3 font-semibold text-right">Thao tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
-            {db.orders.slice(0, 30).map((o) => (
-              <tr key={o.id}>
-                <td className="p-3 font-mono font-semibold text-[#155EEF]">{o.code}</td>
-                <td className="p-3">{o.customerName}</td>
-                <td className="p-3 font-mono">{formatDate(o.createdAt)}</td>
-                <td className="p-3 text-right font-mono tabular-nums font-semibold">{formatMoney(o.pricing.totalFirstPayment)}</td>
-                <td className="p-3"><StatusText status={o.orderStatus} /></td>
-                <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
-                  {o.orderStatus === 'pending_payment' && <button onClick={() => act(o.id, 'paid')} className="px-2 py-1 bg-[#16A34A] text-white rounded">Xác nhận thu</button>}
-                  {o.orderStatus === 'paid' && <button onClick={() => act(o.id, 'completed')} className="px-2 py-1 bg-[#155EEF] text-white rounded">Hoàn tất</button>}
-                  {(o.orderStatus === 'paid' || o.orderStatus === 'completed') && <button onClick={() => act(o.id, 'refunded')} className="px-2 py-1 border border-[#DC2626] text-[#DC2626] rounded">Hoàn tiền (đảo HH)</button>}
+            {filteredOrders.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="p-6 text-center text-[#667085]">
+                  Không tìm thấy đơn hàng nào khớp bộ lọc.
                 </td>
               </tr>
-            ))}
+            ) : (
+              filteredOrders.slice(0, 60).map((o) => (
+                <tr key={o.id} className="hover:bg-[#F7F9FC]/70 dark:hover:bg-slate-800/40">
+                  <td className="p-3">
+                    <button
+                      type="button"
+                      onClick={() => openOrder(o.id)}
+                      className="font-mono font-semibold text-[#155EEF] hover:underline text-left"
+                    >
+                      {o.code}
+                    </button>
+                  </td>
+                  <td className="p-3">
+                    <p className="font-medium text-[#101828] dark:text-white">{o.customerName}</p>
+                    <p className="text-[11px] text-[#667085]">{o.customerEmail}</p>
+                  </td>
+                  <td className="p-3 text-[#344054] dark:text-slate-300">
+                    {o.items.length} mục{o.items[0] ? ` · ${o.items[0].productName}` : ''}
+                  </td>
+                  <td className="p-3 font-mono whitespace-nowrap">{formatDate(o.createdAt)}</td>
+                  <td className="p-3 text-right font-mono tabular-nums font-semibold whitespace-nowrap">{formatMoney(o.pricing.totalFirstPayment)}</td>
+                  <td className="p-3">
+                    <div className="space-y-0.5">
+                      <StatusText status={o.orderStatus} />
+                      <p className="text-[10px] font-mono text-[#667085]">TT: {o.paymentStatus}</p>
+                    </div>
+                  </td>
+                  <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => openOrder(o.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#155EEF] text-[#155EEF] rounded hover:bg-[#EFF5FF] dark:hover:bg-blue-950/30 font-medium"
+                    >
+                      <Eye className="w-3 h-3" /> Review / Sửa
+                    </button>
+                    {o.orderStatus === 'pending_payment' && <button onClick={() => act(o.id, 'paid')} className="px-2 py-1 bg-[#16A34A] text-white rounded">Xác nhận thu</button>}
+                    {o.orderStatus === 'paid' && <button onClick={() => act(o.id, 'completed')} className="px-2 py-1 bg-[#155EEF] text-white rounded">Hoàn tất</button>}
+                    {(o.orderStatus === 'paid' || o.orderStatus === 'completed') && <button onClick={() => act(o.id, 'refunded')} className="px-2 py-1 border border-[#DC2626] text-[#DC2626] rounded">Hoàn tiền</button>}
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
+
+      <AdminOrderEditorDrawer order={activeOrder} onClose={closeOrder} onSelectOrder={openOrder} />
+
       <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
         <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800 font-bold text-sm">Lịch thanh toán nhiều đợt / Milestones (40% · 30% · 20% · 10%)</div>
         <table className="w-full text-xs border-collapse min-w-[700px]">

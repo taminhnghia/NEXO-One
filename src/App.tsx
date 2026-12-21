@@ -205,6 +205,7 @@ const ADMIN_NAV: PortalNavItem[] = [
 const SUPER_ADMIN_NAV: PortalNavItem[] = [
   { label: 'Hệ thống & Audit Log', to: '/super-admin', icon: Activity, end: true },
   { label: 'Điều hành tổng quan', to: '/super-admin/executive', icon: LayoutDashboard },
+  { label: 'Đơn hàng & Review', to: '/super-admin/orders', icon: ShoppingBag },
   { label: 'Tích hợp & Webhook', to: '/super-admin/integrations', icon: Plug },
   { label: 'CMS & Xuất bản', to: '/super-admin/cms', icon: LayoutTemplate },
 ];
@@ -444,6 +445,7 @@ export function App() {
           >
             <Route index element={<AdminExecutiveDashboard />} />
             <Route path="orders" element={<AdminOrdersPage />} />
+            <Route path="orders/:orderId" element={<AdminOrdersPage />} />
             <Route path="customers" element={<AdminCustomersPage />} />
             <Route path="catalog" element={<AdminCatalogPage />} />
             <Route path="coupons" element={<AdminCouponsPage />} />
@@ -473,6 +475,8 @@ export function App() {
           >
             <Route index element={<AdminSystemDemoPage />} />
             <Route path="executive" element={<AdminExecutiveDashboard />} />
+            <Route path="orders" element={<AdminOrdersPage />} />
+            <Route path="orders/:orderId" element={<AdminOrdersPage />} />
             <Route path="integrations" element={<AdminIntegrationsPage />} />
             <Route path="cms" element={<AdminCmsBuilderPage />} />
           </Route>

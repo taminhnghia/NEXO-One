@@ -271,6 +271,13 @@ export interface CartItem {
   requiresQuote: boolean;
   adBudgetSeparate?: number;
   notes?: string;
+  sellerId?: string;
+  sellerName?: string;
+  deliveryMethod?: 'instant' | 'provisioning' | 'project' | 'download' | 'consultation';
+  approvalRequired?: boolean;
+  marketplaceListingId?: string;
+  packageTier?: 'Basic' | 'Standard' | 'Premium';
+  configHash?: string;
 }
 
 export interface PriceSnapshot {
@@ -335,6 +342,10 @@ export interface Order extends BaseEntity {
   referralCode?: string;
   quotationId?: string;
   salesOwnerId?: string;
+  sellerId?: string;
+  sellerName?: string;
+  parentOrderId?: string;
+  childOrderIds?: string[];
   timeline: { time: string; label: string; actor: string }[];
 }
 
@@ -909,6 +920,8 @@ export interface NexoDatabase {
   searchHistory: string[];
   activePartnerReferralCode: string | null;
   v11: import('./v11').V11DatabaseExtension;
+  v12: import('./v12').V12DatabaseExtension;
 }
 
 export * from './v11';
+export * from './v12';

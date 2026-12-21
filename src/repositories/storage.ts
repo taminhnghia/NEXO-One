@@ -1,6 +1,7 @@
-import { BACKUP_KEY, SCHEMA_VERSION, STORAGE_KEY } from '../config/brand';
+import { BACKUP_KEY, BACKUP_KEY_V12, SCHEMA_VERSION, STORAGE_KEY } from '../config/brand';
 import { buildSeedDatabase } from '../data/seeds';
 import { buildV11Extension } from '../data/seeds/v11Seed';
+import { buildV12Extension } from '../data/seeds/v12Seed';
 import type { NexoDatabase } from '../types';
 
 export interface DatabaseRepository {
@@ -14,6 +15,7 @@ export interface DatabaseRepository {
 function migrateDatabase(raw: Partial<NexoDatabase>, backupCreated = false): NexoDatabase {
   const fresh = buildSeedDatabase();
   const prevVersion = raw.schemaVersion || 1;
+  const organizations = Array.isArray(raw.organizations) && raw.organizations.length ? raw.organizations : fresh.organizations;
   const partners = Array.isArray(raw.partners) && raw.partners.length ? raw.partners : fresh.partners;
   const orders = Array.isArray(raw.orders) ? raw.orders : fresh.orders;
   const projects = Array.isArray(raw.projects) ? raw.projects : fresh.projects;
@@ -39,6 +41,14 @@ function migrateDatabase(raw: Partial<NexoDatabase>, backupCreated = false): Nex
         productIds: products.map((p) => p.id),
       });
 
+  const baseV12 = buildV12Extension({
+    partnerProfiles: v11.partnerProfiles,
+    organizations,
+    subscriptions,
+    products,
+  });
+  const v12 = raw.v12 ? { ...baseV12, ...raw.v12 } : baseV12;
+
   if (prevVersion < SCHEMA_VERSION) {
     v11.migrationLog = [
       ...(v11.migrationLog || []),
@@ -46,20 +56,53 @@ function migrateDatabase(raw: Partial<NexoDatabase>, backupCreated = false): Nex
         fromVersion: prevVersion,
         toVersion: SCHEMA_VERSION,
         migratedAt: new Date().toISOString(),
-        backupKey: backupCreated ? BACKUP_KEY : undefined,
+        backupKey: backupCreated ? (prevVersion >= 2 ? BACKUP_KEY_V12 : BACKUP_KEY) : undefined,
       },
     ];
   }
 
+  const seededEco = fresh.ecosystemProducts;
+  const existingEcoMap = new Map((raw.ecosystemProducts || []).map((e) => [e.id, e]));
+  const ecosystemProducts = seededEco.map((seedItem) => {
+    const cur = existingEcoMap.get(seedItem.id);
+    if (!cur) return seedItem;
+    if (
+      cur.productStatus !== seedItem.productStatus ||
+      cur.websiteUrl !== seedItem.websiteUrl ||
+      cur.name !== seedItem.name ||
+      cur.category !== seedItem.category
+    ) {
+      return {
+        ...cur,
+        name: seedItem.name,
+        category: seedItem.category,
+        targetAudience: seedItem.targetAudience,
+        description: seedItem.description,
+        features: seedItem.features,
+        websiteUrl: seedItem.websiteUrl,
+        demoUrl: seedItem.demoUrl,
+        registrationUrl: seedItem.registrationUrl,
+        productStatus: seedItem.productStatus,
+        integrationStatus: seedItem.integrationStatus,
+        pricingSummary: seedItem.pricingSummary,
+        supportInfo: seedItem.supportInfo,
+        isDemo: seedItem.isDemo,
+      };
+    }
+    return cur;
+  });
+
   return {
     ...fresh,
     ...raw,
+    ecosystemProducts,
     partners: partners.map((p) => ({
       ...p,
       reservedBalance: p.reservedBalance ?? 0,
       reversedBalance: p.reversedBalance ?? 0,
     })),
     v11,
+    v12,
     schemaVersion: SCHEMA_VERSION,
   } as NexoDatabase;
 }
@@ -79,10 +122,10 @@ export class LocalDemoRepository implements DatabaseRepository {
         this.save(seeded);
         return seeded;
       }
-      if ((parsed.schemaVersion || 0) < SCHEMA_VERSION || !parsed.v11) {
+      if ((parsed.schemaVersion || 0) < SCHEMA_VERSION || !parsed.v11 || !parsed.v12) {
         let backedUp = false;
         try {
-          localStorage.setItem(BACKUP_KEY, raw);
+          localStorage.setItem((parsed.schemaVersion || 0) >= 2 ? BACKUP_KEY_V12 : BACKUP_KEY, raw);
           backedUp = true;
         } catch {
           // ignore quota error
@@ -95,7 +138,7 @@ export class LocalDemoRepository implements DatabaseRepository {
       if (existing.v11 && !Array.isArray(existing.v11.quickRegistrations)) {
         existing.v11.quickRegistrations = [];
       }
-      // Keep ecosystem products synced with live production URLs and new ECO-10 HocHanh
+      // Keep ecosystem products synced with live production URLs, new ECO-10 HocHanh, and ECO-09 iMix Browser
       const seededEco = buildSeedDatabase().ecosystemProducts;
       const existingEcoMap = new Map((existing.ecosystemProducts || []).map((e) => [e.id, e]));
       let ecoChanged = !Array.isArray(existing.ecosystemProducts) || existing.ecosystemProducts.length !== seededEco.length;
@@ -105,10 +148,20 @@ export class LocalDemoRepository implements DatabaseRepository {
           ecoChanged = true;
           return seedItem;
         }
-        if (seedItem.productStatus === 'Active' && (cur.productStatus !== 'Active' || cur.websiteUrl !== seedItem.websiteUrl)) {
+        if (
+          cur.productStatus !== seedItem.productStatus ||
+          cur.websiteUrl !== seedItem.websiteUrl ||
+          cur.name !== seedItem.name ||
+          cur.category !== seedItem.category
+        ) {
           ecoChanged = true;
           return {
             ...cur,
+            name: seedItem.name,
+            category: seedItem.category,
+            targetAudience: seedItem.targetAudience,
+            description: seedItem.description,
+            features: seedItem.features,
             websiteUrl: seedItem.websiteUrl,
             demoUrl: seedItem.demoUrl,
             registrationUrl: seedItem.registrationUrl,

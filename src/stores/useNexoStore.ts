@@ -18,6 +18,7 @@ import type {
   NexoDatabase,
   NotificationItem,
   Order,
+  OrderItem,
   OrderStatus,
   Organization,
   Partner,
@@ -146,6 +147,31 @@ interface NexoStore {
     items: CartItem[];
   }) => Order;
   updateOrderStatus: (orderId: string, nextStatus: OrderStatus) => { ok: boolean; message: string };
+  updateOrderDetails: (
+    orderId: string,
+    patch: {
+      customerName?: string;
+      customerEmail?: string;
+      customerType?: 'personal' | 'business';
+      companyName?: string;
+      taxCode?: string;
+      billingAddress?: string;
+      deploymentNotes?: string;
+      paymentMethod?: Order['paymentMethod'];
+      paymentStatus?: Order['paymentStatus'];
+      orderStatus?: OrderStatus;
+      referralPartnerId?: string;
+      referralCode?: string;
+      salesOwnerId?: string;
+      sellerName?: string;
+      items?: OrderItem[];
+      discountAmount?: number;
+      couponCode?: string;
+      taxRate?: number;
+      adBudgetSeparated?: number;
+      reviewNote?: string;
+    }
+  ) => { ok: boolean; message: string };
 
   // Subscriptions
   renewSubscription: (subId: string) => void;
@@ -774,6 +800,251 @@ export const useNexoStore = create<NexoStore>((set, get) => {
         appendAudit(d, get().activeRole, 'ORDER_STATUS_CHANGE', 'order', orderId, `${target.orderStatus} -> ${nextStatus}`);
       });
       return { ok: true, message: `Đã cập nhật trạng thái đơn hàng sang ${nextStatus}.` };
+    },
+
+    updateOrderDetails: (orderId, patch) => {
+      const role = get().activeRole;
+      if (!(role === 'admin' || role === 'super_admin' || role === 'finance')) {
+        return { ok: false, message: 'Chỉ Admin, Super Admin hoặc Finance mới có quyền chỉnh sửa chi tiết đơn hàng.' };
+      }
+      const target = get().db.orders.find((o) => o.id === orderId);
+      if (!target) return { ok: false, message: 'Không tìm thấy đơn hàng.' };
+
+      if (patch.orderStatus && patch.orderStatus !== target.orderStatus) {
+        if (!canTransitionOrder(target.orderStatus, patch.orderStatus)) {
+          return {
+            ok: false,
+            message: `Không thể chuyển trạng thái từ "${target.orderStatus}" sang "${patch.orderStatus}".`,
+          };
+        }
+      }
+
+      if (patch.items && patch.items.length === 0) {
+        return { ok: false, message: 'Đơn hàng phải có ít nhất 1 dòng dịch vụ.' };
+      }
+
+      const actorLabel = ROLE_DEFINITIONS[role]?.label || role;
+      const nowIso = new Date().toISOString();
+      const changedSections: string[] = [];
+
+      updateDb((d) => {
+        const o = d.orders.find((x) => x.id === orderId);
+        if (!o) return;
+
+        if (
+          patch.customerName !== undefined &&
+          patch.customerName !== o.customerName
+        ) {
+          o.customerName = patch.customerName.trim() || o.customerName;
+          changedSections.push('khách hàng');
+        }
+        if (patch.customerEmail !== undefined && patch.customerEmail !== o.customerEmail) {
+          o.customerEmail = patch.customerEmail.trim();
+          changedSections.push('email');
+        }
+        if (patch.customerType !== undefined && patch.customerType !== o.customerType) {
+          o.customerType = patch.customerType;
+          changedSections.push('loại KH');
+        }
+        if (patch.companyName !== undefined && patch.companyName !== o.companyName) {
+          o.companyName = patch.companyName.trim() || undefined;
+          changedSections.push('công ty');
+        }
+        if (patch.taxCode !== undefined && patch.taxCode !== o.taxCode) {
+          o.taxCode = patch.taxCode.trim() || undefined;
+          changedSections.push('MST');
+        }
+        if (patch.billingAddress !== undefined && patch.billingAddress !== o.billingAddress) {
+          o.billingAddress = patch.billingAddress.trim() || undefined;
+          changedSections.push('địa chỉ');
+        }
+        if (patch.deploymentNotes !== undefined && patch.deploymentNotes !== o.deploymentNotes) {
+          o.deploymentNotes = patch.deploymentNotes.trim() || undefined;
+          changedSections.push('ghi chú triển khai');
+        }
+        if (patch.paymentMethod !== undefined && patch.paymentMethod !== o.paymentMethod) {
+          o.paymentMethod = patch.paymentMethod;
+          changedSections.push('phương thức TT');
+        }
+        if (patch.paymentStatus !== undefined && patch.paymentStatus !== o.paymentStatus) {
+          o.paymentStatus = patch.paymentStatus;
+          changedSections.push(`trạng thái TT (${patch.paymentStatus})`);
+        }
+        if (patch.salesOwnerId !== undefined && patch.salesOwnerId !== o.salesOwnerId) {
+          o.salesOwnerId = patch.salesOwnerId.trim() || undefined;
+          changedSections.push('nhân sự phụ trách');
+        }
+        if (patch.referralPartnerId !== undefined && patch.referralPartnerId !== o.referralPartnerId) {
+          o.referralPartnerId = patch.referralPartnerId || undefined;
+          changedSections.push('đối tác giới thiệu');
+        }
+        if (patch.referralCode !== undefined && patch.referralCode !== o.referralCode) {
+          o.referralCode = patch.referralCode.trim().toUpperCase() || undefined;
+        }
+        if (patch.sellerName !== undefined && patch.sellerName !== o.sellerName) {
+          o.sellerName = patch.sellerName.trim() || undefined;
+          changedSections.push('nhà bán');
+        }
+
+        let itemsChanged = false;
+        if (patch.items) {
+          const sanitized: OrderItem[] = patch.items.map((it) => {
+            const qty = Math.max(1, Math.round(Number(it.quantity) || 1));
+            const unitPrice = Math.max(0, Math.round(Number(it.unitPrice) || 0));
+            const costPrice = Math.max(0, Math.round(Number(it.costPrice) || 0));
+            const setupFee = Math.max(0, Math.round(Number(it.setupFee) || 0));
+            const renewalPrice = Math.max(0, Math.round(Number(it.renewalPrice) || 0));
+            return {
+              ...it,
+              quantity: qty,
+              unitPrice,
+              costPrice,
+              setupFee,
+              renewalPrice,
+              lineTotal: (unitPrice + setupFee) * qty,
+            };
+          });
+          o.items = sanitized;
+          itemsChanged = true;
+          changedSections.push(`dòng dịch vụ (${sanitized.length})`);
+        }
+
+        const pricingChanged =
+          itemsChanged ||
+          patch.discountAmount !== undefined ||
+          patch.couponCode !== undefined ||
+          patch.taxRate !== undefined ||
+          patch.adBudgetSeparated !== undefined;
+
+        if (pricingChanged) {
+          const subtotalFirstPayment = o.items.reduce((sum, it) => sum + it.unitPrice * it.quantity, 0);
+          const setupFeesTotal = o.items.reduce((sum, it) => sum + it.setupFee * it.quantity, 0);
+          const subtotalRecurring = o.items.reduce(
+            (sum, it) =>
+              it.billingCycle === 'one_time' || it.billingCycle === 'project'
+                ? sum
+                : sum + it.renewalPrice * it.quantity,
+            0
+          );
+          const totalAnnualizedFirstYear = o.items.reduce((sum, it) => {
+            if (it.billingCycle === 'monthly') return sum + it.unitPrice * it.quantity * 12 + it.setupFee * it.quantity;
+            if (it.billingCycle === 'quarterly') return sum + it.unitPrice * it.quantity * 4 + it.setupFee * it.quantity;
+            return sum + it.lineTotal;
+          }, 0);
+          const discountAmount = Math.max(
+            0,
+            Math.round(patch.discountAmount !== undefined ? patch.discountAmount : o.pricing.discountAmount)
+          );
+          const taxRate = Math.min(
+            25,
+            Math.max(0, Number(patch.taxRate !== undefined ? patch.taxRate : o.pricing.taxRate) || 0)
+          );
+          const taxableBase = Math.max(0, subtotalFirstPayment + setupFeesTotal - discountAmount);
+          const taxAmount = Math.round((taxableBase * taxRate) / 100);
+          const totalFirstPayment = taxableBase + taxAmount;
+          const adBudgetSeparated = Math.max(
+            0,
+            Math.round(patch.adBudgetSeparated !== undefined ? patch.adBudgetSeparated : o.pricing.adBudgetSeparated)
+          );
+          const couponCode =
+            patch.couponCode !== undefined
+              ? patch.couponCode.trim().toUpperCase() || undefined
+              : o.pricing.couponCode;
+
+          o.pricing = {
+            ...o.pricing,
+            subtotalFirstPayment,
+            setupFeesTotal,
+            subtotalRecurring,
+            discountAmount,
+            couponCode,
+            taxRate,
+            taxAmount,
+            totalFirstPayment,
+            totalAnnualizedFirstYear,
+            totalRenewalEstimate: subtotalRecurring,
+            adBudgetSeparated,
+          };
+          if (!itemsChanged) changedSections.push('giá / thuế / giảm giá');
+        }
+
+        if (patch.orderStatus && patch.orderStatus !== o.orderStatus) {
+          const prevStatus = o.orderStatus;
+          o.orderStatus = patch.orderStatus;
+          if (patch.orderStatus === 'paid') {
+            o.paymentStatus = 'paid';
+          } else if (patch.orderStatus === 'refunded') {
+            o.paymentStatus = 'refunded';
+            d.commissions.forEach((c) => {
+              if (c.orderId === o.id && c.commissionStatus !== 'Reversed') {
+                const prevCom = c.commissionStatus;
+                c.commissionStatus = 'Reversed';
+                c.updatedAt = nowIso;
+                const p = d.partners.find((pt) => pt.id === c.partnerId);
+                if (p) {
+                  if (prevCom === 'Pending') p.pendingBalance = Math.max(0, p.pendingBalance - c.commissionAmount);
+                  else if (prevCom === 'Approved' || prevCom === 'Available') {
+                    p.availableBalance = Math.max(0, p.availableBalance - c.commissionAmount);
+                  }
+                  p.reversedBalance = (p.reversedBalance || 0) + c.commissionAmount;
+                }
+                const pp = d.v11.partnerProfiles.find((pt) => pt.linkedPartnerId === c.partnerId || pt.id === c.partnerId);
+                if (pp) {
+                  if (prevCom === 'Pending') pp.pendingBalance = Math.max(0, pp.pendingBalance - c.commissionAmount);
+                  else if (prevCom === 'Approved' || prevCom === 'Available') {
+                    pp.availableBalance = Math.max(0, pp.availableBalance - c.commissionAmount);
+                  } else if (prevCom === 'Paid') {
+                    pp.adjustmentBalance -= c.commissionAmount;
+                  }
+                  pp.reversedBalance += c.commissionAmount;
+                }
+                const key = `COM_REV:${c.id}:${o.id}`;
+                if (!d.v11.partnerLedger.some((e) => e.idempotencyKey === key)) {
+                  d.v11.partnerLedger = [
+                    {
+                      id: genId('LED'),
+                      transactionCode: `TX-REV-${c.code}`,
+                      partnerId: pp?.id || c.partnerId,
+                      sourceType: 'refund',
+                      sourceId: o.id,
+                      orderId: o.id,
+                      commissionId: c.id,
+                      entryType: prevCom === 'Paid' ? 'clawback' : 'commission_reversed',
+                      amount: -c.commissionAmount,
+                      currency: 'VND',
+                      reference: `Đảo hoa hồng do hoàn tiền đơn ${o.code}`,
+                      idempotencyKey: key,
+                      createdAt: nowIso,
+                      createdBy: actorLabel,
+                    },
+                    ...d.v11.partnerLedger,
+                  ];
+                }
+              }
+            });
+          }
+          changedSections.push(`trạng thái đơn (${prevStatus} → ${patch.orderStatus})`);
+        }
+
+        o.updatedAt = nowIso;
+        const noteClean = patch.reviewNote?.trim();
+        const summary = changedSections.length > 0 ? changedSections.join(', ') : 'Lưu ghi chú review';
+        o.timeline.push({
+          time: nowIso,
+          label: noteClean ? `Admin review & cập nhật (${summary}) — "${noteClean}"` : `Admin cập nhật chi tiết: ${summary}`,
+          actor: actorLabel,
+        });
+        appendAudit(
+          d,
+          role,
+          'ORDER_DETAILS_UPDATED',
+          'order',
+          orderId,
+          `${o.code}: ${summary}${noteClean ? ` | Ghi chú: ${noteClean}` : ''}`
+        );
+      });
+
+      return { ok: true, message: `Đã lưu thay đổi đơn hàng ${target.code}.` };
     },
 
     renewSubscription: (subId) => {
