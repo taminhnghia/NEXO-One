@@ -124,7 +124,6 @@ export const CustomerDashboardPage: React.FC = () => {
 export const CustomerSubscriptionsPage: React.FC<{ filterType?: string; title?: string }> = ({ filterType, title = 'Thuê bao & Dịch vụ đang dùng' }) => {
   const db = useNexoStore((s) => s.db);
   const activeOrgId = useNexoStore((s) => s.activeOrgId);
-  const renewSubscription = useNexoStore((s) => s.renewSubscription);
   const changePlan = useNexoStore((s) => s.changeSubscriptionPlan);
   const toggleConsent = useNexoStore((s) => s.toggleAutoRenewalConsent);
   const cancelSub = useNexoStore((s) => s.requestCancelSubscription);
@@ -191,9 +190,12 @@ export const CustomerSubscriptionsPage: React.FC<{ filterType?: string; title?: 
                     <input type="checkbox" checked={s.autoRenewalConsent} onChange={() => toggleConsent(s.id)} className="accent-[#155EEF]" aria-label="Đồng ý tự động gia hạn" />
                   </td>
                   <td className="p-3 text-right whitespace-nowrap space-x-2">
-                    <button onClick={() => renewSubscription(s.id)} className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#155EEF] text-white rounded font-medium">
+                    <Link
+                      to={`/account/renewals?subscriptionId=${encodeURIComponent(s.id)}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#155EEF] text-white rounded font-medium hover:bg-[#2970FF]"
+                    >
                       <RefreshCw className="w-3 h-3" /> Gia hạn
-                    </button>
+                    </Link>
                     <button onClick={() => setUpgradeTargetId(s.id)} className="px-2.5 py-1 border border-[#E4E7EC] dark:border-slate-700 rounded">Nâng cấp</button>
                     {s.subStatus !== 'Cancelled' && (
                       <button onClick={() => cancelSub(s.id)} className="text-[#DC2626] hover:underline">Hủy</button>

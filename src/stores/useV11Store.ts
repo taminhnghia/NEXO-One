@@ -4,6 +4,13 @@ import { calculateRenewalExpiry, calculateRenewalQuote } from '../services/renew
 import { checkLeadDuplicate } from '../services/partnerMatchingService';
 import { appendLedgerEntryImmutable, releaseReservedBalance, reservePayoutBalance, settleReservedPayout } from '../services/partnerLedgerService';
 import { addDaysIso, genId, slugify } from '../utils/format';
+import {
+  recordCommissionAndLedgerEvent,
+  resolveCommissionRule,
+  resolveRenewalAttribution,
+} from '../services/unifiedCommissionService';
+import { validateWorkOrderTransition } from '../services/workOrderStateMachine';
+import { canMutateWorkOrder } from '../services/accessControlService';
 import type { BillingCycle, NexoDatabase, Order, Quotation, ServiceType } from '../types';
 import type {
   AgencyTeamMember,
@@ -78,6 +85,17 @@ export const v11Actions = {
         : Math.min(coupon.value, rawGross)
       : 0;
 
+    const now = new Date().toISOString();
+    // P0 Fix: Resolve renewal attribution strictly from CustomerOwnershipRecord & CommissionRule
+    // NEVER use hardcoded 8% or browser activePartnerReferralCode!
+    const attribution = resolveRenewalAttribution(
+      state.db,
+      sub.id,
+      sub.organizationId,
+      sub.serviceType,
+      now
+    );
+
     const quote = calculateRenewalQuote({
       monthlyUnitPrice: monthlyUnit,
       monthlySupplierCost: Math.round(monthlyUnit * 0.55),
@@ -85,10 +103,9 @@ export const v11Actions = {
       discountPct: params.discountPct,
       couponDiscount,
       vatRate: state.db.taxSettings.enabled ? state.db.taxSettings.defaultVatRate : 0,
-      commissionRatePct: 8,
+      commissionRatePct: attribution.ratePct,
     });
 
-    const now = new Date().toISOString();
     const nextExpiry = calculateRenewalExpiry(sub.endDate, now, params.months, 'extend_from_expiry', 7);
     const renewalOrder: RenewalOrder = {
       id: genId('RNW'),
@@ -131,31 +148,42 @@ export const v11Actions = {
           sRec.history.unshift({
             date: now,
             action: `Gia hạn ${params.cycleLabel} thành công (${renewalOrder.code})`,
-            detail: `Demo Payment · Lãi gộp ước tính nội bộ được ghi nhận`,
+            detail: `Demo Payment · ${attribution.reason}`,
             amount: quote.totalPayable,
           });
         }
-        // Record renewal commission on active partner if referral active
-        if (d.activePartnerReferralCode) {
-          const pp = d.v11.partnerProfiles.find((p) => p.referralCode === d.activePartnerReferralCode);
-          if (pp) {
-            pp.pendingBalance += quote.commissionAmount;
-            const res = appendLedgerEntryImmutable(d.v11.partnerLedger, {
-              id: genId('LED'),
-              transactionCode: `TX-RNW-${renewalOrder.code}`,
-              partnerId: pp.id,
-              sourceType: 'commission',
-              sourceId: renewalOrder.id,
-              entryType: 'commission_pending',
-              amount: quote.commissionAmount,
-              currency: 'VND',
-              reference: `Hoa hồng gia hạn ${renewalOrder.code}`,
-              idempotencyKey: `RNW_COM:${key}:${pp.id}`,
-              createdAt: now,
-              createdBy: 'Renewal Engine (Demo)',
-            });
-            d.v11.partnerLedger = res.entries;
-          }
+        // Record renewal commission strictly from contract ownership policy (NEVER browser referral cookie)
+        if (attribution.partnerId && attribution.ratePct > 0) {
+          recordCommissionAndLedgerEvent(d, {
+            partnerId: attribution.partnerId,
+            orderId: renewalOrder.id,
+            orderCode: renewalOrder.code,
+            subscriptionId: sub.id,
+            commissionType: 'recurring',
+            serviceType: sub.serviceType,
+            netRevenueExclTax: quote.netBeforeTax,
+            directCost: quote.supplierCost,
+            overrideRatePct: attribution.ratePct,
+            sourceEventId: renewalOrder.id,
+            idempotencyKey: `RNW_COM:${key}:${attribution.partnerId}`,
+            actor: 'Unified Renewal Commission Engine',
+          });
+        }
+        if (attribution.splitSecondary && attribution.splitSecondary.ratePct > 0) {
+          recordCommissionAndLedgerEvent(d, {
+            partnerId: attribution.splitSecondary.partnerId,
+            orderId: renewalOrder.id,
+            orderCode: renewalOrder.code,
+            subscriptionId: sub.id,
+            commissionType: 'recurring',
+            serviceType: sub.serviceType,
+            netRevenueExclTax: quote.netBeforeTax,
+            directCost: quote.supplierCost,
+            overrideRatePct: attribution.splitSecondary.ratePct,
+            sourceEventId: renewalOrder.id,
+            idempotencyKey: `RNW_COM_SPLIT:${key}:${attribution.splitSecondary.partnerId}`,
+            actor: 'Unified Renewal Commission Engine',
+          });
         }
       }
     });
@@ -193,11 +221,41 @@ export const v11Actions = {
         } else if (totalRec > 0) {
           ord.paymentStatus = 'partial';
         }
+        ord.paymentRecords = ord.paymentRecords || [];
+        ord.paymentRecords.unshift({
+          id: genId('PAYREC'),
+          amount: payAmt,
+          method: ord.paymentMethod,
+          reference: m.transactionRef,
+          recordedAt: now,
+          recordedBy: 'Installment Milestone (Demo)',
+          isDemo: true,
+        });
         ord.timeline.push({
           time: now,
           label: `Thanh toán đợt "${m.label}" (+${payAmt.toLocaleString('vi-VN')} ₫)`,
           actor: 'Demo Payment',
         });
+        if (ord.referralPartnerId && payAmt > 0) {
+          const primaryService = ord.items[0]?.serviceType || 'PROJECT';
+          const taxRatio = 1 + (ord.pricing.taxRate || 0) / 100;
+          const netPortion = Math.round(payAmt / taxRatio);
+          const rule = resolveCommissionRule(d, primaryService, now);
+          if (rule) {
+            recordCommissionAndLedgerEvent(d, {
+              partnerId: ord.referralPartnerId,
+              orderId: ord.id,
+              orderCode: ord.code,
+              commissionType: 'first_purchase',
+              serviceType: primaryService,
+              netRevenueExclTax: netPortion,
+              directCost: Math.round(netPortion * 0.55),
+              sourceEventId: m.id,
+              idempotencyKey: `MILESTONE_COM:${m.id}:${ord.referralPartnerId}`,
+              actor: 'Milestone Commission Engine',
+            });
+          }
+        }
       }
     });
     useNexoStore.getState().addToast({ type: 'success', title: 'Đã ghi nhận thanh toán Demo cho đợt thanh toán.' });
@@ -410,6 +468,11 @@ export const v11Actions = {
     mutateV11((d) => {
       const pRec = d.v11.partnerProfiles.find((x) => x.id === partnerProfileId)!;
       Object.assign(pRec, res.next);
+      const legacy = d.partners.find((x) => x.id === pRec.linkedPartnerId || x.referralCode === pRec.referralCode);
+      if (legacy) {
+        legacy.availableBalance = Math.max(0, legacy.availableBalance - Math.round(amount));
+        legacy.reservedBalance = (legacy.reservedBalance || 0) + Math.round(amount);
+      }
       d.payoutRequests = [
         {
           id: reqId,
@@ -452,6 +515,9 @@ export const v11Actions = {
       const r = d.payoutRequests.find((x) => x.id === payoutId);
       if (!r || r.payoutStatus !== 'pending') return;
       const pp = d.v11.partnerProfiles.find((x) => x.id === r.partnerId || x.linkedPartnerId === r.partnerId);
+      const legacy = pp
+        ? d.partners.find((x) => x.id === pp.linkedPartnerId || x.referralCode === pp.referralCode)
+        : d.partners.find((x) => x.id === r.partnerId);
       if (pp) {
         if (action === 'paid') {
           const settled = settleReservedPayout(pp, r.amount);
@@ -473,6 +539,15 @@ export const v11Actions = {
           createdAt: now,
           createdBy: 'Finance (Demo)',
         }).entries;
+      }
+      if (legacy) {
+        if (action === 'paid') {
+          legacy.reservedBalance = Math.max(0, (legacy.reservedBalance || 0) - r.amount);
+          legacy.paidBalance += r.amount;
+        } else {
+          legacy.reservedBalance = Math.max(0, (legacy.reservedBalance || 0) - r.amount);
+          legacy.availableBalance += r.amount;
+        }
       }
       r.payoutStatus = action;
       r.updatedAt = now;
@@ -562,7 +637,39 @@ export const v11Actions = {
     useNexoStore.getState().addToast({ type: 'success', title: 'Đã đăng Job lên Service Job Board.' });
   },
 
-  updateWorkOrderStatus(woId: string, nextStatus: WorkOrderStatus) {
+  updateWorkOrderStatus(woId: string, nextStatus: WorkOrderStatus): { ok: boolean; message: string } {
+    const state = useNexoStore.getState();
+    const target = state.db.v11.workOrders.find((w) => w.id === woId);
+    if (!target) {
+      state.addToast({ type: 'error', title: 'Không tìm thấy Work Order.' });
+      return { ok: false, message: 'Không tìm thấy Work Order.' };
+    }
+
+    const ctx = {
+      activeRole: state.activeRole,
+      activePartnerProfileId: state.db.v11.activePartnerProfileId,
+      activeOrgId: state.activeOrgId,
+    };
+    const permAction =
+      nextStatus === 'Payment Eligible' || nextStatus === 'Settled'
+        ? 'approve_payment'
+        : nextStatus === 'Accepted'
+        ? 'accept'
+        : 'status_change';
+    const perm = canMutateWorkOrder(target, ctx, permAction);
+    if (!perm.allowed) {
+      const msg = perm.reason || 'Không đủ quyền thay đổi trạng thái Work Order.';
+      state.addToast({ type: 'error', title: msg });
+      return { ok: false, message: msg };
+    }
+
+    const transition = validateWorkOrderTransition(target, nextStatus, state.activeRole);
+    if (!transition.ok) {
+      const msg = transition.reason || 'Chuyển trạng thái không hợp lệ.';
+      state.addToast({ type: 'error', title: msg });
+      return { ok: false, message: msg };
+    }
+
     const now = new Date().toISOString();
     mutateV11((d) => {
       const wo = d.v11.workOrders.find((w) => w.id === woId);
@@ -574,8 +681,7 @@ export const v11Actions = {
         wo.settlementLedgerKey = key;
         const pp = d.v11.partnerProfiles.find((p) => p.id === wo.partnerId);
         if (pp) {
-          pp.availableBalance += wo.agreedCost;
-          d.v11.partnerLedger = appendLedgerEntryImmutable(d.v11.partnerLedger, {
+          const addedRes = appendLedgerEntryImmutable(d.v11.partnerLedger, {
             id: genId('LED'),
             transactionCode: `TX-${wo.code}`,
             partnerId: pp.id,
@@ -588,15 +694,43 @@ export const v11Actions = {
             reference: `Thu nhập triển khai Work Order ${wo.code}`,
             idempotencyKey: key,
             createdAt: now,
-            createdBy: 'Project Manager (Demo)',
-          }).entries;
+            createdBy: state.activeRole,
+          });
+          d.v11.partnerLedger = addedRes.entries;
+          if (addedRes.added) {
+            pp.availableBalance += wo.agreedCost;
+          }
         }
       }
     });
-    useNexoStore.getState().addToast({ type: 'success', title: `Work Order → ${nextStatus}` });
+    state.addToast({ type: 'success', title: `Work Order ${target.code} → ${nextStatus}` });
+    return { ok: true, message: `Đã chuyển trạng thái sang ${nextStatus}.` };
   },
 
-  submitDeliverable(woId: string, title: string, previewUrl: string, note: string) {
+  submitDeliverable(woId: string, title: string, previewUrl: string, note: string): { ok: boolean; message: string } {
+    const state = useNexoStore.getState();
+    const target = state.db.v11.workOrders.find((w) => w.id === woId);
+    if (!target) {
+      state.addToast({ type: 'error', title: 'Không tìm thấy Work Order.' });
+      return { ok: false, message: 'Không tìm thấy Work Order.' };
+    }
+    const ctx = {
+      activeRole: state.activeRole,
+      activePartnerProfileId: state.db.v11.activePartnerProfileId,
+      activeOrgId: state.activeOrgId,
+    };
+    const perm = canMutateWorkOrder(target, ctx, 'submit_deliverable');
+    if (!perm.allowed) {
+      const msg = perm.reason || 'Không đủ quyền nộp sản phẩm bàn giao.';
+      state.addToast({ type: 'error', title: msg });
+      return { ok: false, message: msg };
+    }
+    const transition = validateWorkOrderTransition(target, 'Submitted', state.activeRole);
+    if (!transition.ok) {
+      const msg = transition.reason || 'Không thể nộp bàn giao ở trạng thái hiện tại.';
+      state.addToast({ type: 'error', title: msg });
+      return { ok: false, message: msg };
+    }
     const now = new Date().toISOString();
     mutateV11((d) => {
       const wo = d.v11.workOrders.find((w) => w.id === woId);
@@ -615,10 +749,35 @@ export const v11Actions = {
       wo.workOrderStatus = 'Submitted';
       wo.updatedAt = now;
     });
-    useNexoStore.getState().addToast({ type: 'success', title: 'Đã gửi sản phẩm bàn giao.' });
+    state.addToast({ type: 'success', title: 'Đã gửi sản phẩm bàn giao.' });
+    return { ok: true, message: 'Đã gửi bàn giao.' };
   },
 
-  reviewDeliverable(woId: string, deliverableId: string, level: 'internal' | 'customer', decision: 'approved' | 'revision_requested', feedback: string) {
+  reviewDeliverable(
+    woId: string,
+    deliverableId: string,
+    level: 'internal' | 'customer',
+    decision: 'approved' | 'revision_requested',
+    feedback: string
+  ): { ok: boolean; message: string } {
+    const state = useNexoStore.getState();
+    const target = state.db.v11.workOrders.find((w) => w.id === woId);
+    if (!target) {
+      state.addToast({ type: 'error', title: 'Không tìm thấy Work Order.' });
+      return { ok: false, message: 'Không tìm thấy Work Order.' };
+    }
+    const ctx = {
+      activeRole: state.activeRole,
+      activePartnerProfileId: state.db.v11.activePartnerProfileId,
+      activeOrgId: state.activeOrgId,
+    };
+    const perm = canMutateWorkOrder(target, ctx, level === 'internal' ? 'internal_review' : 'customer_review');
+    if (!perm.allowed) {
+      const msg = perm.reason || 'Không đủ quyền nghiệm thu.';
+      state.addToast({ type: 'error', title: msg });
+      return { ok: false, message: msg };
+    }
+
     const now = new Date().toISOString();
     mutateV11((d) => {
       const wo = d.v11.workOrders.find((w) => w.id === woId);
@@ -631,8 +790,10 @@ export const v11Actions = {
       if (decision === 'revision_requested') wo.workOrderStatus = 'Revision';
       else if (del.internalStatus === 'approved' && del.customerStatus === 'approved') wo.workOrderStatus = 'Approved';
       else if (del.internalStatus === 'approved') wo.workOrderStatus = 'Internal Review';
+      wo.updatedAt = now;
     });
-    useNexoStore.getState().addToast({ type: 'info', title: `Đã cập nhật nghiệm thu (${level}): ${decision}` });
+    state.addToast({ type: 'info', title: `Đã cập nhật nghiệm thu (${level}): ${decision}` });
+    return { ok: true, message: 'Đã cập nhật nghiệm thu.' };
   },
 
   // --- Suppliers, Purchase Orders & Project Costs ---

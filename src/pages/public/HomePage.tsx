@@ -38,6 +38,8 @@ export const HomePage: React.FC = () => {
 
   const [domainInput, setDomainInput] = useState('');
   const [domainExt, setDomainExt] = useState<string>('.com');
+  const [searchTab, setSearchTab] = useState<'domain' | 'website' | 'hosting' | 'marketplace' | 'software'>('domain');
+  const [universalQuery, setUniversalQuery] = useState('');
   const [billingView, setBillingView] = useState<'monthly' | 'quarterly' | 'annually' | 'project'>('monthly');
   const [ecoFilter, setEcoFilter] = useState<string>('ALL');
   const [openFaqId, setOpenFaqId] = useState<string | null>(db.faqs[0]?.id || null);
@@ -52,6 +54,23 @@ export const HomePage: React.FC = () => {
     navigate(`/domain-search?q=${encodeURIComponent(cleaned || 'doanhnghiep')}&ext=${encodeURIComponent(domainExt)}`);
   };
 
+  const handleUniversalSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = universalQuery.trim();
+    if (searchTab === 'domain') {
+      const cleaned = q.toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
+      navigate(`/domain-search?q=${encodeURIComponent(cleaned || 'doanhnghiep')}&ext=${encodeURIComponent(domainExt)}`);
+    } else if (searchTab === 'website') {
+      navigate(`/websites/templates${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+    } else if (searchTab === 'hosting') {
+      navigate('/hosting');
+    } else if (searchTab === 'marketplace') {
+      navigate('/marketplace/services');
+    } else {
+      navigate('/software');
+    }
+  };
+
   const handleAdvisorSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     navigate(`/ai-advisor?q=${encodeURIComponent(advisorPrompt.trim())}`);
@@ -59,13 +78,13 @@ export const HomePage: React.FC = () => {
 
   const quickActions = [
     { label: 'Mua tên miền', to: '/domain-search', icon: Globe },
-    { label: 'Thuê Hosting', to: '/services/domain-hosting', icon: Server },
-    { label: 'Tạo website', to: '/services/website-ecommerce', icon: Layout },
-    { label: 'Email doanh nghiệp', to: '/services/email-workspace', icon: Mail },
-    { label: 'Dùng thử ERP', to: '/services/erp-business-solutions', icon: Building2 },
-    { label: 'Thuê Marketing', to: '/services/digital-marketing', icon: TrendingUp },
-    { label: 'Tìm giải pháp AI', to: '/services/ai-automation', icon: Cpu },
-    { label: 'Tra cứu dịch vụ', to: '/services', icon: Search },
+    { label: 'Thuê Hosting', to: '/hosting', icon: Server },
+    { label: 'Cloud / VPS', to: '/cloud', icon: Layers },
+    { label: 'Email doanh nghiệp', to: '/email', icon: Mail },
+    { label: 'Kho mẫu Website', to: '/websites/templates', icon: Layout },
+    { label: 'Phần mềm & ERP', to: '/software', icon: Building2 },
+    { label: 'Digital Marketing', to: '/marketing/packages', icon: TrendingUp },
+    { label: 'Sàn dịch vụ', to: '/marketplace/services', icon: Package },
   ];
 
   const businessNeeds = [
@@ -98,34 +117,83 @@ export const HomePage: React.FC = () => {
               <div className="lg:col-span-6 flex flex-col justify-center">
                 {cms.announcementEnabled && (
                   <p className="text-xs font-medium text-[#155EEF] mb-4">
-                    NEXO ONE V1.0 · {cms.tagline}
+                    NEXO ONE V1.2.1 · {cms.tagline}
                   </p>
                 )}
                 <h1 className="text-[clamp(2.15rem,4vw,3.5rem)] leading-[1.12] font-bold tracking-tight text-[#081B33] text-balance">
-                  {heroTitle}
+                  {locale === 'vi' ? 'Công nghệ cho mọi bước phát triển.' : heroTitle}
                 </h1>
                 <p className="mt-5 text-base sm:text-lg text-[#344054] leading-relaxed max-w-xl">
                   {heroSubtitle}
                 </p>
-                <div className="mt-8 flex flex-wrap items-center gap-3">
+
+                {/* Universal Commercial Search */}
+                <form onSubmit={handleUniversalSearch} className="mt-6 bg-[#F7F9FC] border border-[#E4E7EC] rounded-lg p-2.5 max-w-xl">
+                  <div className="flex flex-wrap gap-1 mb-2">
+                    {([
+                      ['domain', 'Tên miền'],
+                      ['website', 'Website'],
+                      ['hosting', 'Hosting'],
+                      ['marketplace', 'Marketplace'],
+                      ['software', 'Phần mềm'],
+                    ] as const).map(([keyId, lbl]) => (
+                      <button
+                        key={keyId}
+                        type="button"
+                        onClick={() => setSearchTab(keyId)}
+                        className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors ${
+                          searchTab === keyId ? 'bg-[#081B33] text-white' : 'text-[#475467] hover:text-[#081B33]'
+                        }`}
+                      >
+                        {lbl}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      value={universalQuery}
+                      onChange={(e) => setUniversalQuery(e.target.value)}
+                      placeholder={
+                        searchTab === 'domain'
+                          ? 'Nhập tên miền cần kiểm tra (VD: tencongty)...'
+                          : searchTab === 'website'
+                          ? 'Tìm mẫu website (VD: cà phê, spa, nội thất)...'
+                          : searchTab === 'hosting'
+                          ? 'Tìm gói Hosting NVMe / WordPress...'
+                          : searchTab === 'marketplace'
+                          ? 'Tìm dịch vụ thiết kế, SEO, automation...'
+                          : 'Tìm giải pháp ERP, CRM, SaaS...'
+                      }
+                      className="flex-1 min-w-0 px-3 py-2 text-xs text-[#101828] bg-white border border-[#D0D5DD] rounded-md outline-none focus:border-[#155EEF]"
+                    />
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md whitespace-nowrap shrink-0"
+                    >
+                      <Search className="w-3.5 h-3.5" /> Khám phá
+                    </button>
+                  </div>
+                </form>
+
+                <div className="mt-5 flex flex-wrap items-center gap-3">
                   <Link
-                    to="/services"
-                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md transition-colors whitespace-nowrap"
+                    to="/domains/pricing"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md transition-colors whitespace-nowrap"
                   >
-                    {locale === 'vi' ? cms.heroPrimaryCta : dict.hero.ctaPrimary}
+                    Bảng giá tên miền
                     <ArrowRight className="w-4 h-4" />
                   </Link>
                   <Link
-                    to="/solution-builder"
-                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-[#081B33] bg-[#F7F9FC] hover:bg-[#EFF5FF] border border-[#E4E7EC] rounded-md transition-colors whitespace-nowrap"
+                    to="/websites/builder"
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-[#081B33] bg-[#F7F9FC] hover:bg-[#EFF5FF] border border-[#E4E7EC] rounded-md transition-colors whitespace-nowrap"
                   >
-                    {locale === 'vi' ? cms.heroSecondaryCta : dict.hero.ctaSecondary}
+                    Tạo Website (12 bước)
                   </Link>
                   <Link
-                    to="/ai-advisor"
-                    className="inline-flex items-center gap-1.5 px-3 py-3 text-sm font-semibold text-[#155EEF] hover:underline whitespace-nowrap"
+                    to="/marketplace/services"
+                    className="inline-flex items-center gap-1.5 px-3 py-2.5 text-sm font-semibold text-[#155EEF] hover:underline whitespace-nowrap"
                   >
-                    {locale === 'vi' ? cms.heroTertiaryCta : dict.hero.ctaTertiary}
+                    Sàn dịch vụ Marketplace
                   </Link>
                 </div>
                 <div className="mt-8 pt-6 border-t border-[#E4E7EC] flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[#667085]">
@@ -249,17 +317,22 @@ export const HomePage: React.FC = () => {
                   </button>
                 </form>
               </div>
-              <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-xs font-mono text-slate-300">
-                {DOMAIN_EXTENSIONS.map((ext) => (
-                  <button
-                    key={ext}
-                    type="button"
-                    onClick={() => setDomainExt(ext)}
-                    className={`hover:text-white ${domainExt === ext ? 'text-[#00B8A9] font-semibold underline underline-offset-4' : ''}`}
-                  >
-                    {ext}
-                  </button>
-                ))}
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs font-mono text-slate-300">
+                  {db.v12.domainExtensions.filter((e) => e.status === 'active').slice(0, 6).map((ext) => (
+                    <button
+                      key={ext.id}
+                      type="button"
+                      onClick={() => setDomainExt(ext.extension)}
+                      className={`hover:text-white tabular-nums ${domainExt === ext.extension ? 'text-[#00B8A9] font-semibold underline underline-offset-4' : ''}`}
+                    >
+                      {ext.extension} {formatMoney(ext.registrationPrice, currency, db.currencies)}
+                    </button>
+                  ))}
+                </div>
+                <Link to="/domains/pricing" className="text-xs font-semibold text-[#00B8A9] hover:underline whitespace-nowrap">
+                  Xem toàn bộ bảng giá tên miền →
+                </Link>
               </div>
             </div>
           </section>
@@ -590,36 +663,111 @@ export const HomePage: React.FC = () => {
 
       case 'marketplace':
         return (
-          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16">
-            <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
-              <div>
-                <h2 className="text-2xl font-bold text-[#101828] tracking-tight">{dict.sections.marketplace}</h2>
-                <p className="text-sm text-[#667085] mt-1">Template, biểu mẫu Excel, workflow n8n & thư viện AI Prompt tải xuống ngay (Demo).</p>
-              </div>
-              <Link to="/marketplace" className="text-sm font-semibold text-[#155EEF] hover:underline inline-flex items-center gap-1">
-                Vào Marketplace <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {marketplaceItems.map((item) => (
-                <Link
-                  key={item.id}
-                  to={`/marketplace/${item.slug}`}
-                  className="bg-white border border-[#E4E7EC] rounded-lg p-5 hover:border-[#155EEF] transition-colors flex flex-col justify-between"
-                >
-                  <div>
-                    <p className="text-xs text-[#667085]">{item.subcategory} · {item.digitalMeta?.fileFormat}</p>
-                    <h3 className="text-base font-semibold text-[#101828] mt-2">{item.name}</h3>
-                    <p className="text-xs text-[#667085] mt-1.5 line-clamp-2">{item.shortDescription}</p>
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-[#E4E7EC] flex items-center justify-between">
-                    <span className="text-sm font-bold font-mono tabular-nums text-[#155EEF]">
-                      {formatMoney(item.basePrice, currency, db.currencies)}
-                    </span>
-                    <span className="text-xs font-medium text-[#344054]">Chi tiết →</span>
-                  </div>
+          <section key={key} className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-16 space-y-14">
+            {/* Website Templates Showcase */}
+            <div>
+              <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+                <div>
+                  <h2 className="text-2xl font-bold text-[#101828] tracking-tight">Kho mẫu Website dựng sẵn</h2>
+                  <p className="text-sm text-[#667085] mt-1">
+                    {db.v12.websiteTemplates.filter((t) => t.status === 'active').length} mẫu chuyên ngành có Live Preview tương tác và Website Configurator 12 bước.
+                  </p>
+                </div>
+                <Link to="/websites/templates" className="text-sm font-semibold text-[#155EEF] hover:underline inline-flex items-center gap-1">
+                  Xem tất cả mẫu <ArrowRight className="w-4 h-4" />
                 </Link>
-              ))}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {db.v12.websiteTemplates.filter((t) => t.status === 'active').slice(0, 4).map((tpl) => (
+                  <div key={tpl.id} className="bg-white border border-[#E4E7EC] rounded-lg p-5 flex flex-col justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-mono text-[#667085]">{tpl.templateCode} · {tpl.industryName}</p>
+                      <h3 className="text-sm font-bold text-[#081B33] mt-1.5">{tpl.name}</h3>
+                      <p className="text-xs text-[#667085] mt-1 line-clamp-2">{tpl.tagline}</p>
+                    </div>
+                    <div className="pt-3 border-t border-[#E4E7EC] flex items-center justify-between text-xs">
+                      <span className="font-mono font-bold tabular-nums text-[#155EEF]">{formatMoney(tpl.implementationPrice, currency, db.currencies)}</span>
+                      <div className="flex gap-2">
+                        <Link to={`/websites/preview/${tpl.slug}`} className="font-semibold text-[#344054] hover:text-[#155EEF]">Preview</Link>
+                        <Link to={`/websites/templates/${tpl.slug}`} className="font-semibold text-[#155EEF]">Chọn →</Link>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Approved Multi-Vendor Marketplace Highlight */}
+            <div>
+              <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+                <div>
+                  <h2 className="text-2xl font-bold text-[#101828] tracking-tight">Sàn dịch vụ Multi-Vendor Marketplace</h2>
+                  <p className="text-sm text-[#667085] mt-1">
+                    Dịch vụ từ Freelancer &amp; Agency đã qua phê duyệt Admin. Tách bạch rõ GMV, phí sàn và thực nhận nhà bán.
+                  </p>
+                </div>
+                <Link to="/marketplace/services" className="text-sm font-semibold text-[#155EEF] hover:underline inline-flex items-center gap-1">
+                  Vào Sàn dịch vụ <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {db.v12.marketplaceListings.filter((l) => l.listingStatus === 'Published').slice(0, 6).map((item) => {
+                  const minPrice = item.packages.length ? Math.min(...item.packages.map((p) => p.price)) : 0;
+                  return (
+                    <Link
+                      key={item.id}
+                      to={`/marketplace/services/${item.slug}`}
+                      className="bg-white border border-[#E4E7EC] rounded-lg p-5 hover:border-[#155EEF] transition-colors flex flex-col justify-between"
+                    >
+                      <div>
+                        <p className="text-xs text-[#667085]">{item.category} · {item.sellerName}</p>
+                        <h3 className="text-base font-semibold text-[#101828] mt-2">{item.title}</h3>
+                        <p className="text-xs text-[#667085] mt-1.5 line-clamp-2">{item.shortDescription}</p>
+                      </div>
+                      <div className="mt-4 pt-3 border-t border-[#E4E7EC] flex items-center justify-between">
+                        <span className="text-sm font-bold font-mono tabular-nums text-[#155EEF]">
+                          Từ {formatMoney(minPrice, currency, db.currencies)}
+                        </span>
+                        <span className="text-xs font-medium text-[#344054]">Xem gói →</span>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Digital Marketplace Assets */}
+            <div>
+              <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
+                <div>
+                  <h2 className="text-xl font-bold text-[#101828] tracking-tight">{dict.sections.marketplace}</h2>
+                  <p className="text-sm text-[#667085] mt-1">Template, biểu mẫu Excel, workflow n8n &amp; thư viện AI Prompt tải xuống ngay (Demo).</p>
+                </div>
+                <Link to="/marketplace" className="text-sm font-semibold text-[#155EEF] hover:underline inline-flex items-center gap-1">
+                  Xem tài nguyên số <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {marketplaceItems.slice(0, 3).map((item) => (
+                  <Link
+                    key={item.id}
+                    to={`/marketplace/${item.slug}`}
+                    className="bg-white border border-[#E4E7EC] rounded-lg p-5 hover:border-[#155EEF] transition-colors flex flex-col justify-between"
+                  >
+                    <div>
+                      <p className="text-xs text-[#667085]">{item.subcategory} · {item.digitalMeta?.fileFormat}</p>
+                      <h3 className="text-base font-semibold text-[#101828] mt-2">{item.name}</h3>
+                      <p className="text-xs text-[#667085] mt-1.5 line-clamp-2">{item.shortDescription}</p>
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-[#E4E7EC] flex items-center justify-between">
+                      <span className="text-sm font-bold font-mono tabular-nums text-[#155EEF]">
+                        {formatMoney(item.basePrice, currency, db.currencies)}
+                      </span>
+                      <span className="text-xs font-medium text-[#344054]">Chi tiết →</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
             </div>
           </section>
         );

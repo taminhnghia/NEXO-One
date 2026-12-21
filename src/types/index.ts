@@ -346,6 +346,28 @@ export interface Order extends BaseEntity {
   sellerName?: string;
   parentOrderId?: string;
   childOrderIds?: string[];
+  paymentRecords?: {
+    id: string;
+    amount: number;
+    method: Order['paymentMethod'];
+    reference: string;
+    recordedAt: string;
+    recordedBy: string;
+    isDemo: boolean;
+  }[];
+  adjustments?: {
+    id: string;
+    type: 'price_adjustment' | 'partial_refund' | 'coupon_adjustment' | 'tax_adjustment' | 'status_revision';
+    field: string;
+    previousValue: string | number;
+    newValue: string | number;
+    deltaAmount: number;
+    reason: string;
+    actor: string;
+    actorRole: RoleKey;
+    createdAt: string;
+    status: 'approved' | 'pending_approval';
+  }[];
   timeline: { time: string; label: string; actor: string }[];
 }
 

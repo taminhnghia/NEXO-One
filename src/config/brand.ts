@@ -1,7 +1,7 @@
 export const BRAND = {
   name: 'NEXO ONE',
   code: 'NXO',
-  version: 'V1.2',
+  version: 'V1.2.1',
   repoName: 'NEXO-One',
   taglineVi: 'Một nền tảng. Mọi giải pháp.',
   taglineEn: 'One Platform. Every Solution.',

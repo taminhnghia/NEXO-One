@@ -18,28 +18,20 @@ import {
   Zap,
 } from 'lucide-react';
 import { DOMAIN_EXTENSIONS } from '../../utils/validators';
-import { formatMoney, genId } from '../../utils/format';
+import { formatMoney } from '../../utils/format';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { v11Actions } from '../../stores/useV11Store';
+import { v12Actions } from '../../stores/useV12Store';
 import {
   checkDomainLive,
   normalizeDomainInput,
   type DomainLookupResult,
 } from '../../services/domainLookupService';
-
-const EXT_PRICES: Record<string, number> = {
-  '.com': 290000,
-  '.vn': 610000,
-  '.com.vn': 530000,
-  '.net': 330000,
-  '.org': 310000,
-  '.asia': 340000,
-  '.app': 450000,
-  '.io': 1140000,
-  '.ai': 1940000,
-  '.store': 290000,
-  '.tech': 260000,
-};
+import {
+  buildDomainCartItem,
+  classifyHonestDomainStatus,
+  getDomainExtensionMaster,
+} from '../../services/domainPricingService';
 
 type FilterTab = 'all' | 'available' | 'registered' | 'unknown';
 
@@ -68,18 +60,19 @@ function statusMeta(row: DomainRow) {
       spin: true,
     };
   }
-  switch (row.result.status) {
-    case 'available':
+  const honest = classifyHonestDomainStatus(row.result);
+  switch (honest.status) {
+    case 'no_rdap_record':
       return {
-        label: 'Có thể đăng ký',
+        label: honest.label,
         colorClass: 'text-[#027A48]',
         borderClass: 'border-[#A6F4C5]',
         icon: CheckCircle2,
         spin: false,
       };
-    case 'likely_available':
+    case 'dns_detected':
       return {
-        label: 'Chưa thấy bản ghi DNS',
+        label: honest.label,
         colorClass: 'text-[#0F766E]',
         borderClass: 'border-[#99F6E4]',
         icon: ShieldCheck,
@@ -87,7 +80,7 @@ function statusMeta(row: DomainRow) {
       };
     case 'registered':
       return {
-        label: 'Đã đăng ký',
+        label: honest.label,
         colorClass: 'text-[#B42318]',
         borderClass: 'border-[#FECDCA]',
         icon: XCircle,
@@ -95,7 +88,7 @@ function statusMeta(row: DomainRow) {
       };
     default:
       return {
-        label: 'Chưa thể kiểm tra',
+        label: honest.label,
         colorClass: 'text-[#B54708]',
         borderClass: 'border-[#FEDF89]',
         icon: AlertCircle,
@@ -121,10 +114,16 @@ export const DomainSearchPage: React.FC = () => {
   const [inputError, setInputError] = useState<string | null>(null);
   const runIdRef = useRef(0);
 
+  const db = useNexoStore((s) => s.db);
   const currency = useNexoStore((s) => s.currency);
   const currencies = useNexoStore((s) => s.db.currencies);
   const addToCart = useNexoStore((s) => s.addToCart);
   const navigate = useNavigate();
+
+  const resolveExtPrice = useCallback(
+    (ext: string) => getDomainExtensionMaster(db.v12.domainExtensions, ext)?.registrationPrice ?? 0,
+    [db.v12.domainExtensions]
+  );
 
   const runLiveSearch = useCallback(async (rawQuery: string, options?: { fresh?: boolean }) => {
     const parsed = normalizeDomainInput(rawQuery);
@@ -133,6 +132,7 @@ export const DomainSearchPage: React.FC = () => {
       return;
     }
     setInputError(null);
+    v12Actions.addDomainSearchHistory(rawQuery);
 
     const runId = ++runIdRef.current;
     const base = parsed.baseLabel || 'doanhnghiep';
@@ -148,7 +148,7 @@ export const DomainSearchPage: React.FC = () => {
       targets.push({
         domain: parsed.exactCustomDomain,
         ext: customExt,
-        price: EXT_PRICES[customExt] || 390000,
+        price: resolveExtPrice(customExt),
         loading: true,
       });
     }
@@ -159,7 +159,7 @@ export const DomainSearchPage: React.FC = () => {
       targets.push({
         domain,
         ext,
-        price: EXT_PRICES[ext] || 300000,
+        price: resolveExtPrice(ext),
         loading: true,
       });
     }
@@ -219,25 +219,15 @@ export const DomainSearchPage: React.FC = () => {
     );
   };
 
-  const handleAdd = (domain: string, ext: string, price: number, isLikely: boolean) => {
-    addToCart({
-      id: genId('CI'),
-      productId: 'PRD-001',
-      productCode: 'NXO-DOM-001',
-      productName: `Tên miền ${domain}${isLikely ? ' (cần xác nhận)' : ''}`,
-      serviceType: 'DOMAIN',
-      planName: 'Đăng ký 1 năm',
-      billingCycle: 'annually',
-      quantity: 1,
-      selectedConfig: { domain, extension: ext, years: 1 },
-      selectedAddonIds: [],
-      selectedAddons: [],
-      unitPrice: price,
-      setupFee: 0,
-      recurringUnitPrice: price,
-      renewalPrice: price + 30000,
-      requiresQuote: false,
+  const handleAdd = (domain: string, ext: string, _price: number, lookupStatus: string) => {
+    const built = buildDomainCartItem(db, {
+      domain,
+      extension: ext,
+      years: 1,
+      actionType: 'register',
+      lookupStatus,
     });
+    addToCart(built.item);
     navigate('/cart');
   };
 
@@ -454,9 +444,16 @@ export const DomainSearchPage: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-3 shrink-0">
                     <div className="text-left md:text-right mr-1">
                       <p className="text-sm font-bold font-mono tabular-nums text-[#101828]">
-                        {formatMoney(r.price, currency, currencies)}
+                        {r.price > 0 ? formatMoney(r.price, currency, currencies) : 'Báo giá'}
                       </p>
-                      <p className="text-[11px] text-[#667085]">/ năm (tham khảo)</p>
+                      <p className="text-[11px] text-[#667085]">
+                        {(() => {
+                          const extM = getDomainExtensionMaster(db.v12.domainExtensions, r.ext);
+                          return extM
+                            ? `Gia hạn: ${formatMoney(extM.renewalPrice, currency, currencies)}/năm`
+                            : 'Chưa có bảng giá niêm yết';
+                        })()}
+                      </p>
                     </div>
 
                     {r.loading ? (
@@ -473,31 +470,39 @@ export const DomainSearchPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
+                            const built = buildDomainCartItem(db, {
+                              domain: r.domain,
+                              extension: r.ext,
+                              years: 1,
+                              actionType: 'register',
+                              lookupStatus: r.result?.status || 'unknown',
+                            });
                             const reg = v11Actions.createQuickRegistration({
-                              productId: 'PRD-001',
-                              productCode: 'NXO-DOM-001',
-                              productName: `Tên miền ${r.domain}`,
+                              productId: built.item.productId,
+                              productCode: built.item.productCode,
+                              productName: built.item.productName,
                               serviceType: 'DOMAIN',
-                              planName: 'Đăng ký 1 năm',
+                              planId: built.item.planId,
+                              planName: built.item.planName,
                               billingCycle: 'annually',
                               quantity: 1,
-                              selectedConfig: { domain: r.domain, extension: r.ext, years: 1 },
-                              unitPrice: r.price,
+                              selectedConfig: built.item.selectedConfig,
+                              unitPrice: built.item.unitPrice,
                               setupFee: 0,
-                              renewalPrice: r.price + 30000,
-                              requiresQuote: false,
+                              renewalPrice: built.item.renewalPrice,
+                              requiresQuote: built.isQuotedOnly,
                             });
                             navigate(`/quick-register/${reg.id}`);
                           }}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md whitespace-nowrap"
                         >
                           <Zap className="w-3.5 h-3.5" />
-                          Đăng ký 1 chạm
+                          {r.price > 0 ? 'Đăng ký 1 chạm' : 'Yêu cầu báo giá'}
                         </button>
                         <button
                           type="button"
                           onClick={() =>
-                            handleAdd(r.domain, r.ext, r.price, r.result?.status === 'likely_available')
+                            handleAdd(r.domain, r.ext, r.price, r.result?.status || 'unknown')
                           }
                           title="Thêm vào giỏ hàng"
                           className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-semibold text-[#081B33] bg-white border border-[#D0D5DD] hover:bg-[#F9FAFB] rounded-md whitespace-nowrap"

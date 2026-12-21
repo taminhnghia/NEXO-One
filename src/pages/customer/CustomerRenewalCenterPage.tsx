@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { RefreshCw, AlertTriangle, CheckCircle2, CalendarClock } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { v11Actions } from '../../stores/useV11Store';
 import { RENEWAL_CYCLES, calculateRenewalQuote, getRenewalReminderMilestone } from '../../services/renewalService';
+import { resolveRenewalAttribution } from '../../services/unifiedCommissionService';
 import { daysUntil, formatDate, formatMoney } from '../../utils/format';
 import { StatusText } from '../../components/common/StatusText';
 
@@ -21,13 +23,33 @@ export const CustomerRenewalCenterPage: React.FC = () => {
     [db.v11.renewalOrders, activeOrgId]
   );
 
-  const [selectedSubId, setSelectedSubId] = useState(subs[0]?.id || '');
+  const [searchParams] = useSearchParams();
+  const paramSubId = searchParams.get('subscriptionId') || searchParams.get('subId') || '';
+
+  const [selectedSubId, setSelectedSubId] = useState(paramSubId || subs[0]?.id || '');
   const [cycleKey, setCycleKey] = useState('annually');
   const [couponCode, setCouponCode] = useState('');
   const [simOutcome, setSimOutcome] = useState<'paid' | 'failed'>('paid');
 
+  useEffect(() => {
+    if (paramSubId && subs.some((s) => s.id === paramSubId)) {
+      setSelectedSubId(paramSubId);
+    }
+  }, [paramSubId, subs]);
+
   const selectedSub = subs.find((s) => s.id === selectedSubId) || subs[0];
   const cycle = RENEWAL_CYCLES.find((c) => c.key === cycleKey) || RENEWAL_CYCLES[3];
+
+  const attribution = useMemo(() => {
+    if (!selectedSub) return null;
+    return resolveRenewalAttribution(
+      db,
+      selectedSub.id,
+      selectedSub.organizationId,
+      selectedSub.serviceType,
+      new Date().toISOString()
+    );
+  }, [db, selectedSub]);
 
   const preview = useMemo(() => {
     if (!selectedSub) return null;
@@ -53,9 +75,9 @@ export const CustomerRenewalCenterPage: React.FC = () => {
       discountPct: cycle.discountPct,
       couponDiscount,
       vatRate: db.taxSettings.enabled ? db.taxSettings.defaultVatRate : 0,
-      commissionRatePct: 8,
+      commissionRatePct: attribution?.ratePct ?? 0,
     });
-  }, [selectedSub, cycle, couponCode, db.coupons, db.taxSettings]);
+  }, [selectedSub, cycle, couponCode, db.coupons, db.taxSettings, attribution]);
 
   const reminderItems = useMemo(
     () =>
@@ -165,10 +187,15 @@ export const CustomerRenewalCenterPage: React.FC = () => {
                   <span>Tổng thanh toán</span>
                   <span className="font-mono tabular-nums text-[#155EEF]">{formatMoney(preview.totalPayable)}</span>
                 </div>
-                {showInternal && (
-                  <div className="flex justify-between text-[11px] text-[#667085] pt-1">
-                    <span>[Nội bộ] Giá vốn NCC: {formatMoney(preview.supplierCost)}</span>
-                    <span>Lãi gộp: {formatMoney(preview.grossProfit)}</span>
+                {showInternal && attribution && (
+                  <div className="space-y-1 pt-2 border-t border-dashed border-[#E4E7EC] dark:border-slate-700 text-[11px] text-[#667085]">
+                    <div className="flex justify-between">
+                      <span>[Nội bộ] Giá vốn NCC: {formatMoney(preview.supplierCost)}</span>
+                      <span>Lãi gộp: {formatMoney(preview.grossProfit)}</span>
+                    </div>
+                    <p>
+                      [Chính sách hoa hồng gia hạn] Tỷ lệ: <strong className="font-mono">{attribution.ratePct}%</strong> · {attribution.reason}
+                    </p>
                   </div>
                 )}
               </div>

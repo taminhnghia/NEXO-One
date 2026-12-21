@@ -35,8 +35,12 @@ import type {
   TicketStatus,
 } from '../types';
 import { addDaysIso, addMonthsIso, genId } from '../utils/format';
-import { calculateCommission } from '../utils/pricing';
 import { canTransitionOrder } from '../utils/validators';
+import {
+  applyRefundToOrderCommissions,
+  approveCommissionUnified,
+  recordCommissionAndLedgerEvent,
+} from '../services/unifiedCommissionService';
 
 export interface ToastItem {
   id: string;
@@ -170,6 +174,8 @@ interface NexoStore {
       taxRate?: number;
       adBudgetSeparated?: number;
       reviewNote?: string;
+      adjustmentMode?: boolean;
+      paymentReference?: string;
     }
   ) => { ok: boolean; message: string };
 
@@ -424,9 +430,16 @@ export const useNexoStore = create<NexoStore>((set, get) => {
           c.productId === item.productId &&
           c.planId === item.planId &&
           c.billingCycle === item.billingCycle &&
+          (c.sellerId || '') === (item.sellerId || '') &&
+          (c.marketplaceListingId || '') === (item.marketplaceListingId || '') &&
+          (c.packageTier || '') === (item.packageTier || '') &&
+          (c.configHash || '') === (item.configHash || '') &&
+          String(c.selectedConfig?.domain || '') === String(item.selectedConfig?.domain || '') &&
           JSON.stringify(c.selectedConfig) === JSON.stringify(item.selectedConfig)
       );
-      if (matchIdx >= 0) {
+      if (matchIdx >= 0 && !item.selectedConfig?.domain && !item.configHash) {
+        cart[matchIdx] = { ...cart[matchIdx], quantity: cart[matchIdx].quantity + item.quantity };
+      } else if (matchIdx >= 0 && item.serviceType !== 'DOMAIN') {
         cart[matchIdx] = { ...cart[matchIdx], quantity: cart[matchIdx].quantity + item.quantity };
       } else {
         cart.push(item);
@@ -528,6 +541,21 @@ export const useNexoStore = create<NexoStore>((set, get) => {
         orderStatus,
         referralPartnerId: refPartner?.id,
         referralCode: refPartner?.referralCode,
+        paymentRecords:
+          outcome === 'success'
+            ? [
+                {
+                  id: genId('PAYREC'),
+                  amount: params.pricing.totalFirstPayment,
+                  method: params.paymentMethod,
+                  reference: `DEMO-TX-${orderCode}`,
+                  recordedAt: now,
+                  recordedBy: 'Demo Payment Provider',
+                  isDemo: true,
+                },
+              ]
+            : [],
+        adjustments: [],
         timeline: [
           { time: now, label: 'Tạo đơn hàng (Demo Mode)', actor: params.fullName },
           {
@@ -666,36 +694,28 @@ export const useNexoStore = create<NexoStore>((set, get) => {
             }
           }
 
-          // Commission creation (idempotent via ruleKey)
+          // Unified Commission Engine (idempotent, rule-based from CommissionRule + immutable ledger)
           if (refPartner) {
-            const ruleKey = `${order.id}:${refPartner.id}:first_purchase`;
-            if (!d.commissions.some((c) => c.ruleKey === ruleKey)) {
-              const baseAmt = params.pricing.subtotalFirstPayment + params.pricing.setupFeesTotal - params.pricing.discountAmount;
-              const comAmt = calculateCommission(baseAmt, refPartner.commissionRate);
-              const commission: Commission = {
-                id: genId('COM'),
-                code: `COM-${3001 + d.commissions.length}`,
-                partnerId: refPartner.id,
-                partnerName: refPartner.name,
-                orderId: order.id,
-                orderCode: order.code,
-                orderAmount: baseAmt,
-                rate: refPartner.commissionRate,
-                commissionAmount: comAmt,
-                commissionType: 'first_purchase',
-                commissionStatus: 'Pending',
-                ruleKey,
-                status: 'active',
-                createdAt: now,
-                updatedAt: now,
-                isDemo: true,
-              };
-              d.commissions = [commission, ...d.commissions];
+            const baseAmt = params.pricing.subtotalFirstPayment + params.pricing.setupFeesTotal - params.pricing.discountAmount;
+            const totalCost = orderItems.reduce((s, it) => s + (it.costPrice || 0) * it.quantity, 0);
+            const primaryServiceType = orderItems[0]?.serviceType || 'SAAS';
+            const resCom = recordCommissionAndLedgerEvent(d, {
+              partnerId: refPartner.id,
+              orderId: order.id,
+              orderCode: order.code,
+              commissionType: 'first_purchase',
+              serviceType: primaryServiceType,
+              netRevenueExclTax: baseAmt,
+              directCost: totalCost,
+              adBudgetExcluded: params.pricing.adBudgetSeparated,
+              sourceEventId: order.id,
+              idempotencyKey: `${order.id}:${refPartner.id}:first_purchase`,
+              actor: 'Unified Commission Engine (Demo)',
+            });
+            // Keep compatibility fallback only if no CommissionRule existed for category
+            if (!resCom.added && !d.v11.commissionRules.some((r) => r.active)) {
               const pRec = d.partners.find((p) => p.id === refPartner.id);
-              if (pRec) {
-                pRec.totalReferrals += 1;
-                pRec.pendingBalance += comAmt;
-              }
+              if (pRec) pRec.totalReferrals += 1;
             }
           }
 
@@ -735,68 +755,34 @@ export const useNexoStore = create<NexoStore>((set, get) => {
       if (!canTransitionOrder(target.orderStatus, nextStatus)) {
         return { ok: false, message: `Không thể chuyển từ "${target.orderStatus}" sang "${nextStatus}".` };
       }
+      const actor = ROLE_DEFINITIONS[get().activeRole].label;
       updateDb((d) => {
         const o = d.orders.find((x) => x.id === orderId);
         if (!o) return;
         o.orderStatus = nextStatus;
+        const nowIso = new Date().toISOString();
         if (nextStatus === 'refunded') {
           o.paymentStatus = 'refunded';
-          const nowIso = new Date().toISOString();
-          // Reverse any commissions tied to this order & reconcile partner balances + immutable ledger
-          d.commissions.forEach((c) => {
-            if (c.orderId === o.id && c.commissionStatus !== 'Reversed') {
-              const prevStatus = c.commissionStatus;
-              c.commissionStatus = 'Reversed';
-              c.updatedAt = nowIso;
-              const p = d.partners.find((pt) => pt.id === c.partnerId);
-              if (p) {
-                if (prevStatus === 'Pending') {
-                  p.pendingBalance = Math.max(0, p.pendingBalance - c.commissionAmount);
-                } else if (prevStatus === 'Approved' || prevStatus === 'Available') {
-                  p.availableBalance = Math.max(0, p.availableBalance - c.commissionAmount);
-                }
-                p.reversedBalance = (p.reversedBalance || 0) + c.commissionAmount;
-              }
-              const pp = d.v11.partnerProfiles.find((pt) => pt.linkedPartnerId === c.partnerId || pt.id === c.partnerId);
-              if (pp) {
-                if (prevStatus === 'Pending') {
-                  pp.pendingBalance = Math.max(0, pp.pendingBalance - c.commissionAmount);
-                } else if (prevStatus === 'Approved' || prevStatus === 'Available') {
-                  pp.availableBalance = Math.max(0, pp.availableBalance - c.commissionAmount);
-                } else if (prevStatus === 'Paid') {
-                  pp.adjustmentBalance -= c.commissionAmount;
-                }
-                pp.reversedBalance += c.commissionAmount;
-              }
-              const key = `COM_REV:${c.id}:${o.id}`;
-              if (!d.v11.partnerLedger.some((e) => e.idempotencyKey === key)) {
-                d.v11.partnerLedger = [
-                  {
-                    id: genId('LED'),
-                    transactionCode: `TX-REV-${c.code}`,
-                    partnerId: pp?.id || c.partnerId,
-                    sourceType: 'refund',
-                    sourceId: o.id,
-                    orderId: o.id,
-                    commissionId: c.id,
-                    entryType: prevStatus === 'Paid' ? 'clawback' : 'commission_reversed',
-                    amount: -c.commissionAmount,
-                    currency: 'VND',
-                    reference: `Đảo hoa hồng do hoàn tiền đơn ${o.code}`,
-                    idempotencyKey: key,
-                    createdAt: nowIso,
-                    createdBy: ROLE_DEFINITIONS[get().activeRole].label,
-                  },
-                  ...d.v11.partnerLedger,
-                ];
-              }
-            }
-          });
+          const orderBase = Math.max(0, o.pricing.subtotalFirstPayment + o.pricing.setupFeesTotal - o.pricing.discountAmount);
+          applyRefundToOrderCommissions(d, o, orderBase, `Hoàn tiền toàn bộ đơn ${o.code}`, actor);
         } else if (nextStatus === 'paid') {
           o.paymentStatus = 'paid';
+          if (!o.paymentRecords || o.paymentRecords.length === 0) {
+            o.paymentRecords = [
+              {
+                id: genId('PAYREC'),
+                amount: o.pricing.totalFirstPayment,
+                method: o.paymentMethod,
+                reference: `ADMIN-CONFIRM-${o.code}-${nowIso.slice(0, 10)}`,
+                recordedAt: nowIso,
+                recordedBy: actor,
+                isDemo: true,
+              },
+            ];
+          }
         }
-        o.updatedAt = new Date().toISOString();
-        o.timeline.push({ time: o.updatedAt, label: `Cập nhật trạng thái: ${nextStatus}`, actor: ROLE_DEFINITIONS[get().activeRole].label });
+        o.updatedAt = nowIso;
+        o.timeline.push({ time: nowIso, label: `Cập nhật trạng thái: ${nextStatus}`, actor });
         appendAudit(d, get().activeRole, 'ORDER_STATUS_CHANGE', 'order', orderId, `${target.orderStatus} -> ${nextStatus}`);
       });
       return { ok: true, message: `Đã cập nhật trạng thái đơn hàng sang ${nextStatus}.` };
@@ -823,9 +809,58 @@ export const useNexoStore = create<NexoStore>((set, get) => {
         return { ok: false, message: 'Đơn hàng phải có ít nhất 1 dòng dịch vụ.' };
       }
 
+      const isSettledOrder =
+        target.orderStatus === 'paid' || target.orderStatus === 'completed' || target.orderStatus === 'refunded';
+      const wantsFinancialChange =
+        patch.items !== undefined ||
+        patch.discountAmount !== undefined ||
+        patch.taxRate !== undefined ||
+        patch.adBudgetSeparated !== undefined;
+
+      // Section 08 Financial Integrity: Never silently overwrite settled order amounts
+      if (isSettledOrder && wantsFinancialChange) {
+        const prevTotal = target.pricing.totalFirstPayment;
+        const testSubtotal = (patch.items || target.items).reduce(
+          (sum, it) => sum + Math.max(0, Number(it.unitPrice) || 0) * Math.max(1, Number(it.quantity) || 1),
+          0
+        );
+        const testSetup = (patch.items || target.items).reduce(
+          (sum, it) => sum + Math.max(0, Number(it.setupFee) || 0) * Math.max(1, Number(it.quantity) || 1),
+          0
+        );
+        const testDisc = Math.max(0, Math.round(patch.discountAmount ?? target.pricing.discountAmount));
+        const testTaxRate = Math.min(25, Math.max(0, Number(patch.taxRate ?? target.pricing.taxRate) || 0));
+        const testTaxable = Math.max(0, testSubtotal + testSetup - testDisc);
+        const testTotal = testTaxable + Math.round((testTaxable * testTaxRate) / 100);
+        const totalDiffers = testTotal !== prevTotal;
+        if (totalDiffers && (!patch.adjustmentMode || !patch.reviewNote?.trim())) {
+          return {
+            ok: false,
+            message:
+              'Đơn hàng đã thanh toán/hoàn tất không cho phép ghi đè trực tiếp số tiền. Hãy bật chế độ Điều chỉnh (Adjustment) và nhập rõ lý do để lưu vết kiểm toán.',
+          };
+        }
+      }
+
+      // Prevent marking an order as Paid solely via status/payment dropdown without a payment record/reference
+      const flippingOrderPaid = patch.orderStatus === 'paid' && target.orderStatus !== 'paid';
+      const flippingPaymentPaid = patch.paymentStatus === 'paid' && target.paymentStatus !== 'paid';
+      if (
+        (flippingOrderPaid || flippingPaymentPaid) &&
+        (!target.paymentRecords || target.paymentRecords.length === 0) &&
+        !patch.paymentReference?.trim()
+      ) {
+        return {
+          ok: false,
+          message:
+            'Không thể chuyển đơn sang "Đã thanh toán" khi chưa có bản ghi xác nhận thanh toán. Vui lòng nhập Mã tham chiếu thanh toán (Payment Reference).',
+        };
+      }
+
       const actorLabel = ROLE_DEFINITIONS[role]?.label || role;
       const nowIso = new Date().toISOString();
       const changedSections: string[] = [];
+      const prevTotalSnapshot = target.pricing.totalFirstPayment;
 
       updateDb((d) => {
         const o = d.orders.find((x) => x.id === orderId);
@@ -965,7 +1000,28 @@ export const useNexoStore = create<NexoStore>((set, get) => {
             totalRenewalEstimate: subtotalRecurring,
             adBudgetSeparated,
           };
-          if (!itemsChanged) changedSections.push('giá / thuế / giảm giá');
+
+          if (isSettledOrder && totalFirstPayment !== prevTotalSnapshot) {
+            o.adjustments = o.adjustments || [];
+            o.adjustments.unshift({
+              id: genId('ADJ'),
+              type: 'price_adjustment',
+              field: 'pricing.totalFirstPayment',
+              previousValue: prevTotalSnapshot,
+              newValue: totalFirstPayment,
+              deltaAmount: totalFirstPayment - prevTotalSnapshot,
+              reason: patch.reviewNote?.trim() || 'Điều chỉnh giá trị đơn hàng',
+              actor: actorLabel,
+              actorRole: role,
+              createdAt: nowIso,
+              status: 'approved',
+            });
+            changedSections.push(
+              `điều chỉnh tài chính (${prevTotalSnapshot.toLocaleString('vi-VN')} → ${totalFirstPayment.toLocaleString('vi-VN')} ₫)`
+            );
+          } else if (!itemsChanged) {
+            changedSections.push('giá / thuế / giảm giá');
+          }
         }
 
         if (patch.orderStatus && patch.orderStatus !== o.orderStatus) {
@@ -973,55 +1029,22 @@ export const useNexoStore = create<NexoStore>((set, get) => {
           o.orderStatus = patch.orderStatus;
           if (patch.orderStatus === 'paid') {
             o.paymentStatus = 'paid';
+            if (patch.paymentReference?.trim()) {
+              o.paymentRecords = o.paymentRecords || [];
+              o.paymentRecords.unshift({
+                id: genId('PAYREC'),
+                amount: o.pricing.totalFirstPayment,
+                method: o.paymentMethod,
+                reference: patch.paymentReference.trim(),
+                recordedAt: nowIso,
+                recordedBy: actorLabel,
+                isDemo: true,
+              });
+            }
           } else if (patch.orderStatus === 'refunded') {
             o.paymentStatus = 'refunded';
-            d.commissions.forEach((c) => {
-              if (c.orderId === o.id && c.commissionStatus !== 'Reversed') {
-                const prevCom = c.commissionStatus;
-                c.commissionStatus = 'Reversed';
-                c.updatedAt = nowIso;
-                const p = d.partners.find((pt) => pt.id === c.partnerId);
-                if (p) {
-                  if (prevCom === 'Pending') p.pendingBalance = Math.max(0, p.pendingBalance - c.commissionAmount);
-                  else if (prevCom === 'Approved' || prevCom === 'Available') {
-                    p.availableBalance = Math.max(0, p.availableBalance - c.commissionAmount);
-                  }
-                  p.reversedBalance = (p.reversedBalance || 0) + c.commissionAmount;
-                }
-                const pp = d.v11.partnerProfiles.find((pt) => pt.linkedPartnerId === c.partnerId || pt.id === c.partnerId);
-                if (pp) {
-                  if (prevCom === 'Pending') pp.pendingBalance = Math.max(0, pp.pendingBalance - c.commissionAmount);
-                  else if (prevCom === 'Approved' || prevCom === 'Available') {
-                    pp.availableBalance = Math.max(0, pp.availableBalance - c.commissionAmount);
-                  } else if (prevCom === 'Paid') {
-                    pp.adjustmentBalance -= c.commissionAmount;
-                  }
-                  pp.reversedBalance += c.commissionAmount;
-                }
-                const key = `COM_REV:${c.id}:${o.id}`;
-                if (!d.v11.partnerLedger.some((e) => e.idempotencyKey === key)) {
-                  d.v11.partnerLedger = [
-                    {
-                      id: genId('LED'),
-                      transactionCode: `TX-REV-${c.code}`,
-                      partnerId: pp?.id || c.partnerId,
-                      sourceType: 'refund',
-                      sourceId: o.id,
-                      orderId: o.id,
-                      commissionId: c.id,
-                      entryType: prevCom === 'Paid' ? 'clawback' : 'commission_reversed',
-                      amount: -c.commissionAmount,
-                      currency: 'VND',
-                      reference: `Đảo hoa hồng do hoàn tiền đơn ${o.code}`,
-                      idempotencyKey: key,
-                      createdAt: nowIso,
-                      createdBy: actorLabel,
-                    },
-                    ...d.v11.partnerLedger,
-                  ];
-                }
-              }
-            });
+            const orderBase = Math.max(0, o.pricing.subtotalFirstPayment + o.pricing.setupFeesTotal - o.pricing.discountAmount);
+            applyRefundToOrderCommissions(d, o, orderBase, patch.reviewNote?.trim() || `Hoàn tiền đơn ${o.code}`, actorLabel);
           }
           changedSections.push(`trạng thái đơn (${prevStatus} → ${patch.orderStatus})`);
         }
@@ -1048,39 +1071,12 @@ export const useNexoStore = create<NexoStore>((set, get) => {
     },
 
     renewSubscription: (subId) => {
-      const now = new Date().toISOString();
-      updateDb((d) => {
-        const s = d.subscriptions.find((x) => x.id === subId);
-        if (!s) return;
-        const baseDate = new Date(s.endDate).getTime() > Date.now() ? s.endDate : now;
-        const nextEnd =
-          s.billingCycle === 'annually'
-            ? addMonthsIso(baseDate, 12)
-            : s.billingCycle === 'quarterly'
-            ? addMonthsIso(baseDate, 3)
-            : addMonthsIso(baseDate, 1);
-        s.nextBillingDate = nextEnd;
-        s.endDate = nextEnd;
-        s.subStatus = 'Active';
-        s.updatedAt = now;
-        s.history.unshift({
-          date: now,
-          action: 'Gia hạn thành công (Demo)',
-          detail: `Gia hạn thêm 1 kỳ (${s.billingCycle})`,
-          amount: s.renewalPrice,
-        });
-        pushNotification(d, {
-          organizationId: s.organizationId,
-          targetRole: 'all',
-          channel: 'in_app',
-          event: 'subscription_renewed',
-          title: `Đã gia hạn dịch vụ ${s.productName}`,
-          message: `Hạn mới đến ${nextEnd.slice(0, 10)}.`,
-          link: '/account/subscriptions',
-        });
-        appendAudit(d, get().activeRole, 'SUBSCRIPTION_RENEWED', 'subscription', subId, `Gia hạn demo ${s.code}`);
+      // P0 Fix: Never bypass Renewal Center / payment validation to mutate subscription expiry directly.
+      get().addToast({
+        type: 'warning',
+        title: 'Vui lòng gia hạn qua Trung tâm Gia hạn (Renewal Center)',
+        message: `Chuyển tới /account/renewals?subscriptionId=${subId} để tạo đơn gia hạn và thanh toán Demo trước khi cập nhật ngày hết hạn.`,
       });
-      get().addToast({ type: 'success', title: 'Gia hạn dịch vụ (Demo) thành công!' });
     },
 
     changeSubscriptionPlan: (subId, newPlanName, newRenewalPrice, note) => {
@@ -1641,21 +1637,22 @@ export const useNexoStore = create<NexoStore>((set, get) => {
     },
 
     updateCommissionStatus: (commissionId, next) => {
+      const actor = ROLE_DEFINITIONS[get().activeRole].label;
+      let changed = false;
       updateDb((d) => {
-        const c = d.commissions.find((x) => x.id === commissionId);
-        if (!c) return;
-        const prev = c.commissionStatus;
-        c.commissionStatus = next;
-        const p = d.partners.find((pt) => pt.id === c.partnerId);
-        if (p && prev === 'Pending' && (next === 'Approved' || next === 'Available')) {
-          p.pendingBalance = Math.max(0, p.pendingBalance - c.commissionAmount);
-          p.availableBalance += c.commissionAmount;
-        } else if (p && next === 'Paid' && prev !== 'Paid') {
-          p.availableBalance = Math.max(0, p.availableBalance - c.commissionAmount);
-          p.paidBalance += c.commissionAmount;
+        if (next === 'Approved' || next === 'Available' || next === 'Paid') {
+          changed = approveCommissionUnified(d, commissionId, next, actor);
+        } else {
+          const c = d.commissions.find((x) => x.id === commissionId);
+          if (!c || c.commissionStatus === next) return;
+          c.commissionStatus = next;
+          c.updatedAt = new Date().toISOString();
+          changed = true;
         }
       });
-      get().addToast({ type: 'success', title: `Cập nhật hoa hồng: ${next}` });
+      if (changed) {
+        get().addToast({ type: 'success', title: `Cập nhật hoa hồng: ${next}` });
+      }
     },
 
     createPayoutRequest: (partnerId, amount, bankInfo) => {

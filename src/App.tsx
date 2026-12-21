@@ -141,6 +141,66 @@ import {
   AdminServiceNetworkPage,
   AdminSuppliersProfitabilityPage,
 } from './pages/admin/AdminPartnerNetworkPages';
+import {
+  AdminMarketplaceApprovalsPage,
+  AdminMarketplaceFeesPage,
+  AdminMarketplaceListingsPage,
+  AdminMarketplaceOrdersPage,
+  AdminMasterDataPage,
+} from './pages/admin/AdminV12MasterDataPages';
+
+// V1.2.1 Commercial Storefronts, Solutions & Marketplace
+import {
+  DomainBulkSearchPage,
+  DomainExtensionDetailPage,
+  DomainExtensionsDirectoryPage,
+  DomainLandingPage,
+  DomainPricingPage,
+  DomainRenewalInfoPage,
+  DomainTransferPage,
+} from './pages/public/DomainCenterPages';
+import {
+  CloudConfiguratorPage,
+  CloudPlanDetailPage,
+  CloudStorePage,
+  EmailStorePage,
+  HostingComparePage,
+  HostingDetailPage,
+  HostingStorePage,
+} from './pages/public/CloudHostingEmailPages';
+import {
+  WebsiteConfiguratorPage,
+  WebsiteCustomAndMaintenancePage,
+  WebsiteLandingPage,
+  WebsiteLivePreviewPage,
+  WebsiteTemplateDetailPage,
+  WebsiteTemplatesStorePage,
+} from './pages/public/WebsiteStorePages';
+import {
+  AiConfiguratorPage,
+  AiServiceDetailPage,
+  AiServicesStorePage,
+  CreativeBriefPage,
+  CreativeDetailPage,
+  CreativeStorePage,
+  ErpConfiguratorPage,
+  MarketingConfiguratorPage,
+  MarketingPackageDetailPage,
+  MarketingStorePage,
+  SoftwareDetailPage,
+  SoftwareStorePage,
+} from './pages/public/SolutionsStoresPages';
+import {
+  MarketplaceSellerDetailPage,
+  MarketplaceSellersPage,
+  MarketplaceServiceDetailPage,
+  MarketplaceServicesPage,
+  PartnerListingEditorPage,
+  PartnerListingsPage,
+  PartnerSellerOrderDetailPage,
+  PartnerSellerOrdersPage,
+} from './pages/public/ServiceMarketplacePages';
+import { PartnerWebsiteBuilderPage } from './pages/partner/PartnerWebsiteBuilderPage';
 
 const ACCOUNT_NAV: PortalNavItem[] = [
   { label: 'Tổng quan', to: '/account', icon: LayoutDashboard, end: true },
@@ -166,6 +226,9 @@ const PARTNER_NAV: PortalNavItem[] = [
   { label: 'Tổng quan đối tác', to: '/partner', icon: LayoutDashboard, end: true },
   { label: 'Lead & Bảo vệ KH', to: '/partner/leads', icon: Users },
   { label: 'Mini Store của tôi', to: '/partner/store', icon: Globe },
+  { label: 'Trình tạo Mini Website', to: '/partner/website', icon: LayoutTemplate },
+  { label: 'Dịch vụ Marketplace', to: '/partner/listings', icon: Package },
+  { label: 'Đơn hàng bán trên sàn', to: '/partner/seller-orders', icon: ShoppingBag },
   { label: 'Bảng việc (Job Board)', to: '/partner/jobs', icon: Briefcase },
   { label: 'Work Orders & Bàn giao', to: '/partner/work-orders', icon: ClipboardList },
   { label: 'Đội ngũ Agency', to: '/partner/team', icon: Users },
@@ -194,6 +257,11 @@ const ADMIN_NAV: PortalNavItem[] = [
   { label: 'Đối tác & Đối soát', to: '/admin/partners', icon: Award },
   { label: 'Chính sách hoa hồng', to: '/admin/commission-rules', icon: Wallet },
   { label: 'Service Network', to: '/admin/service-network', icon: Briefcase },
+  { label: 'Duyệt Marketplace', to: '/admin/marketplace/approvals', icon: Package },
+  { label: 'Listings Marketplace', to: '/admin/marketplace/listings', icon: Layers },
+  { label: 'Đơn hàng Marketplace', to: '/admin/marketplace/orders', icon: ShoppingBag },
+  { label: 'Phí & Quyết toán sàn', to: '/admin/marketplace/fees', icon: Wallet },
+  { label: 'Master Data V1.2.1', to: '/admin/master-data', icon: Database },
   { label: 'Nhà cung cấp & PO', to: '/admin/suppliers', icon: Building2 },
   { label: 'Lợi nhuận dự án', to: '/admin/profitability', icon: FileSpreadsheet },
   { label: 'CMS Trang chủ', to: '/admin/cms', icon: LayoutTemplate },
@@ -259,7 +327,63 @@ export function App() {
             <Route path="/pricing" element={<PricingPage />} />
             <Route path="/compare" element={<ComparePage />} />
             <Route path="/marketplace" element={<MarketplacePage />} />
+            <Route path="/marketplace/services" element={<MarketplaceServicesPage />} />
+            <Route path="/marketplace/services/:slug" element={<MarketplaceServiceDetailPage />} />
+            <Route path="/marketplace/sellers" element={<MarketplaceSellersPage />} />
+            <Route path="/marketplace/sellers/:slug" element={<MarketplaceSellerDetailPage />} />
             <Route path="/marketplace/:slug" element={<MarketplaceDetailPage />} />
+
+            {/* Domain Center V1.2.1 */}
+            <Route path="/domains" element={<DomainLandingPage />} />
+            <Route path="/domains/pricing" element={<DomainPricingPage />} />
+            <Route path="/domains/transfer" element={<DomainTransferPage />} />
+            <Route path="/domains/renewal" element={<DomainRenewalInfoPage />} />
+            <Route path="/domains/bulk-search" element={<DomainBulkSearchPage />} />
+            <Route path="/domains/extensions" element={<DomainExtensionsDirectoryPage />} />
+            <Route path="/domains/extensions/:extension" element={<DomainExtensionDetailPage />} />
+
+            {/* Hosting, Cloud & Email V1.2.1 */}
+            <Route path="/hosting" element={<HostingStorePage />} />
+            <Route path="/hosting/compare" element={<HostingComparePage />} />
+            <Route path="/hosting/:slug" element={<HostingDetailPage />} />
+            <Route path="/cloud" element={<CloudStorePage />} />
+            <Route path="/cloud/vps" element={<CloudStorePage filterTier="vps" />} />
+            <Route path="/cloud/server" element={<CloudStorePage filterTier="server" />} />
+            <Route path="/cloud/storage" element={<CloudStorePage filterTier="storage" />} />
+            <Route path="/cloud/backup" element={<CloudStorePage filterTier="backup" />} />
+            <Route path="/cloud/configurator" element={<CloudConfiguratorPage />} />
+            <Route path="/cloud/plans/:slug" element={<CloudPlanDetailPage />} />
+            <Route path="/email" element={<EmailStorePage />} />
+            <Route path="/email/business" element={<EmailStorePage providerFilter="NEXO" />} />
+            <Route path="/email/google-workspace" element={<EmailStorePage providerFilter="Google" />} />
+            <Route path="/email/microsoft-365" element={<EmailStorePage providerFilter="Microsoft" />} />
+            <Route path="/email/migration" element={<EmailStorePage mode="migration" />} />
+            <Route path="/email/comparison" element={<EmailStorePage mode="comparison" />} />
+
+            {/* Website Store & Builder V1.2.1 */}
+            <Route path="/websites" element={<WebsiteLandingPage />} />
+            <Route path="/websites/templates" element={<WebsiteTemplatesStorePage />} />
+            <Route path="/websites/templates/:slug" element={<WebsiteTemplateDetailPage />} />
+            <Route path="/websites/preview/:slug" element={<WebsiteLivePreviewPage />} />
+            <Route path="/websites/builder" element={<WebsiteConfiguratorPage />} />
+            <Route path="/websites/custom-design" element={<WebsiteCustomAndMaintenancePage mode="custom" />} />
+            <Route path="/websites/maintenance" element={<WebsiteCustomAndMaintenancePage mode="maintenance" />} />
+
+            {/* Digital Solutions Stores V1.2.1 */}
+            <Route path="/software" element={<SoftwareStorePage />} />
+            <Route path="/software/erp/configurator" element={<ErpConfiguratorPage />} />
+            <Route path="/software/:slug" element={<SoftwareDetailPage />} />
+            <Route path="/marketing" element={<MarketingStorePage />} />
+            <Route path="/marketing/packages" element={<MarketingStorePage />} />
+            <Route path="/marketing/packages/:slug" element={<MarketingPackageDetailPage />} />
+            <Route path="/marketing/configurator" element={<MarketingConfiguratorPage />} />
+            <Route path="/creative" element={<CreativeStorePage />} />
+            <Route path="/creative/brief" element={<CreativeBriefPage />} />
+            <Route path="/creative/services/:slug" element={<CreativeDetailPage />} />
+            <Route path="/ai" element={<AiServicesStorePage />} />
+            <Route path="/ai/configurator" element={<AiConfiguratorPage />} />
+            <Route path="/ai/services/:slug" element={<AiServiceDetailPage />} />
+
             <Route path="/tools" element={<ToolsCenterPage />} />
             <Route path="/tools/:slug" element={<ToolDetailPage />} />
             <Route path="/ai-advisor" element={<AiAdvisorPage />} />
@@ -399,6 +523,12 @@ export function App() {
             <Route path="links" element={<PartnerOverviewV11Page />} />
             <Route path="leads" element={<PartnerLeadsPage />} />
             <Route path="store" element={<PartnerStoreAndTeamPage section="store" />} />
+            <Route path="website" element={<PartnerWebsiteBuilderPage />} />
+            <Route path="listings" element={<PartnerListingsPage />} />
+            <Route path="listings/new" element={<PartnerListingEditorPage />} />
+            <Route path="listings/:id/edit" element={<PartnerListingEditorPage />} />
+            <Route path="seller-orders" element={<PartnerSellerOrdersPage />} />
+            <Route path="seller-orders/:id" element={<PartnerSellerOrderDetailPage />} />
             <Route path="opportunities" element={<PartnerJobsAndWorkOrdersPage tab="jobs" />} />
             <Route path="jobs" element={<PartnerJobsAndWorkOrdersPage tab="jobs" />} />
             <Route path="jobs/:id" element={<PartnerJobsAndWorkOrdersPage tab="jobs" />} />
@@ -454,6 +584,11 @@ export function App() {
             <Route path="partners" element={<AdminPartnersPage />} />
             <Route path="commission-rules" element={<AdminCommissionRulesPage />} />
             <Route path="service-network" element={<AdminServiceNetworkPage />} />
+            <Route path="marketplace/listings" element={<AdminMarketplaceListingsPage />} />
+            <Route path="marketplace/approvals" element={<AdminMarketplaceApprovalsPage />} />
+            <Route path="marketplace/orders" element={<AdminMarketplaceOrdersPage />} />
+            <Route path="marketplace/fees" element={<AdminMarketplaceFeesPage />} />
+            <Route path="master-data" element={<AdminMasterDataPage />} />
             <Route path="suppliers" element={<AdminSuppliersProfitabilityPage tab="suppliers" />} />
             <Route path="profitability" element={<AdminSuppliersProfitabilityPage tab="profitability" />} />
             <Route path="cms" element={<AdminCmsBuilderPage />} />

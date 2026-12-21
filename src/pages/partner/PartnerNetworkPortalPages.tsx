@@ -7,14 +7,34 @@ import { PARTNER_LEVEL_META } from '../../config/partnerMeta';
 import { formatDate, formatMoney } from '../../utils/format';
 import { StatusText } from '../../components/common/StatusText';
 import { QrCodeDisplay } from '../../components/common/QrCodeCanvas';
+import {
+  getAccessiblePartnerProfile,
+  getAccessibleWorkOrders,
+} from '../../services/accessControlService';
 
 function useActivePartnerProfile() {
   const db = useNexoStore((s) => s.db);
-  const profile =
-    db.v11.partnerProfiles.find((p) => p.id === db.v11.activePartnerProfileId) ||
-    db.v11.partnerProfiles[0];
-  return { db, profile };
+  const activeRole = useNexoStore((s) => s.activeRole);
+  const activeOrgId = useNexoStore((s) => s.activeOrgId);
+  const ctx = {
+    activeRole,
+    activePartnerProfileId: db.v11.activePartnerProfileId,
+    activeOrgId,
+  };
+  const profile = getAccessiblePartnerProfile(db, ctx);
+  const accessibleWorkOrders = getAccessibleWorkOrders(db, ctx);
+  return { db, profile, accessibleWorkOrders, activeRole };
 }
+
+const PartnerAccessDeniedCard: React.FC = () => (
+  <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-8 text-center space-y-3">
+    <ShieldAlert className="w-8 h-8 text-[#DC2626] mx-auto" />
+    <h1 className="text-lg font-bold text-[#081B33] dark:text-white">Chưa xác định hồ sơ đối tác hợp lệ</h1>
+    <p className="text-xs text-[#667085]">
+      Hệ thống không tự động chọn hồ sơ đối tác mặc định (partnerProfiles[0]) để đảm bảo cô lập dữ liệu và quyền truy cập.
+    </p>
+  </div>
+);
 
 function downloadCsv(filename: string, rows: string[][]) {
   const csv = rows.map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -28,15 +48,27 @@ function downloadCsv(filename: string, rows: string[][]) {
 }
 
 export const PartnerOverviewV11Page: React.FC = () => {
-  const { db, profile } = useActivePartnerProfile();
+  const { db, profile, accessibleWorkOrders } = useActivePartnerProfile();
   const setReferralCode = useNexoStore((s) => s.setReferralCode);
   const addToast = useNexoStore((s) => s.addToast);
   const [viewMode, setViewMode] = useState<'sales' | 'service' | 'agency' | 'reseller'>('sales');
 
+  if (!profile) {
+    return (
+      <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-8 text-center space-y-3">
+        <ShieldAlert className="w-8 h-8 text-[#DC2626] mx-auto" />
+        <h1 className="text-lg font-bold text-[#081B33] dark:text-white">Chưa xác định hồ sơ đối tác hợp lệ</h1>
+        <p className="text-xs text-[#667085]">
+          Hệ thống không tự động chọn hồ sơ đối tác mặc định để đảm bảo bảo mật dữ liệu. Hãy chuyển sang vai trò Partner/Admin và chọn hồ sơ hợp lệ.
+        </p>
+      </div>
+    );
+  }
+
   const refUrl = `${window.location.origin}/services?ref=${profile.referralCode}`;
   const myStore = db.v11.partnerStores.find((s) => s.partnerId === profile.id);
   const myLeads = db.v11.partnerLeadRegistrations.filter((l) => l.partnerId === profile.id);
-  const myWorkOrders = db.v11.workOrders.filter((w) => w.partnerId === profile.id);
+  const myWorkOrders = accessibleWorkOrders;
   const myLedger = db.v11.partnerLedger.filter((e) => e.partnerId === profile.id);
 
   const lvlMeta = PARTNER_LEVEL_META[profile.level] || PARTNER_LEVEL_META.Registered;
@@ -197,7 +229,9 @@ export const PartnerLeadsPage: React.FC = () => {
     salesModel: 'referral_nexo_closes' as 'referral_nexo_closes' | 'direct_sales',
     notes: '',
   });
-  const myLeads = db.v11.partnerLeadRegistrations.filter((l) => l.partnerId === profile.id);
+  const myLeads = profile ? db.v11.partnerLeadRegistrations.filter((l) => l.partnerId === profile.id) : [];
+
+  if (!profile) return <PartnerAccessDeniedCard />;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -278,8 +312,16 @@ export const PartnerWalletV11Page: React.FC = () => {
   const { db, profile } = useActivePartnerProfile();
   const [amount, setAmount] = useState(2000000);
   const [bankInfo, setBankInfo] = useState('Ngân hàng Demo - ****1234');
-  const myLedger = useMemo(() => db.v11.partnerLedger.filter((e) => e.partnerId === profile.id), [db.v11.partnerLedger, profile.id]);
-  const myPayouts = useMemo(() => db.payoutRequests.filter((p) => p.partnerId === profile.id || p.partnerId === profile.linkedPartnerId), [db.payoutRequests, profile]);
+  const myLedger = useMemo(
+    () => (profile ? db.v11.partnerLedger.filter((e) => e.partnerId === profile.id) : []),
+    [db.v11.partnerLedger, profile]
+  );
+  const myPayouts = useMemo(
+    () => (profile ? db.payoutRequests.filter((p) => p.partnerId === profile.id || p.partnerId === profile.linkedPartnerId) : []),
+    [db.payoutRequests, profile]
+  );
+
+  if (!profile) return <PartnerAccessDeniedCard />;
 
   const exportCsv = () => {
     downloadCsv(`nexo-settlement-${profile.code}.csv`, [
@@ -381,6 +423,8 @@ export const PartnerJobsAndWorkOrdersPage: React.FC<{ tab?: 'jobs' | 'work-order
   const [dlvTitle, setDlvTitle] = useState('Bản bàn giao demo v1');
   const [dlvUrl, setDlvUrl] = useState('https://preview.example.com/demo');
 
+  if (!profile) return <PartnerAccessDeniedCard />;
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-2">
@@ -438,7 +482,20 @@ export const PartnerJobsAndWorkOrdersPage: React.FC<{ tab?: 'jobs' | 'work-order
         </div>
       ) : (
         <div className="space-y-4">
-          {db.v11.workOrders.map((wo) => (
+          {getAccessibleWorkOrders(db, {
+            activeRole: useNexoStore.getState().activeRole,
+            activePartnerProfileId: profile?.id || null,
+            activeOrgId: useNexoStore.getState().activeOrgId,
+          }).length === 0 ? (
+            <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-8 text-center text-xs text-[#667085]">
+              Không có Work Order nào thuộc phạm vi quyền của hồ sơ hiện tại.
+            </div>
+          ) : (
+            getAccessibleWorkOrders(db, {
+              activeRole: useNexoStore.getState().activeRole,
+              activePartnerProfileId: profile?.id || null,
+              activeOrgId: useNexoStore.getState().activeOrgId,
+            }).map((wo) => (
             <div key={wo.id} className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5 space-y-3 text-xs">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -471,7 +528,8 @@ export const PartnerJobsAndWorkOrdersPage: React.FC<{ tab?: 'jobs' | 'work-order
                 </div>
               )}
             </div>
-          ))}
+          ))
+          )}
         </div>
       )}
     </div>
@@ -480,13 +538,15 @@ export const PartnerJobsAndWorkOrdersPage: React.FC<{ tab?: 'jobs' | 'work-order
 
 export const PartnerStoreAndTeamPage: React.FC<{ section: 'store' | 'team' | 'academy' | 'sales-kit' }> = ({ section }) => {
   const { db, profile } = useActivePartnerProfile();
-  const existingStore = db.v11.partnerStores.find((s) => s.partnerId === profile.id);
-  const [storeTitle, setStoreTitle] = useState(existingStore?.title || `Cửa hàng ${profile.displayName}`);
+  const existingStore = profile ? db.v11.partnerStores.find((s) => s.partnerId === profile.id) : undefined;
+  const [storeTitle, setStoreTitle] = useState(existingStore?.title || (profile ? `Cửa hàng ${profile.displayName}` : 'Partner Mini Store'));
   const [storeTagline, setStoreTagline] = useState(existingStore?.tagline || 'Tư vấn giải pháp số SME cùng NEXO ONE.');
   const [storeColor, setStoreColor] = useState(existingStore?.brandColor || '#155EEF');
   const [memberName, setMemberName] = useState('');
   const [memberEmail, setMemberEmail] = useState('');
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
+
+  if (!profile) return <PartnerAccessDeniedCard />;
 
   if (section === 'store') {
     const slug = existingStore?.slug || `store-${profile.code.toLowerCase()}`;
@@ -556,9 +616,15 @@ export const PartnerStoreAndTeamPage: React.FC<{ section: 'store' | 'team' | 'ac
           <table className="w-full text-xs text-left">
             <thead className="bg-[#F7F9FC] dark:bg-slate-800/60 border-b border-[#E4E7EC]"><tr><th className="p-3">Họ tên</th><th className="p-3">Email</th><th className="p-3">Vai trò Agency</th><th className="p-3 text-right">Tải công việc</th></tr></thead>
             <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
-              {db.v11.agencyTeamMembers.map((m) => (
-                <tr key={m.id}><td className="p-3 font-semibold">{m.fullName}</td><td className="p-3">{m.email}</td><td className="p-3">{m.agencyRole}</td><td className="p-3 text-right font-mono">{m.activeTasks} task · {m.capacityPercent}%</td></tr>
-              ))}
+              {db.v11.agencyTeamMembers.filter((m) => m.partnerId === profile.id).length === 0 ? (
+                <tr><td colSpan={4} className="p-6 text-center text-[#667085]">Chưa có thành viên thuộc Agency này.</td></tr>
+              ) : (
+                db.v11.agencyTeamMembers
+                  .filter((m) => m.partnerId === profile.id)
+                  .map((m) => (
+                    <tr key={m.id}><td className="p-3 font-semibold">{m.fullName}</td><td className="p-3">{m.email}</td><td className="p-3">{m.agencyRole}</td><td className="p-3 text-right font-mono">{m.activeTasks} task · {m.capacityPercent}%</td></tr>
+                  ))
+              )}
             </tbody>
           </table>
         </div>

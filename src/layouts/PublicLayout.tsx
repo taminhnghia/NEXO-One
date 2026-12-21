@@ -233,24 +233,56 @@ export const PublicLayout: React.FC = () => {
         {/* Mega Menu Dropdowns */}
         {megaOpen === 'services' && (
           <div className="hidden lg:block absolute inset-x-0 top-full bg-white border-b border-[#E4E7EC] shadow-md">
-            <div className="max-w-[1280px] mx-auto px-6 py-6 grid grid-cols-4 gap-5">
-              {db.categories.filter((c) => c.isVisible).map((c) => {
-                const Icon = CATEGORY_ICON_MAP[c.icon] || Package;
-                return (
-                  <Link
-                    key={c.id}
-                    to={`/services/${c.slug}`}
-                    onClick={() => setMegaOpen(null)}
-                    className="flex items-start gap-3 p-2.5 rounded-md hover:bg-[#EFF5FF] transition-colors"
-                  >
-                    <Icon className="w-4 h-4 text-[#155EEF] mt-0.5 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-[#101828]">{c.name}</p>
-                      <p className="text-xs text-[#667085] mt-0.5 line-clamp-2">{c.description}</p>
-                    </div>
+            <div className="max-w-[1280px] mx-auto px-6 py-6 grid grid-cols-4 gap-6 text-sm">
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[#081B33] mb-2">Tên miền &amp; Hạ tầng số</p>
+                <Link to="/domains" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Trung tâm Tên miền</Link>
+                <Link to="/domain-search" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Tra cứu tên miền trực tiếp</Link>
+                <Link to="/domains/pricing" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Bảng giá đuôi tên miền</Link>
+                <Link to="/domains/bulk-search" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Tra cứu hàng loạt</Link>
+                <Link to="/hosting" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Hosting tốc độ cao</Link>
+                <Link to="/cloud" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Cloud VPS &amp; Server</Link>
+                <Link to="/cloud/configurator" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Cấu hình Cloud riêng</Link>
+                <Link to="/email" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Email doanh nghiệp</Link>
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[#081B33] mb-2">Website &amp; Thương mại điện tử</p>
+                <Link to="/websites" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Dịch vụ Website</Link>
+                <Link to="/websites/templates" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Kho 30+ mẫu Website</Link>
+                <Link to="/websites/builder" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Website Configurator (12 bước)</Link>
+                <Link to="/websites/custom-design" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Thiết kế theo yêu cầu</Link>
+                <Link to="/websites/maintenance" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Bảo trì &amp; Tối ưu Website</Link>
+                <Link to="/domains/transfer" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Chuyển tên miền về NEXO</Link>
+                <Link to="/domains/renewal" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Hướng dẫn gia hạn</Link>
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-[#081B33] mb-2">Phần mềm, Marketing &amp; AI</p>
+                <Link to="/software" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Phần mềm &amp; SaaS</Link>
+                <Link to="/software/erp/configurator" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Cấu hình NEXO ERP</Link>
+                <Link to="/marketing/packages" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Gói Digital Marketing</Link>
+                <Link to="/marketing/configurator" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Cấu hình chiến dịch Ads</Link>
+                <Link to="/creative" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Creative &amp; Thương hiệu</Link>
+                <Link to="/creative/brief" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Gửi Brief thiết kế</Link>
+                <Link to="/ai" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">AI &amp; Tự động hóa</Link>
+                <Link to="/ai/configurator" onClick={() => setMegaOpen(null)} className="block py-1 text-xs text-[#344054] hover:text-[#155EEF]">Cấu hình AI &amp; n8n</Link>
+              </div>
+              <div className="space-y-3">
+                <div className="bg-[#F7F9FC] border border-[#E4E7EC] rounded-md p-4">
+                  <p className="text-xs font-semibold text-[#081B33]">Sàn dịch vụ Multi-Vendor</p>
+                  <p className="text-[11px] text-[#667085] mt-1">Kết nối Freelancer &amp; Agency đã kiểm duyệt bởi Admin.</p>
+                  <Link to="/marketplace/services" onClick={() => setMegaOpen(null)} className="inline-flex items-center gap-1 mt-2 text-xs font-semibold text-[#155EEF] hover:underline">
+                    Vào Sàn dịch vụ <ChevronRight className="w-3.5 h-3.5" />
                   </Link>
-                );
-              })}
+                </div>
+                <Link to="/services" onClick={() => setMegaOpen(null)} className="flex items-center justify-between px-3 py-2.5 border border-[#E4E7EC] rounded-md text-xs font-semibold text-[#081B33] hover:border-[#155EEF]">
+                  <span>Tất cả 12 nhóm dịch vụ</span>
+                  <ChevronRight className="w-3.5 h-3.5 text-[#155EEF]" />
+                </Link>
+                <Link to="/marketplace/sellers" onClick={() => setMegaOpen(null)} className="flex items-center justify-between px-3 py-2.5 border border-[#E4E7EC] rounded-md text-xs font-semibold text-[#081B33] hover:border-[#155EEF]">
+                  <span>Danh bạ Nhà bán</span>
+                  <ChevronRight className="w-3.5 h-3.5 text-[#155EEF]" />
+                </Link>
+              </div>
             </div>
           </div>
         )}
@@ -322,29 +354,42 @@ export const PublicLayout: React.FC = () => {
 
         {/* Mobile Menu */}
         {mobileOpen && (
-          <div className="lg:hidden bg-white border-t border-[#E4E7EC] max-h-[75vh] overflow-y-auto px-4 py-4 space-y-2 text-sm">
+          <div className="lg:hidden bg-white border-t border-[#E4E7EC] max-h-[75vh] overflow-y-auto px-4 py-4 space-y-1 text-sm">
             {[
+              ['Trung tâm Tên miền', '/domains'],
+              ['Tra cứu tên miền trực tiếp', '/domain-search'],
+              ['Bảng giá tên miền', '/domains/pricing'],
+              ['Hosting', '/hosting'],
+              ['Cloud / VPS', '/cloud'],
+              ['Email doanh nghiệp', '/email'],
+              ['Kho mẫu Website (30+)', '/websites/templates'],
+              ['Website Configurator', '/websites/builder'],
+              ['Phần mềm & ERP', '/software'],
+              ['Gói Digital Marketing', '/marketing/packages'],
+              ['Creative Studio', '/creative'],
+              ['AI & Tự động hóa', '/ai'],
+              ['Sàn dịch vụ Marketplace', '/marketplace/services'],
+              ['Danh bạ Nhà bán', '/marketplace/sellers'],
+              ['Digital Marketplace', '/marketplace'],
               ['Giải pháp', '/solutions'],
-              ['Dịch vụ (12 nhóm)', '/services'],
+              ['Tất cả 12 nhóm dịch vụ', '/services'],
               ['Hệ sinh thái sản phẩm', '/ecosystem'],
               ['Ngành nghề (20 ngành)', '/industries'],
-              ['Digital Marketplace', '/marketplace'],
               ['Bảng giá', '/pricing'],
               ['AI Solution Advisor', '/ai-advisor'],
-              ['Solution Builder', '/solution-builder'],
               ['Công cụ miễn phí', '/tools'],
               ['Đối tác & Affiliate', '/partners'],
-              ['Trung tâm hỗ trợ', '/support'],
               ['Customer Portal', '/account'],
               ['Partner Portal', '/partner'],
               ['Employee Workspace', '/workspace'],
               ['Admin Console', '/admin'],
+              ['Master Data V1.2.1', '/admin/master-data'],
             ].map(([label, href]) => (
               <Link
                 key={href}
                 to={href}
                 onClick={() => setMobileOpen(false)}
-                className="block px-3 py-2.5 rounded-md font-medium text-[#344054] hover:bg-[#EFF5FF] hover:text-[#155EEF]"
+                className="block px-3 py-2 rounded-md font-medium text-[#344054] hover:bg-[#EFF5FF] hover:text-[#155EEF]"
               >
                 {label}
               </Link>
@@ -384,12 +429,13 @@ export const PublicLayout: React.FC = () => {
           </div>
 
           <div className="space-y-2 text-sm">
-            <p className="font-semibold text-white mb-3">Dịch vụ & Sản phẩm</p>
-            <Link to="/services" className="block hover:text-white">Tất cả 12 nhóm dịch vụ</Link>
-            <Link to="/ecosystem" className="block hover:text-white">Hệ sinh thái NEXO</Link>
-            <Link to="/marketplace" className="block hover:text-white">Digital Marketplace</Link>
-            <Link to="/pricing" className="block hover:text-white">Gói giải pháp & Bảng giá</Link>
-            <Link to="/domain-search" className="block hover:text-white">Tra cứu tên miền</Link>
+            <p className="font-semibold text-white mb-3">Dịch vụ &amp; Cửa hàng</p>
+            <Link to="/domains" className="block hover:text-white">Tên miền &amp; Bảng giá</Link>
+            <Link to="/hosting" className="block hover:text-white">Hosting &amp; Cloud VPS</Link>
+            <Link to="/websites/templates" className="block hover:text-white">Kho mẫu Website</Link>
+            <Link to="/software" className="block hover:text-white">Phần mềm &amp; ERP</Link>
+            <Link to="/marketing/packages" className="block hover:text-white">Digital Marketing &amp; AI</Link>
+            <Link to="/marketplace/services" className="block hover:text-white">Sàn dịch vụ Marketplace</Link>
           </div>
 
           <div className="space-y-2 text-sm">

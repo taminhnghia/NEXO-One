@@ -1,20 +1,25 @@
-# Changelog — NEXO ONE
+# CHANGELOG — NEXO ONE
 
-## V1.1 — Business Operations & Partner Network
-### P0 Fixes
-- Removed cross-organization leak in `CustomerQuotationsPage` (`customerEmail.includes('customer@example.com')`) and hardcoded `'ORG-ROAR'` fallbacks in `useNexoStore`.
-- Fixed `convertQuotationToOrder` to require `approved` non-expired quotes with valid Product IDs, guard duplicate conversion, and create `pending_payment` orders (no auto-payment).
-- Fixed `addMonthsIso` month-end & leap-year overflow (`Jan 31 + 1 month` clamped accurately to `Feb 28/29`).
-- Replaced direct renewal extension with full **Renewal Center** (Renewal Order + Demo Payment + failed-payment safety + 90/60/30/15/7/3/1 day alerts).
-- Fixed commission reversal on order refund to update partner balances (`pending`/`available`/`reversed`/`adjustment`) and append immutable ledger entries.
-- Fixed payout balance reservation (`available -> reserved -> paid/released`) preventing double-spending.
-- Replaced mock square SVG QR code generator with real scannable ISO QR library (`qrcode`) supporting URL/Text/Phone/Email/WiFi/vCard/Referral URL + PNG/SVG export.
+## V1.2.1 — Commercial Frontend & Business Integration (2026-12-21)
 
-### Added (P1–P4)
-- Dual Partner Network: Sales Partner Network & Service Delivery Network supporting multi-role partners (`PT01`–`PT15`).
-- Public Partner Center (`/partners/*`), 9-step Onboarding Wizard (`/partners/register`), Partner Income Calculator, Partner Mini Store (`/p/:partnerSlug`), Service Directory (`/experts`, `/agencies`, `/service-providers`).
-- Upgraded Partner Portal (`/partner/*`): Role mode switcher, Lead Registration with privacy-safe duplicate detection, real QR referral links, Service Job Board, Work Orders & Deliverables, Immutable Wallet Ledger & CSV export, Agency Team Management, Reseller Pricing, Partner Academy with quiz & internal Demo certification, Sales Kit, and Mobile Bottom Nav.
-- Admin Business Operations: Partner Executive Dashboard, Applications Review, Commission Rules & Simulator, Matching Engine & Proposals/Work Orders, Suppliers & Purchase Orders, Installment Payment Schedules (40/30/20/10), Project Profitability & Margin Alerts.
-- Free Tools expanded from 20 to 30 (`T021`–`T030`).
-- Safe V1.0 → V1.1 migration (`SCHEMA_VERSION = 2`) with automatic JSON backup to `nexo_one_db_v1_backup_before_v2`.
-- Automated Vitest test suite (`tests/v11.test.ts`).
+### P0 Business Logic Fixes
+- **Domain Pricing Master**: Eliminated hardcoded `renewalPrice: price + 30000`, `EXT_PRICES`, and `PRD-001` fallback. Added shared `buildDomainCartItem()` reading exclusively from `db.v12.domainExtensions`. Unmapped extensions convert to `requiresQuote: true`. Old order snapshots remain immutable after Admin price edits.
+- **Unified Commission Engine**: Connected `unifiedCommissionService.ts` across `useNexoStore.ts`, `useV11Store.ts`, and `CustomerRenewalCenterPage.tsx`. Eliminated hardcoded `8%` renewal commission and browser `activePartnerReferralCode` renewal override. Added idempotency protection and `buildLedgerReconciliationReport()`.
+- **Work Order Permissions**: Removed `partnerProfiles[0]` fallback in `PartnerNetworkPortalPages.tsx`. Enforced `getAccessiblePartnerProfile()`, `getAccessibleWorkOrders()`, and `canMutateWorkOrder()` on views and actions.
+- **Work Order State Machine**: Enforced `validateWorkOrderTransition()` for all transitions, dual acceptance (internal + customer) before `Payment Eligible`, and dispute blocking.
+- **Unified Renewal Center**: Disabled direct expiry mutation in legacy `renewSubscription()`. All renew buttons now route to `/account/renewals?subscriptionId=...`.
+- **Order Editor Financial Integrity**: Enforced `adjustmentMode` + mandatory `reviewNote` to adjust totals on `paid`/`completed`/`refunded` orders (appending to `order.adjustments`). Enforced `paymentReference` when flipping either `orderStatus` or `paymentStatus` to `paid` without an existing `paymentRecords` entry.
+
+### New V1.2.1 Storefronts & Portals
+- **Domain Center**: `/domains`, `/domains/pricing`, `/domains/transfer`, `/domains/renewal`, `/domains/bulk-search`, `/domains/extensions`, `/domains/extensions/:extension` (preserving `/domain-search` live RDAP/DoH lookup).
+- **Cloud, Hosting & Email**: `/hosting`, `/hosting/compare`, `/hosting/:slug`, `/cloud`, `/cloud/vps`, `/cloud/server`, `/cloud/storage`, `/cloud/backup`, `/cloud/configurator`, `/cloud/plans/:slug`, `/email/*`.
+- **Website Store & 12-Step Configurator**: `/websites`, `/websites/templates`, `/websites/templates/:slug`, `/websites/preview/:slug` (6 distinct interactive layouts), `/websites/builder`, `/websites/custom-design`, `/websites/maintenance`.
+- **Solutions Stores**: `/software`, `/software/:slug`, `/software/erp/configurator`, `/marketing/packages`, `/marketing/packages/:slug`, `/marketing/configurator` (Ads budget separated), `/creative`, `/creative/services/:slug`, `/creative/brief`, `/ai`, `/ai/services/:slug`, `/ai/configurator`.
+- **Multi-Vendor Marketplace & Partner Mini Website**: `/marketplace/services`, `/marketplace/services/:slug`, `/marketplace/sellers`, `/marketplace/sellers/:slug`, `/partner/listings`, `/partner/listings/new`, `/partner/listings/:id/edit`, `/partner/seller-orders`, `/partner/seller-orders/:id`, `/partner/website` (6 themes).
+- **Admin Marketplace & Master Data**: `/admin/marketplace/listings`, `/admin/marketplace/approvals`, `/admin/marketplace/orders`, `/admin/marketplace/fees`, `/admin/master-data` (Domain pricing CRUD, CSV export/import, Ledger Reconciliation Report, Customer Ownership Transfer).
+- **Navigation & Homepage**: Upgraded Mega Menu in `PublicLayout.tsx` and added V1.2.1 Hero (`Công nghệ cho mọi bước phát triển.`), Universal Search tabs, and live Master Data sections in `HomePage.tsx`.
+
+### Verification
+- `tsc --noEmit` (lint_applet): Passed (0 errors).
+- `vite build` (compile_applet): Passed.
+- Automated Tests: `36/36 passed` (`tests/v11.test.ts` 11/11 + `tests/v12-integration.test.ts` 25/25).

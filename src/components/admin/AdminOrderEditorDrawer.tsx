@@ -142,6 +142,8 @@ export const AdminOrderEditorDrawer: React.FC<AdminOrderEditorDrawerProps> = ({
   const [taxRate, setTaxRate] = useState(8);
   const [adBudgetSeparated, setAdBudgetSeparated] = useState(0);
   const [reviewNote, setReviewNote] = useState('');
+  const [adjustmentMode, setAdjustmentMode] = useState(false);
+  const [paymentReference, setPaymentReference] = useState('');
   const [selectedCatalogProductId, setSelectedCatalogProductId] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -168,6 +170,8 @@ export const AdminOrderEditorDrawer: React.FC<AdminOrderEditorDrawerProps> = ({
     setTaxRate(order.pricing?.taxRate ?? 8);
     setAdBudgetSeparated(order.pricing?.adBudgetSeparated || 0);
     setReviewNote('');
+    setAdjustmentMode(false);
+    setPaymentReference('');
     setSelectedCatalogProductId(db.products[0]?.id || '');
   }, [order, db.products]);
 
@@ -315,9 +319,15 @@ export const AdminOrderEditorDrawer: React.FC<AdminOrderEditorDrawerProps> = ({
       taxRate,
       adBudgetSeparated,
       reviewNote,
+      adjustmentMode,
+      paymentReference: paymentReference.trim() || undefined,
     });
     addToast({ type: res.ok ? 'success' : 'error', title: res.message });
-    if (res.ok) setReviewNote('');
+    if (res.ok) {
+      setReviewNote('');
+      setAdjustmentMode(false);
+      setPaymentReference('');
+    }
   };
 
   const handleQuickStatus = (nextStatus: OrderStatus) => {
@@ -981,6 +991,22 @@ export const AdminOrderEditorDrawer: React.FC<AdminOrderEditorDrawerProps> = ({
 
           {tab === 'timeline' && (
             <div className="space-y-4">
+              {order.adjustments && order.adjustments.length > 0 && (
+                <div className="border border-amber-200 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/20 rounded-lg p-3.5 space-y-2">
+                  <p className="text-xs font-bold text-amber-900 dark:text-amber-200">Lịch sử điều chỉnh tài chính (Immutable Adjustments)</p>
+                  {order.adjustments.map((adj) => (
+                    <div key={adj.id} className="text-xs border-t border-amber-200/70 dark:border-amber-800/60 pt-2 flex flex-wrap justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-[#101828] dark:text-white">{adj.reason}</p>
+                        <p className="text-[11px] font-mono text-[#667085]">
+                          {adj.field}: {typeof adj.previousValue === 'number' ? formatMoney(adj.previousValue) : adj.previousValue} → {typeof adj.newValue === 'number' ? formatMoney(adj.newValue) : adj.newValue}
+                        </p>
+                      </div>
+                      <span className="text-[11px] font-mono text-[#667085]">{adj.actor} · {formatDate(adj.createdAt)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               <div className="border border-[#E4E7EC] dark:border-slate-800 rounded-lg divide-y divide-[#E4E7EC] dark:divide-slate-800">
                 {[...order.timeline].reverse().map((ev, i) => (
                   <div key={`${ev.time}-${i}`} className="p-3.5 flex items-start gap-3">
@@ -1001,12 +1027,37 @@ export const AdminOrderEditorDrawer: React.FC<AdminOrderEditorDrawerProps> = ({
         {/* Sticky Footer with Review Note + Quick Status + Save */}
         <div className="p-4 border-t border-[#E4E7EC] dark:border-slate-800 bg-[#F7F9FC] dark:bg-slate-900 space-y-3 shrink-0">
           {canEditOrder && (
-            <input
-              value={reviewNote}
-              onChange={(e) => setReviewNote(e.target.value)}
-              placeholder="Ghi chú review / lý do chỉnh sửa (sẽ lưu vào lịch sử đơn hàng & Audit Log)..."
-              className="w-full px-3 py-2 text-xs border border-[#E4E7EC] dark:border-slate-700 rounded-md bg-white dark:bg-slate-800"
-            />
+            <div className="space-y-2">
+              {isFinancialLockedWarning && (
+                <label className="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-300 font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={adjustmentMode}
+                    onChange={(e) => setAdjustmentMode(e.target.checked)}
+                    className="accent-[#155EEF]"
+                  />
+                  Bật chế độ Điều chỉnh (Adjustment) — đơn đã thanh toán sẽ lưu bản ghi Trước/Sau + lý do thay vì ghi đè âm thầm.
+                </label>
+              )}
+              {orderStatus === 'paid' && order.orderStatus !== 'paid' && (!order.paymentRecords || order.paymentRecords.length === 0) && (
+                <input
+                  value={paymentReference}
+                  onChange={(e) => setPaymentReference(e.target.value)}
+                  placeholder="Mã tham chiếu thanh toán (bắt buộc để chuyển sang Đã thanh toán, VD: VCB-FT123456)"
+                  className="w-full px-3 py-2 text-xs border border-amber-300 dark:border-amber-700 rounded-md bg-white dark:bg-slate-800 font-mono"
+                />
+              )}
+              <input
+                value={reviewNote}
+                onChange={(e) => setReviewNote(e.target.value)}
+                placeholder={
+                  isFinancialLockedWarning && adjustmentMode
+                    ? 'Bắt buộc: Nhập lý do điều chỉnh tài chính (sẽ ghi Audit Log)...'
+                    : 'Ghi chú review / lý do chỉnh sửa (sẽ lưu vào lịch sử đơn hàng & Audit Log)...'
+                }
+                className="w-full px-3 py-2 text-xs border border-[#E4E7EC] dark:border-slate-700 rounded-md bg-white dark:bg-slate-800"
+              />
+            </div>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-1.5">

@@ -1,22 +1,15 @@
-# NEXO ONE V1.1 — Feature Status Matrix
+# NEXO ONE V1.2.1 — Feature Status
 
-| Module | Status | Mode |
+| Module | Status | Notes |
 | --- | --- | --- |
-| Organization Isolation & `permissionService` | Implemented & Tested | Client Demo Simulation (needs backend RLS in prod) |
-| Month-end & Leap-year Date Service | Implemented & Tested | Pure Client Engine |
-| Quotation Conversion Guard (`pending_payment`) | Implemented – Not Yet Tested E2E UI | Local Repository |
-| Installment Payment Schedules (40/30/20/10) | Implemented & Tested (logic) | Demo Payment |
-| Renewal Center & Multi-year Cycles | Implemented & Tested (logic) | Demo Payment |
-| Real Scannable QR Generator (`qrcode` PNG/SVG) | Implemented | Browser Native |
-| 30 Free Business Tools (`T001`–`T030`) | Implemented | Browser Calculators (API tools labeled clearly) |
-| Partner Master Data (60 multi-role profiles, PT01–PT15) | Implemented & Tested (seed counts) | Demo Seed |
-| Public Partner Center & 9-Step Onboarding | Implemented | Demo Mode |
-| Partner Mini Store (`/p/:partnerSlug`) | Implemented | Demo Mode |
-| Lead Registration & Privacy-safe Duplicate Check | Implemented & Tested (logic) | Local Repository |
-| Commission Engine (Net Revenue / Gross Profit / Reversal) | Implemented & Tested | Local Repository |
-| Partner Wallet Ledger & Payout Reservation | Implemented & Tested (10M/8M/2M verified) | Internal Demo Ledger |
-| Service Job Board, Matching Engine & Work Orders | Implemented & Tested (matching logic) | Local Repository |
-| Dual Acceptance (Internal + Customer) | Implemented | Local Repository |
-| Suppliers, Purchase Orders & Project Profitability | Implemented & Tested (30M/19M/11M verified) | Local Repository |
-| Partner Academy Quizzes & Internal Demo Certs | Implemented | Demo Internal Certificate |
-| Real Payment Gateways / Bank Payout / Supabase RLS | Requires External Integration | Blueprint SQL in `database/migrations/` |
+| Live Domain Lookup (`/domain-search`, `/api/domain-check`) | Live Integration (RDAP + DoH) | Preserved for Vercel & Express. Registrar confirmation still required for final registration. |
+| Domain Center & Pricing Master (`/domains/*`) | Complete (Demo Data) | Uses `buildDomainCartItem()` & `db.v12.domainExtensions`. |
+| Hosting, Cloud & Email Stores (`/hosting`, `/cloud`, `/email`) | Complete (Demo Data) | Configurator calculates specs & adds to cart. No live provisioning API. |
+| Website Store & 12-Step Configurator (`/websites/*`) | Complete (Demo Data) | 30+ templates, 6 interactive Live Previews, save/duplicate config. |
+| Software, Marketing, Creative & AI Stores | Complete (Demo Data) | Connected to live `ecosystemProducts` (including active `.asia` sites & `iMix Browser`). Ads budget separated. |
+| Multi-Vendor Service Marketplace (`/marketplace/services`) | Complete (Demo Data) | Admin approval mandatory before public listing. GMV / Fee / Seller Payable / Affiliate separated. |
+| Partner Seller Center & Mini Website Builder | Complete (Demo Data) | `/partner/listings`, `/partner/seller-orders`, `/partner/website` (6 themes). |
+| Admin Marketplace & Master Data Console | Complete (Demo Data) | `/admin/marketplace/*`, `/admin/master-data` (CRUD, CSV export/import, Ledger Reconciliation, Ownership Transfer). |
+| Unified Commission Engine & Renewal Center | Complete (Demo Mode) | Idempotent ledger events, partial refund reversals, immutable original partner ownership. |
+| Firebase Auth & Firestore | Live Integration (Configured) | Google Sign-In & Firestore rules deployed; Super Admins `taminhnghia.com@gmail.com`, `unicoffee.vn@gmail.com`. |
+| Real Payment Gateway / Domain Registrar / Cloud Provisioning | External Integration Required | Currently simulated in Demo Mode only. |
