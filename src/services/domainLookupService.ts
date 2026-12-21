@@ -96,7 +96,7 @@ async function fetchJsonSafe(url: string, headers: Record<string, string>, timeo
     signal: AbortSignal.timeout(timeoutMs),
   });
   let json: unknown = null;
-  if (res.ok) {
+  if (res.ok || res.status === 404) {
     try {
       json = await res.json();
     } catch {
@@ -214,7 +214,7 @@ async function lookupDirectlyInBrowser(domain: string): Promise<DomainLookupResu
           if (res.status === 200 && res.json) {
             return { found: true, sourceLabel: `RDAP (${new URL(rdapBase).hostname})`, ...parseRdapClient(res.json) };
           }
-          if (res.status === 404) {
+          if (res.status === 404 && (res.json as {errorCode?:number} | null)?.errorCode === 404) {
             return { found: false, sourceLabel: `RDAP (${new URL(rdapBase).hostname})`, nameservers: [] };
           }
           return { found: null, nameservers: [] };
@@ -283,19 +283,19 @@ async function lookupDirectlyInBrowser(domain: string): Promise<DomainLookupResu
     source = dns.provider;
     message = `Đã đăng ký (phát hiện ${dns.nameservers.length} NS / ${dns.aRecords.length} bản ghi A)`;
   } else if (rdap.found === false) {
-    status = 'available';
+    status = 'likely_available';
     confidence = 'authoritative';
     source = dns.ok ? `${rdap.sourceLabel} + ${dns.provider}` : rdap.sourceLabel || 'RDAP';
-    message = 'Có thể đăng ký (chưa ghi nhận trên hệ thống RDAP & DNS)';
+    message = 'RDAP chưa ghi nhận tên miền. Cần nhà đăng ký xác nhận.';
   } else if (dns.ok && (dns.nsStatus === 3 || dns.aStatus === 3)) {
-    status = 'likely_available';
+    status = 'unknown';
     confidence = 'dns';
     source = dns.provider;
     message = isVn
       ? 'Chưa có bản ghi DNS (cần xác nhận lại với VNNIC / nhà đăng ký trước khi thanh toán)'
       : 'Chưa có bản ghi DNS (có thể chưa đăng ký — xác nhận lại khi đặt mua)';
   } else if (dns.ok && dns.nsStatus === 0) {
-    status = 'likely_available';
+    status = 'unknown';
     confidence = 'dns';
     source = dns.provider;
     message = 'Không thấy bản ghi NS/A hoạt động — nên xác nhận lại với nhà đăng ký';

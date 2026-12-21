@@ -48,7 +48,7 @@ export const HomePage: React.FC = () => {
 
   const handleDomainSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = domainInput.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0].split('.')[0];
+    const cleaned = domainInput.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
     navigate(`/domain-search?q=${encodeURIComponent(cleaned || 'doanhnghiep')}&ext=${encodeURIComponent(domainExt)}`);
   };
 
@@ -221,7 +221,7 @@ export const HomePage: React.FC = () => {
                 <div className="max-w-md">
                   <h2 className="text-xl sm:text-2xl font-bold tracking-tight">{dict.sections.domainHeading}</h2>
                   <p className="text-xs text-slate-300 mt-1.5">
-                    Trong Demo Mode, kết quả kiểm tra tên miền chỉ mang tính mô phỏng — chưa kết nối Registrar API thực tế.
+                    Tra cứu RDAP hoặc DNS. Nhà đăng ký sẽ xác nhận khả năng đăng ký và giá cuối cùng.
                   </p>
                 </div>
                 <form onSubmit={handleDomainSubmit} className="flex-1 max-w-2xl flex flex-col sm:flex-row gap-2">
