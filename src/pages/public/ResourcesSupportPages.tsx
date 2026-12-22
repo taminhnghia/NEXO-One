@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Search, CheckCircle2, ArrowRight, Code2, LogOut, ShieldCheck, UserCheck, ChevronDown, ChevronUp } from 'lucide-react';
+import { Search, CheckCircle2, ArrowRight, Code2, LogOut, ShieldCheck, UserCheck, ChevronDown, ChevronUp, ExternalLink } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatDate, matchesSearch } from '../../utils/format';
@@ -8,6 +8,7 @@ import { DEMO_ROLE_LIST } from '../../config/roles';
 import { contactSchema } from '../../utils/validators';
 import { StatusText } from '../../components/common/StatusText';
 import { CLIENT_ENV } from '../../config/env';
+import { CLIENT_REFERENCE_PROJECTS } from '../../data/ecosystemV2';
 
 export const SupportCenterPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -337,25 +338,149 @@ export const BlogDetailPage: React.FC = () => {
 };
 
 export const PortfolioPage: React.FC = () => {
-  const items = useNexoStore((s) => s.db.portfolioItems);
+  const allPortfolio = useNexoStore((s) => s.db.portfolioItems);
+  const [industryFilter, setIndustryFilter] = useState('Tất cả');
+
+  const demoItems = allPortfolio.filter((pt) => pt.isDemo);
+  const industryGroups = ['Tất cả', ...Array.from(new Set(CLIENT_REFERENCE_PROJECTS.map((p) => p.industryGroup)))];
+  const visibleRefs =
+    industryFilter === 'Tất cả'
+      ? CLIENT_REFERENCE_PROJECTS
+      : CLIENT_REFERENCE_PROJECTS.filter((p) => p.industryGroup === industryFilter);
+
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-[#081B33]">Portfolio &amp; Case Study (DEMO)</h1>
-        <p className="text-sm text-[#667085] mt-1">Tất cả kịch bản bên dưới là ví dụ minh họa có gắn nhãn DEMO.</p>
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-10">
+      <div className="space-y-2">
+        <p className="text-xs font-semibold text-[#155EEF]">Portfolio &amp; Dự án tham khảo</p>
+        <h1 className="text-3xl font-bold text-[#081B33]">Dự án triển khai cho khách hàng &amp; Hệ sinh thái</h1>
+        <p className="text-sm text-[#667085] max-w-2xl">
+          Các website &amp; nền tảng thực tế đã triển khai theo từng ngành nghề, tách biệt rõ với kịch bản minh họa mẫu (DEMO).
+        </p>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {items.map((pt) => (
-          <div key={pt.id} className="bg-white border border-[#E4E7EC] rounded-lg p-6 space-y-3">
-            <p className="text-xs text-[#667085]">{pt.industry} · {pt.year} · DEMO</p>
-            <h2 className="text-lg font-bold text-[#081B33]">{pt.title}</h2>
-            <p className="text-xs text-[#155EEF] font-medium">{pt.client}</p>
-            <p className="text-xs text-[#344054]"><strong>Bài toán:</strong> {pt.challenge}</p>
-            <p className="text-xs text-[#344054]"><strong>Giải pháp:</strong> {pt.solution}</p>
-            <p className="text-xs text-[#16A34A] font-medium">{pt.outcome}</p>
+
+      {/* SOCIVI Ecosystem Product Highlight */}
+      <section className="bg-[#081B33] text-white rounded-xl p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="space-y-1.5 max-w-2xl">
+          <p className="text-[11px] font-mono uppercase tracking-wider text-[#00B8A9]">Sản phẩm trong Hệ sinh thái · AI Social Automation OS</p>
+          <h2 className="text-xl font-bold">SOCIVI — Create. Automate. Publish. Convert.</h2>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Studio Nội dung AI (1 Brief → 6 định dạng đa kênh), Voice AI song ngữ Việt–Anh, lịch đăng Fanpage/TikTok/Zalo, CRM/Sổ đơn và báo cáo ROI.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2.5 shrink-0">
+          <Link
+            to="/ecosystem/socivi"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-white text-[#081B33] rounded-md hover:bg-slate-100"
+          >
+            Hồ sơ sản phẩm <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+          <a
+            href="https://socivi.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#155EEF] text-white rounded-md hover:bg-[#2970FF]"
+          >
+            Mở socivi.vercel.app <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
+      </section>
+
+      {/* Real Client Reference Projects Grouped by Industry */}
+      <section className="space-y-5">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-bold text-[#081B33]">Dự án tham khảo theo ngành nghề ({CLIENT_REFERENCE_PROJECTS.length})</h2>
+            <p className="text-xs text-[#667085] mt-1">Thông tin mô tả được kiểm tra trực tiếp từ từng website đang hoạt động.</p>
           </div>
-        ))}
-      </div>
+          <div className="flex flex-wrap gap-1.5">
+            {industryGroups.map((ind) => (
+              <button
+                key={ind}
+                type="button"
+                onClick={() => setIndustryFilter(ind)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
+                  industryFilter === ind
+                    ? 'bg-[#081B33] text-white border-[#081B33]'
+                    : 'bg-white text-[#344054] border-[#E4E7EC] hover:border-[#155EEF]'
+                }`}
+              >
+                {ind}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          {visibleRefs.map((ref) => (
+            <article key={ref.id} className="bg-white border border-[#E4E7EC] rounded-xl p-6 flex flex-col justify-between gap-5 hover:border-[#155EEF] transition-colors">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-[#155EEF]">{ref.industryGroup}</span>
+                  <span className="text-[11px] font-mono text-[#667085]">{ref.code} · {ref.year}</span>
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-[#081B33]">{ref.name}</h3>
+                  <p className="text-xs text-[#667085] mt-0.5">{ref.client} · <em>&ldquo;{ref.tagline}&rdquo;</em></p>
+                </div>
+                <p className="text-xs text-[#344054] leading-relaxed">{ref.summary}</p>
+                <ul className="space-y-1.5 text-xs text-[#344054]">
+                  {ref.highlights.map((h) => (
+                    <li key={h} className="flex items-start gap-2">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#00B8A9] shrink-0 mt-0.5" />
+                      <span>{h}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {ref.servicesUsed.map((s) => (
+                    <span key={s} className="text-[11px] text-[#475467] bg-[#F7F9FC] border border-[#E4E7EC] px-2 py-0.5 rounded">
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="pt-4 border-t border-[#E4E7EC] flex flex-wrap items-center justify-between gap-3">
+                <a
+                  href={ref.liveUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#155EEF] hover:underline"
+                >
+                  Xem website thực tế <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+                <Link
+                  to={`/quote?product=${encodeURIComponent(ref.slug)}`}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md"
+                >
+                  Tư vấn dự án tương tự <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* Existing Demo Case Studies */}
+      {demoItems.length > 0 && (
+        <section className="space-y-4 pt-4 border-t border-[#E4E7EC]">
+          <div>
+            <h2 className="text-xl font-bold text-[#081B33]">Kịch bản triển khai minh họa (DEMO)</h2>
+            <p className="text-xs text-[#667085] mt-1">Các kịch bản bên dưới là ví dụ mẫu có gắn nhãn DEMO để minh họa quy trình giải pháp.</p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {demoItems.map((pt) => (
+              <div key={pt.id} className="bg-white border border-[#E4E7EC] rounded-lg p-6 space-y-3">
+                <p className="text-xs text-[#667085]">{pt.industry} · {pt.year} · DEMO</p>
+                <h3 className="text-base font-bold text-[#081B33]">{pt.title}</h3>
+                <p className="text-xs text-[#155EEF] font-medium">{pt.client}</p>
+                <p className="text-xs text-[#344054]"><strong>Bài toán:</strong> {pt.challenge}</p>
+                <p className="text-xs text-[#344054]"><strong>Giải pháp:</strong> {pt.solution}</p>
+                <p className="text-xs text-[#16A34A] font-medium">{pt.outcome}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 };

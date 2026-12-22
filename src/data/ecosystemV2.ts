@@ -251,6 +251,130 @@ export const INTEGRATION_REGISTRY: EcosystemIntegrationEntry[] = [
     ownerTeam: 'Commerce Ecosystem',
     lastVerifiedNote: 'Đang ở trạng thái Coming Soon.',
   },
+  {
+    id: 'INT-ECO-11',
+    slug: 'socivi',
+    code: 'ECO-SOCIVI',
+    name: 'SOCIVI',
+    category: 'AI & Tự động hóa Social Media',
+    market: 'Việt Nam & Đông Nam Á',
+    status: 'External Link',
+    integrationMode: 'external_redirect',
+    publicWebsiteUrl: 'https://socivi.vercel.app/',
+    apiEndpointConfigured: false,
+    ssoConnected: false,
+    healthCheckStatus: 'manual_review',
+    billingModel: 'Chờ phê duyệt bảng giá',
+    commercialPriceNote: 'Vận hành độc lập tại socivi.vercel.app; chưa mở thanh toán trực tiếp qua NEXO ONE.',
+    summary: 'AI Social Automation OS ("One Platform. Infinite Possibilities. Create. Automate. Publish. Convert.") — hợp nhất Studio Nội dung AI đa kênh, lịch đăng Fanpage, CRM/Sổ đơn, Voice & Video AI và báo cáo ROI.',
+    capabilities: [
+      'Studio Nội dung AI (1 Brief → 6 định dạng: Facebook + Auto-Plug, TikTok 30s, Carousel 5 slide, Threads, Zalo, Email) & thu thập URL/RSS',
+      'Voice AI song ngữ Việt–Anh (.MP3/.WAV), Video AI Studio & quét Policy TikTok/Facebook',
+      'Lịch đăng & xuất bản đa kênh (Facebook, TikTok, Instagram, YT Shorts, Threads, Zalo) kèm Campaign Launch Hub',
+      'CRM, Sổ Đơn, Báo Giá, nhắc chăm sóc khách qua Zalo (+3/+14 ngày), Watchdog Telegram/Zalo & phân tích ROI',
+    ],
+    ownerTeam: 'AI & Growth Product',
+    lastVerifiedNote: 'Đã kiểm tra trực tiếp metadata & bundle trên https://socivi.vercel.app/ (API & SSO chưa kết nối tự động với NEXO ONE).',
+  },
+];
+
+export interface ClientReferenceProject {
+  id: string;
+  code: string;
+  slug: string;
+  name: string;
+  client: string;
+  industryGroup: string;
+  industryDetail: string;
+  tagline: string;
+  liveUrl: string;
+  summary: string;
+  highlights: string[];
+  servicesUsed: string[];
+  year: string;
+}
+
+/**
+ * Verified client reference projects deployed on Vercel, grouped by industry.
+ * Descriptions are derived directly from each live site's metadata and UI bundle.
+ */
+export const CLIENT_REFERENCE_PROJECTS: ClientReferenceProject[] = [
+  {
+    id: 'REF-01',
+    code: 'REF-MAMACARE',
+    slug: 'mama-care-360-maternal-wellness',
+    name: 'Mama Care 360',
+    client: 'Quốc Hưng – Mama Care',
+    industryGroup: 'Mẹ & Bé / Sức khỏe',
+    industryDetail: 'Chăm sóc mẹ, Thương mại điện tử & Quản trị tăng trưởng',
+    tagline: 'Đồng hành cùng mẹ. Vun đắp tương lai.',
+    liveUrl: 'https://mama-care-eta.vercel.app/',
+    summary: 'Nền tảng chăm sóc mẹ (Maternal Wellness), thương mại điện tử và quản trị tăng trưởng cho Quốc Hưng – Mama Care, hỗ trợ trải nghiệm chọn sản phẩm, quy cách, hộp quà và combo định kỳ.',
+    highlights: [
+      'Danh mục chuyên biệt: Dinh dưỡng cho mẹ, Thức uống không caffeine, Chăm sóc cơ thể, Hộp quà & Combo',
+      'Trải nghiệm giỏ hàng linh hoạt theo quy cách và gói combo định kỳ',
+      'Cấu trúc dữ liệu sản phẩm sẵn sàng theo dõi lô hạn sử dụng (FEFO) và định hướng đồng bộ NEXO ERP',
+    ],
+    servicesUsed: ['Website TMĐT', 'UX/UI Ngành Mẹ & Bé', 'Quản lý Catalog & Combo', 'Định hướng ERP'],
+    year: '2026',
+  },
+  {
+    id: 'REF-02',
+    code: 'REF-GINSENG-TPCN',
+    slug: 'ginseng-corporate-cao-sam-thao-duoc',
+    name: 'Ginseng Corporate Website',
+    client: 'Cao Sâm & Thảo Dược Cao Cấp',
+    industryGroup: 'Thực phẩm chức năng & Thảo dược',
+    industryDetail: 'Website doanh nghiệp & Thương mại điện tử ngành sâm / thảo dược',
+    tagline: 'Cao Sâm & Thảo Dược Cao Cấp',
+    liveUrl: 'https://tpcn.vercel.app/',
+    summary: 'Website doanh nghiệp và thương mại điện tử chuyên ngành cao hồng sâm, cao hắc sâm, nhân sâm, sâm dạng stick, cao thảo dược và quà tặng sức khỏe cao cấp với thông tin minh bạch, đạt chuẩn quy trình quản trị chất lượng.',
+    highlights: [
+      'Phân nhóm rõ ràng: Cao hồng sâm, Cao hắc sâm, Cao nhân sâm, Sâm dạng stick, Cao thảo dược & Đông trùng hạ thảo',
+      'Khu vực giới thiệu quà tặng sức khỏe cao cấp và thông tin minh bạch cho khách hàng/đối tác',
+      'Hiển thị chuẩn khuyến cáo pháp lý ngành thực phẩm bảo vệ sức khỏe',
+    ],
+    servicesUsed: ['Website Doanh nghiệp', 'Thương mại điện tử TPCN', 'Thiết kế Bộ nhận diện số', 'Tuân thủ nội dung'],
+    year: '2026',
+  },
+  {
+    id: 'REF-03',
+    code: 'REF-CUBIC-ARCH',
+    slug: 'cubic-architecture-interior-3d',
+    name: 'CUBIC Architecture & Interior',
+    client: 'CUBIC Architecture & Interior',
+    industryGroup: 'Kiến trúc & Nội thất',
+    industryDetail: 'Kiến trúc, Nội thất cao cấp & 3D/AR Studio',
+    tagline: 'Giải pháp đồng bộ từ Ý tưởng đến Công trình.',
+    liveUrl: 'https://cube-coral.vercel.app/',
+    summary: 'Nền tảng thiết kế kiến trúc và nội thất cao cấp với khả năng xem trước 3D/AR trực tiếp trên trình duyệt, xuất CAD/render, bảng giá vật liệu thời gian thực và AI tư vấn không gian.',
+    highlights: [
+      'Trình xem mô hình biệt thự 3D/AR tương tác trực tiếp ngay trên trình duyệt (Studio 3D Viewer & Orbit Controls)',
+      'Materials Hub tra cứu bảng giá vật liệu thời gian thực & không gian làm việc Studio Workspace',
+      'Bộ sưu tập dự án tuyển chọn (biệt thự, nhà phố, căn hộ, thương mại), Nhật ký kiến trúc & Admin CMS',
+    ],
+    servicesUsed: ['Website Kiến trúc 3D/AR', 'Interactive Studio', 'Materials Hub', 'Admin CMS'],
+    year: '2026',
+  },
+  {
+    id: 'REF-04',
+    code: 'REF-AGRIGROW',
+    slug: 'agri-grow-nong-nghiep-thong-minh',
+    name: 'AGRI GROW',
+    client: 'AGRI GROW',
+    industryGroup: 'Nông nghiệp & Phân bón',
+    industryDetail: 'Nông nghiệp thông minh, Catalogue kỹ thuật & Cổng đại lý B2B',
+    tagline: 'Dinh dưỡng chuẩn. Mùa vàng bền vững.',
+    liveUrl: 'https://agrigrow-hazel.vercel.app/',
+    summary: 'Nền tảng nông nghiệp thông minh tích hợp catalogue phân bón chuẩn kỹ thuật, giải pháp dinh dưỡng theo 25 loại cây trồng, công cụ tính toán, truy xuất QR và cổng đại lý B2B toàn quốc.',
+    highlights: [
+      'Catalogue phân bón đầy đủ: NPK, hữu cơ, hữu cơ khoáng, vi sinh, trung/vi lượng, tan chậm và phân bón hòa tan',
+      'Phác đồ giải pháp dinh dưỡng theo 25 loại cây trồng kèm công cụ tính toán kỹ thuật',
+      'Truy xuất nguồn gốc bằng mã QR, ứng dụng PWA và cổng phân phối đại lý B2B',
+    ],
+    servicesUsed: ['Nền tảng Nông nghiệp số', 'Catalogue Kỹ thuật', 'Truy xuất QR & PWA', 'Cổng đại lý B2B'],
+    year: '2026',
+  },
 ];
 
 export interface IndustrySolutionTemplate25 {
