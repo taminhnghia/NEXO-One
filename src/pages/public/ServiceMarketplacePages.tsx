@@ -6,6 +6,7 @@ import { v12Actions } from '../../stores/useV12Store';
 import { getAccessiblePartnerProfile } from '../../services/accessControlService';
 import { formatDate, formatMoney } from '../../utils/format';
 import { StatusText } from '../../components/common/StatusText';
+import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
 import type { SellerType } from '../../types/v12';
 
 // ---------------------------------------------------------------------------
@@ -198,6 +199,10 @@ export const MarketplaceServiceDetailPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <SmartInterlinkSection
+        contextText={`${listing.title} ${listing.category} ${listing.shortDescription}`}
+      />
     </div>
   );
 };

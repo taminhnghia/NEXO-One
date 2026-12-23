@@ -5,6 +5,7 @@ import { FREE_TOOLS_CATALOG } from '../../data/seeds/contentSeed';
 import { formatMoney } from '../../utils/format';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { QrCodeDisplay } from '../../components/common/QrCodeCanvas';
+import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
 
 export const ToolsCenterPage: React.FC = () => {
   const [cat, setCat] = useState('ALL');
@@ -633,6 +634,11 @@ export const ToolDetailPage: React.FC = () => {
           Xem dịch vụ liên quan <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </div>
+
+      <SmartInterlinkSection
+        contextText={`${tool.name} ${tool.category} ${tool.description}`}
+        showTools={false}
+      />
     </div>
   );
 };

@@ -5,6 +5,7 @@ import { useNexoStore } from '../../stores/useNexoStore';
 import { StatusText } from '../../components/common/StatusText';
 import { LazyImage } from '../../components/common/MotionPrimitives';
 import { INDUSTRY_SOLUTIONS_25, INTEGRATION_REGISTRY } from '../../data/ecosystemV2';
+import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
 
 function getSafeHttpsUrl(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -301,6 +302,10 @@ export const IndustryDetailPage: React.FC = () => {
             </div>
           </div>
         )}
+
+        <SmartInterlinkSection
+          contextText={`${v2Ind.name} ${v2Ind.group} ${v2Ind.summary} ${v2Ind.recommendedModules.join(' ')}`}
+        />
       </div>
     );
   }
@@ -365,6 +370,10 @@ export const IndustryDetailPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <SmartInterlinkSection
+        contextText={`${ind.name} ${ind.summary} ${ind.recommendedSolutions.join(' ')}`}
+      />
     </div>
   );
 };

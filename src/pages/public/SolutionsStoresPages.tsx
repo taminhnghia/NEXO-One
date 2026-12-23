@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Bot, Check, ExternalLink, Megaphone, Palette, Layers, ShoppingCart } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { formatMoney, genId } from '../../utils/format';
+import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
 
 // ---------------------------------------------------------------------------
 // SOFTWARE & ECOSYSTEM STORE (/software, /software/:slug, /software/erp/configurator)
@@ -121,6 +122,10 @@ export const SoftwareDetailPage: React.FC = () => {
             )}
           </div>
         </div>
+        <SmartInterlinkSection
+          contextText={`${eco.name} ${eco.category} ${eco.description} ${eco.features.join(' ')}`}
+          excludeEcosystemSlug={eco.slug}
+        />
       </div>
     </div>
   );
@@ -338,6 +343,9 @@ export const MarketingPackageDetailPage: React.FC = () => {
             <ShoppingCart className="w-4 h-4" /> Đặt gói Marketing (Demo)
           </button>
         </div>
+        <SmartInterlinkSection
+          contextText={`marketing seo ads ${pkg.name} ${pkg.channels.join(' ')}`}
+        />
       </div>
     </div>
   );
@@ -509,6 +517,9 @@ export const CreativeDetailPage: React.FC = () => {
             Đặt dịch vụ ({formatMoney(item.basePrice, currency, currencies)})
           </button>
         </div>
+        <SmartInterlinkSection
+          contextText={`creative branding thiet ke ${item.name} ${item.deliverableFormats.join(' ')}`}
+        />
       </div>
     </div>
   );
@@ -652,6 +663,9 @@ export const AiServiceDetailPage: React.FC = () => {
             Đăng ký triển khai (Demo)
           </button>
         </div>
+        <SmartInterlinkSection
+          contextText={`ai automation chatbot ${item.name} ${item.channels.join(' ')}`}
+        />
       </div>
     </div>
   );

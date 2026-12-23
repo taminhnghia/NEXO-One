@@ -114,19 +114,26 @@ export const KnowledgeBasePage: React.FC = () => {
             ))}
           </div>
           {selected && (
-            <article className="lg:col-span-8 bg-white border border-[#E4E7EC] rounded-lg p-6 space-y-4">
-              <div>
-                <p className="text-xs text-[#155EEF] font-semibold">{selected.category}</p>
-                <h2 className="text-xl font-bold text-[#081B33] mt-1">{selected.title}</h2>
-              </div>
-              <p className="text-sm text-[#344054] whitespace-pre-line leading-relaxed">{selected.content}</p>
-              <div className="pt-4 border-t border-[#E4E7EC] flex flex-wrap items-center justify-between gap-3 text-xs">
-                <span className="text-[#667085]">Chưa giải quyết được vấn đề?</span>
-                <Link to="/account/tickets" className="text-[#155EEF] font-semibold hover:underline">
-                  Mở Ticket hỗ trợ →
-                </Link>
-              </div>
-            </article>
+            <div className="lg:col-span-8 space-y-5">
+              <article className="bg-white border border-[#E4E7EC] rounded-lg p-6 space-y-4">
+                <div>
+                  <p className="text-xs text-[#155EEF] font-semibold">{selected.category}</p>
+                  <h2 className="text-xl font-bold text-[#081B33] mt-1">{selected.title}</h2>
+                </div>
+                <p className="text-sm text-[#344054] whitespace-pre-line leading-relaxed">{selected.content}</p>
+                <div className="pt-4 border-t border-[#E4E7EC] flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <span className="text-[#667085]">Chưa giải quyết được vấn đề?</span>
+                  <Link to="/account/tickets" className="text-[#155EEF] font-semibold hover:underline">
+                    Mở Ticket hỗ trợ →
+                  </Link>
+                </div>
+              </article>
+
+              <SmartInterlinkSection
+                contextText={`${selected.title} ${selected.category} ${selected.summary}`}
+                compact
+              />
+            </div>
           )}
         </div>
       )}
@@ -535,6 +542,10 @@ export const PortfolioPage: React.FC = () => {
           </div>
         </section>
       )}
+
+      <SmartInterlinkSection
+        contextText={`website thuong hieu ${industryFilter === 'Tất cả' ? 'doanh nghiep ban le cafe f&b' : industryFilter} erp marketing`}
+      />
     </div>
   );
 };

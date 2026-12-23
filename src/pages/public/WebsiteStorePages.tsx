@@ -18,6 +18,7 @@ import {
 import { useNexoStore } from '../../stores/useNexoStore';
 import { buildDomainCartItem } from '../../services/domainPricingService';
 import { formatMoney, genId } from '../../utils/format';
+import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
 import type { WebsiteTemplateV12 } from '../../types/v12';
 
 // ---------------------------------------------------------------------------
@@ -517,6 +518,10 @@ export const WebsiteTemplateDetailPage: React.FC = () => {
             </div>
           </div>
         </div>
+
+        <SmartInterlinkSection
+          contextText={`website template ${tpl.name} ${tpl.industryCode} domain hosting seo marketing`}
+        />
       </div>
     </div>
   );

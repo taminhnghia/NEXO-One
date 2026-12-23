@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Cloud, HardDrive, Mail, Server, ShieldCheck, ShoppingCart } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { formatMoney, genId } from '../../utils/format';
+import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
 
 export const HostingStorePage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -248,6 +249,9 @@ export const HostingDetailPage: React.FC = () => {
             Đăng ký gói {plan.name} (Demo)
           </button>
         </div>
+        <SmartInterlinkSection
+          contextText={`hosting cloud vps ${plan.name} ${plan.tier} domain email ssl website`}
+        />
       </div>
     </div>
   );

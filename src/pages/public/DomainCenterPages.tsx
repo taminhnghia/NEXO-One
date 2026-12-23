@@ -22,6 +22,7 @@ import {
 } from '../../services/domainPricingService';
 import { checkDomainLive, normalizeDomainInput, type DomainLookupResult } from '../../services/domainLookupService';
 import { formatMoney } from '../../utils/format';
+import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
 
 const SUBNAV = [
   { to: '/domains', label: 'Tổng quan' },
@@ -782,6 +783,10 @@ export const DomainExtensionDetailPage: React.FC = () => {
             </div>
           </div>
         </div>
+
+        <SmartInterlinkSection
+          contextText={`domain ten mien ${ext.extension} ${ext.category} hosting email ssl website`}
+        />
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Search, Download, ShoppingCart, Check } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { formatMoney, genId, matchesSearch } from '../../utils/format';
+import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
 
 export const MarketplacePage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -195,6 +196,11 @@ export const MarketplaceDetailPage: React.FC = () => {
           </p>
         </aside>
       </div>
+
+      <SmartInterlinkSection
+        contextText={`${item.name} ${item.nameEn} ${item.subcategory} ${item.shortDescription}`}
+        excludeProductId={item.id}
+      />
     </div>
   );
 };
