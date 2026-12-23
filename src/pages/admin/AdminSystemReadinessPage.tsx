@@ -21,6 +21,7 @@ import {
 } from '../../data/productSchemas';
 import { WORKFLOW_ACTION_CLASSIFICATION } from '../../data/superstoreV31';
 import { OWNER_ENV_REQUIREMENTS_V39 } from '../../data/businessEngineV35';
+import { OWNER_PAYMENT_SETUP_STEPS_VI } from '../../data/paymentCore';
 
 type CheckState = 'Ready' | 'Configuration Required' | 'Error' | 'Disabled' | 'Manual Verification Required';
 type GroupKey = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
@@ -481,13 +482,13 @@ export const AdminSystemReadinessPage: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[#155EEF] inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4" /> Production Readiness Center V3.9.4 · Mega 17
+            <ShieldCheck className="w-4 h-4" /> Production Readiness Center V3.9.5 · Mega 18
           </p>
           <h1 className="text-2xl font-bold text-[#081B33] dark:text-white mt-1">
-            Trung tâm Kiểm tra Sẵn sàng V3.9.4 (6 nhóm A–F)
+            Trung tâm Kiểm tra Sẵn sàng V3.9.5 (6 nhóm A–F)
           </h1>
           <p className="text-xs text-[#667085] mt-1">
-            Trạng thái nghiệm thu: <strong>IMPLEMENTED — BLOCKED_OWNER_ACTION</strong>. Official: <span className="font-mono">https://nexoone.asia</span> · Fallback: <span className="font-mono">https://nexo-one-drab.vercel.app</span>.
+            Trạng thái nghiệm thu: <strong>IMPLEMENTED - PAYMENT ACCEPTANCE PENDING</strong>. Official: <span className="font-mono">https://nexoone.asia</span> · Fallback: <span className="font-mono">https://nexo-one-drab.vercel.app</span>.
           </p>
         </div>
         <button
@@ -520,7 +521,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
           <p className="text-xs text-[#667085]">Phiên bản / Mode</p>
           <p className="text-base font-bold font-mono text-[#081B33] dark:text-white mt-1">
-            {config?.version || 'V3.9.4'} · {config?.businessMode || 'precommercial'}
+            {config?.version || 'V3.9.5'} · {config?.businessMode || 'precommercial'}
           </p>
         </div>
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
@@ -537,6 +538,23 @@ export const AdminSystemReadinessPage: React.FC = () => {
           <p className="text-xs text-[#667085]">Feature Flags</p>
           <p className="text-lg font-bold font-mono text-[#155EEF] mt-1">{FEATURE_FLAG_REGISTRY.length} Flags</p>
         </div>
+      </div>
+
+      <div className="p-4 bg-[#EFF5FF] dark:bg-slate-900 border border-[#BFD7FF] dark:border-slate-700 rounded-lg flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="space-y-0.5">
+          <p className="font-bold text-[#081B33] dark:text-white">
+            Owner Payment Setup Center (V3.9.5 · {OWNER_PAYMENT_SETUP_STEPS_VI.length} bước tiếng Việt)
+          </p>
+          <p className="text-[#475467] dark:text-slate-300">
+            Cổng thanh toán, đối soát CSV dry-run, feature flags và kiểm tra sẵn sàng tài chính — giữ nguyên khóa an toàn <span className="font-mono">PAYMENT_ENABLED=false</span>, không lộ secret.
+          </p>
+        </div>
+        <Link
+          to="/admin/finance"
+          className="px-3.5 py-2 font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md whitespace-nowrap"
+        >
+          Mở Finance &amp; Payment Center →
+        </Link>
       </div>
 
       {groupKeys.map((gk) => {
@@ -664,7 +682,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
       <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
         <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800">
           <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
-            Owner Setup Wizard — Phân loại biến môi trường (V3.9.4 · Canonical Schema)
+            Owner Setup Wizard — Phân loại biến môi trường (V3.9.5 · Canonical Schema)
           </h2>
           <p className="text-[11px] text-[#667085] mt-0.5">
             Không bao giờ in hoặc yêu cầu dán giá trị bí mật trên giao diện. Phân biệt rõ CONFIGURED và VERIFIED qua live runtime check.

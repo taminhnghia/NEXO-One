@@ -34,3 +34,9 @@ Trạng thái hiện tại: **`IMPLEMENTED — BLOCKED_OWNER_ACTION`** (Chưa m�
 - `EINVOICE_PROVIDER_API_KEY` — hóa đơn điện tử VAT.
 - `REAL_PAYOUT_ENABLED=true` / `AUTO_SETTLEMENT_ENABLED=true` — **chỉ bật khi có phê duyệt tài chính**.
 - Gỡ `noindex, nofollow` khỏi `index.html` và cập nhật `public/robots.txt` khi mở public SEO.
+
+## D. Cập nhật Mega Prompt 18 (`V3.9.5` — Payment, Finance & Reconciliation Center)
+- Trạng thái: **`IMPLEMENTED - PAYMENT ACCEPTANCE PENDING`** (giữ `PAYMENT_ENABLED=false`, `LIVE_PAYMENT_ENABLED=false`, `PAYMENT_SANDBOX_ENABLED=false`, `AUTO_REFUND_ENABLED=false`).
+- Toàn bộ 10 bước thiết lập cổng thanh toán (`PAYOS`, `VIETQR`, `BANK_TRANSFER`, `CORPORATE_CREDIT`), đối soát CSV dry-run và checklist mở thương mại xem tại **`docs/OWNER_PAYMENT_SETUP_VI.md`** và **`docs/COMMERCIAL_LAUNCH_CHECKLIST.md`**.
+- Toàn bộ 15 collection tài chính mới nằm trong **`DRAFT_firestore.rules` (Mục 21)** — **chưa deploy live**; chạy `npm run test:rules` (có Java) để kiểm tra trước khi deploy.
+

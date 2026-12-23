@@ -4,6 +4,7 @@ import {
   type FeatureFlagStateMap,
   type FeatureFlagStatus,
 } from '../src/config/featureFlags.js';
+import type { PaymentFeatureFlags } from '../src/data/paymentCore.js';
 
 export type ServerAppEnv = 'development' | 'preview' | 'production';
 export type ServerBusinessMode = 'demo' | 'precommercial' | 'commercial';
@@ -36,6 +37,37 @@ export function getServerBusinessMode(): ServerBusinessMode {
   if (raw === 'commercial') return 'commercial';
   if (raw === 'demo') return 'demo';
   return 'precommercial';
+}
+
+function parseStrictBoolFlag(raw: string | undefined, defaultValue = false): boolean {
+  if (!raw) return defaultValue;
+  const v = raw.trim().toLowerCase();
+  if (v === 'true' || v === '1' || v === 'yes') return true;
+  return false;
+}
+
+/**
+ * Centralized fail-closed payment & finance feature flags (V3.9.5 Mega Prompt 18).
+ * In precommercial mode, LIVE_PAYMENT_ENABLED, REAL_PAYOUT_ENABLED, AUTO_SETTLEMENT_ENABLED,
+ * and AUTO_REFUND_ENABLED are strictly forced false unless explicitly enabled in commercial mode.
+ */
+export function getServerPaymentFeatureFlags(): PaymentFeatureFlags {
+  const mode = getServerBusinessMode();
+  const paymentEnabled = parseStrictBoolFlag(process.env.PAYMENT_ENABLED, false);
+  const sandboxEnabled = parseStrictBoolFlag(process.env.PAYMENT_SANDBOX_ENABLED, false);
+  const liveRequested = parseStrictBoolFlag(process.env.LIVE_PAYMENT_ENABLED, false);
+  const autoRefundRequested = parseStrictBoolFlag(process.env.AUTO_REFUND_ENABLED, false);
+  const realPayoutRequested = parseStrictBoolFlag(process.env.REAL_PAYOUT_ENABLED, false);
+  const autoSettlementRequested = parseStrictBoolFlag(process.env.AUTO_SETTLEMENT_ENABLED, false);
+
+  return {
+    PAYMENT_ENABLED: paymentEnabled,
+    PAYMENT_SANDBOX_ENABLED: sandboxEnabled,
+    LIVE_PAYMENT_ENABLED: mode === 'commercial' && paymentEnabled && liveRequested,
+    AUTO_REFUND_ENABLED: mode === 'commercial' && autoRefundRequested,
+    REAL_PAYOUT_ENABLED: mode === 'commercial' && realPayoutRequested,
+    AUTO_SETTLEMENT_ENABLED: mode === 'commercial' && autoSettlementRequested,
+  };
 }
 
 export const OFFICIAL_PLANNED_DOMAIN = 'nexoone.asia';
@@ -175,7 +207,7 @@ export function getPublicRuntimeConfig() {
 
   return {
     appName: 'NEXO ONE',
-    version: 'V3.9.4',
+    version: 'V3.9.5',
     appEnv,
     businessMode,
     appUrl: getServerAppUrl(),
@@ -185,6 +217,7 @@ export function getPublicRuntimeConfig() {
     vercelFallbackUrl: VERCEL_FALLBACK_URL,
     allowSeoIndexing: businessMode === 'commercial' && appEnv === 'production',
     runtime: process.env.VERCEL ? 'vercel-serverless' : 'node-express',
+    paymentFeatureFlags: getServerPaymentFeatureFlags(),
     integrations: {
       domainLookup: 'live',
       firebaseClient: 'configured',

@@ -24,7 +24,7 @@ import {
 } from 'firebase/firestore';
 
 /**
- * Executable Firestore Emulator Security Rules Test Suite (V3.9.4 — Mini Prompt 17B)
+ * Executable Firestore Emulator Security Rules Test Suite (V3.9.5 — Mega Prompt 18)
  *
  * Runs automatically with real Firebase SDK operations against the local Firestore Emulator via:
  *   npm run test:rules
@@ -253,6 +253,45 @@ describe.skipIf(!HAS_EMULATOR)(
           createdAt: now,
         });
         await setDoc(doc(db, 'idempotencyKeys/idem-1'), { state: 'LOCKED' });
+
+        // V3.9.5 Payment, Finance & Reconciliation seed records
+        await setDoc(doc(db, 'paymentIntents/pi-alice'), {
+          customerId: 'alice',
+          organizationId: 'org-a',
+          amountMinor: 500000,
+          currency: 'VND',
+          status: 'PENDING_PAYMENT',
+        });
+        await setDoc(doc(db, 'paymentIntents/pi-bob'), {
+          customerId: 'bob',
+          organizationId: 'org-b',
+          amountMinor: 900000,
+          currency: 'VND',
+          status: 'PENDING_PAYMENT',
+        });
+        await setDoc(doc(db, 'paymentTransactions/tx-alice'), {
+          customerId: 'alice',
+          amountMinor: 500000,
+          currency: 'VND',
+        });
+        await setDoc(doc(db, 'refundRequests/ref-alice'), {
+          requestedByUid: 'alice',
+          amountMinor: 100000,
+          status: 'REQUESTED',
+        });
+        await setDoc(doc(db, 'financialJournalEntries/je-1'), {
+          currency: 'VND',
+          debitMinor: 500000,
+          creditMinor: 500000,
+        });
+        await setDoc(doc(db, 'financialAuditLogs/fa-1'), {
+          action: 'PAYMENT_WEBHOOK_VERIFIED',
+          createdAt: now,
+        });
+        await setDoc(doc(db, 'creditPolicies/cp-org-a'), {
+          organizationId: 'org-a',
+          creditLimitMinor: 10000000,
+        });
       });
     });
 
@@ -444,6 +483,74 @@ describe.skipIf(!HAS_EMULATOR)(
       );
       await assertFails(updateDoc(doc(superAdmin, 'auditLogs/log-1'), { action: 'TAMPERED' }));
       await assertFails(deleteDoc(doc(superAdmin, 'auditLogs/log-1')));
+    });
+
+    it('10. V3.9.5 payment, journal, refund, and financialAuditLogs are strictly server-controlled', async () => {
+      const guest = getDb(testEnv.unauthenticatedContext());
+      const alice = getDb(
+        testEnv.authenticatedContext('alice', { email: 'alice@example.com', email_verified: true })
+      );
+      const bob = getDb(
+        testEnv.authenticatedContext('bob', { email: 'bob@example.com', email_verified: true })
+      );
+      const staffAdmin = getDb(
+        testEnv.authenticatedContext('staff-admin', { email: 'staff@nexoone.asia', email_verified: true })
+      );
+      const superAdmin = getDb(
+        testEnv.authenticatedContext('super', { email: SUPER_ADMIN_EMAIL, email_verified: true })
+      );
+
+      // Guests blocked from all payment/finance collections
+      await assertFails(getDoc(doc(guest, 'paymentIntents/pi-alice')));
+      await assertFails(getDoc(doc(guest, 'financialJournalEntries/je-1')));
+      await assertFails(getDoc(doc(guest, 'financialAuditLogs/fa-1')));
+      await assertFails(getDoc(doc(guest, 'refundRequests/ref-alice')));
+      await assertFails(setDoc(doc(guest, 'paymentIntents/pi-guest'), { customerId: 'guest' }));
+
+      // Customers read only own intents/tx/refunds; isolated from other users and internal finance tables
+      await assertSucceeds(getDoc(doc(alice, 'paymentIntents/pi-alice')));
+      await assertSucceeds(getDoc(doc(alice, 'paymentTransactions/tx-alice')));
+      await assertSucceeds(getDoc(doc(alice, 'refundRequests/ref-alice')));
+      await assertFails(getDoc(doc(bob, 'paymentIntents/pi-alice')));
+      await assertFails(getDoc(doc(alice, 'paymentIntents/pi-bob')));
+      await assertFails(getDoc(doc(alice, 'financialJournalEntries/je-1')));
+      await assertFails(getDoc(doc(alice, 'financialAuditLogs/fa-1')));
+      await assertFails(getDoc(doc(alice, 'creditPolicies/cp-org-a')));
+
+      // Customers CANNOT write/forge payment records
+      await assertFails(
+        setDoc(doc(alice, 'paymentIntents/pi-fake'), { customerId: 'alice', status: 'PAID' })
+      );
+      await assertFails(
+        updateDoc(doc(alice, 'paymentIntents/pi-alice'), { status: 'PAID' })
+      );
+      await assertFails(
+        setDoc(doc(alice, 'paymentTransactions/tx-fake'), { customerId: 'alice', amountMinor: 0 })
+      );
+      await assertFails(
+        setDoc(doc(alice, 'refundRequests/ref-fake'), { requestedByUid: 'alice', status: 'APPROVED' })
+      );
+      await assertFails(
+        setDoc(doc(alice, 'creditPolicies/cp-fake'), { organizationId: 'org-a', creditLimitMinor: 999999999 })
+      );
+
+      // Even admins & superAdmins can read journals/audit logs but CANNOT mutate/delete them
+      await assertSucceeds(getDoc(doc(staffAdmin, 'financialJournalEntries/je-1')));
+      await assertSucceeds(getDoc(doc(staffAdmin, 'financialAuditLogs/fa-1')));
+      await assertFails(
+        setDoc(doc(superAdmin, 'financialJournalEntries/je-manual'), { debitMinor: 1, creditMinor: 1 })
+      );
+      await assertFails(
+        updateDoc(doc(superAdmin, 'financialJournalEntries/je-1'), { debitMinor: 0 })
+      );
+      await assertFails(deleteDoc(doc(superAdmin, 'financialJournalEntries/je-1')));
+      await assertFails(
+        setDoc(doc(superAdmin, 'financialAuditLogs/fa-manual'), { action: 'FORGED' })
+      );
+      await assertFails(
+        updateDoc(doc(superAdmin, 'financialAuditLogs/fa-1'), { action: 'TAMPERED' })
+      );
+      await assertFails(deleteDoc(doc(superAdmin, 'financialAuditLogs/fa-1')));
     });
   }
 );

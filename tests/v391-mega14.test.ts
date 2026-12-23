@@ -183,7 +183,7 @@ describe('V3.9.1 Phase B02 — Honest Health DB State & BIZBOX Registry Update',
 
     await healthHandler(req, res);
     expect(statusCode).toBe(200);
-    expect(body.version).toBe('V3.9.4');
+    expect(body.version).toBe('V3.9.5');
     expect([
       'NOT_CONFIGURED',
       'CONFIGURED_NOT_VERIFIED',
@@ -204,7 +204,7 @@ describe('V3.9.1 Phase B02 — Honest Health DB State & BIZBOX Registry Update',
     expect(bizbox?.status).toBe('External Link');
     expect(bizbox?.apiEndpointConfigured).toBe(false);
     expect(bizbox?.ssoConnected).toBe(false);
-    expect(CLIENT_ENV.version).toBe('V3.9.4');
+    expect(CLIENT_ENV.version).toBe('V3.9.5');
   });
 
   it('keeps Vercel Hobby /api/ file count <= 12', () => {

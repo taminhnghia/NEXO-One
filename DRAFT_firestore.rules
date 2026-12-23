@@ -645,5 +645,109 @@ service cloud.firestore {
       allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
       allow create, update, delete: if isSuperAdmin();
     }
+
+    // ---------------------------------------------------------
+    // 21. V3.9.5 UNIFIED PAYMENT, FINANCE & RECONCILIATION (DRAFT)
+    // All financial mutations are STRICTLY server-controlled.
+    // Do NOT deploy over live firestore.rules without owner approval.
+    // ---------------------------------------------------------
+    match /paymentProviders/{providerId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Server-only configuration (no merchant secrets)
+    }
+
+    match /merchantAccounts/{merchantId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /paymentIntents/{intentId} {
+      allow get: if isValidId(intentId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().customerId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create, update, delete: if false; // Server-only canonical pricing & state machine
+    }
+
+    match /paymentTransactions/{txId} {
+      allow get: if isValidId(txId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().customerId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /paymentEvents/{eventId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Immutable server-only events
+    }
+
+    match /paymentAllocations/{allocId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /billingDocuments/{docId} {
+      allow get: if isValidId(docId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().customerId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /billingSchedules/{scheduleId} {
+      allow get: if isValidId(scheduleId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().customerId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /receivables/{receivableId} {
+      allow get: if isValidId(receivableId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().customerId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /creditPolicies/{policyId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /refundRequests/{refundId} {
+      allow get: if isValidId(refundId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().requestedByUid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.requestedByUid == request.auth.uid);
+      allow create, update, delete: if false; // Maker-checker server workflow only
+    }
+
+    match /reconciliationBatches/{batchId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /reconciliationItems/{itemId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /financialJournalEntries/{journalId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Append-only balanced server subledger
+    }
+
+    match /financialAuditLogs/{auditId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false; // Immutable server audit trail
+    }
   }
 }

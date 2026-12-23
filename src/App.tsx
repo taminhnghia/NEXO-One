@@ -99,6 +99,7 @@ const CustomerProjectsPage = lazyNamed(() => import('./pages/customer/CustomerOp
 const CustomerQuotationsPage = lazyNamed(() => import('./pages/customer/CustomerOpsPages'), 'CustomerQuotationsPage');
 const CustomerTicketsPage = lazyNamed(() => import('./pages/customer/CustomerOpsPages'), 'CustomerTicketsPage');
 const CustomerRenewalCenterPage = lazyNamed(() => import('./pages/customer/CustomerRenewalCenterPage'), 'CustomerRenewalCenterPage');
+const CustomerBillingCenterPage = lazyNamed(() => import('./pages/customer/CustomerBillingCenterPage'), 'CustomerBillingCenterPage');
 
 // Partner Portal & Public Partner Center (lazy-loaded)
 const PartnerJobsAndWorkOrdersPage = lazyNamed(() => import('./pages/partner/PartnerNetworkPortalPages'), 'PartnerJobsAndWorkOrdersPage');
@@ -146,6 +147,7 @@ const AdminMasterDataPage = lazyNamed(() => import('./pages/admin/AdminV12Master
 const AdminSystemReadinessPage = lazyNamed(() => import('./pages/admin/AdminSystemReadinessPage'), 'AdminSystemReadinessPage');
 const AdminAutomationCenterPage = lazyNamed(() => import('./pages/admin/AdminAutomationCenterPage'), 'AdminAutomationCenterPage');
 const AdminDataQualityPage = lazyNamed(() => import('./pages/admin/AdminDataQualityPage'), 'AdminDataQualityPage');
+const AdminFinanceCenterPage = lazyNamed(() => import('./pages/admin/AdminFinanceCenterPage'), 'AdminFinanceCenterPage');
 
 // Commercial Storefronts, Solutions & Marketplace (lazy-loaded)
 const DomainBulkSearchPage = lazyNamed(() => import('./pages/public/DomainCenterPages'), 'DomainBulkSearchPage');
@@ -203,6 +205,7 @@ const ACCOUNT_NAV: PortalNavItem[] = [
   { label: 'Dự án triển khai', to: '/account/projects', icon: Briefcase },
   { label: 'Marketing & Duyệt bài', to: '/account/marketing', icon: Megaphone },
   { label: 'Đơn hàng', to: '/account/orders', icon: ShoppingBag },
+  { label: 'Thanh toán & Hóa đơn', to: '/account/billing', icon: Wallet },
   { label: 'Báo giá', to: '/account/quotations', icon: FileSpreadsheet },
   { label: 'Tải xuống', to: '/account/downloads', icon: Download },
   { label: 'Hỗ trợ / Ticket', to: '/account/tickets', icon: Headphones },
@@ -236,6 +239,7 @@ const WORKSPACE_NAV: PortalNavItem[] = [
 const ADMIN_NAV: PortalNavItem[] = [
   { label: 'Điều hành tổng quan', to: '/admin', icon: LayoutDashboard, end: true },
   { label: 'Đơn hàng & Đợt TT', to: '/admin/orders', icon: ShoppingBag },
+  { label: 'Finance & Payment Center', to: '/admin/finance', icon: Wallet },
   { label: 'Khách hàng & Tổ chức', to: '/admin/customers', icon: Users },
   { label: 'Danh mục 120 dịch vụ', to: '/admin/catalog', icon: Package },
   { label: 'Mã giảm giá', to: '/admin/coupons', icon: Tag },
@@ -263,6 +267,7 @@ const ADMIN_NAV: PortalNavItem[] = [
 const SUPER_ADMIN_NAV: PortalNavItem[] = [
   { label: 'Hệ thống & Audit Log', to: '/super-admin', icon: Activity, end: true },
   { label: 'Readiness Center', to: '/super-admin/readiness', icon: Activity },
+  { label: 'Finance & Payment Center', to: '/super-admin/finance', icon: Wallet },
   { label: 'Automation Center', to: '/super-admin/automation', icon: Activity },
   { label: 'Data Quality Center', to: '/super-admin/data-quality', icon: Database },
   { label: 'Điều hành tổng quan', to: '/super-admin/executive', icon: LayoutDashboard },
@@ -503,6 +508,7 @@ export function App() {
             <Route path="projects" element={<CustomerProjectsPage />} />
             <Route path="marketing" element={<CustomerMarketingPage />} />
             <Route path="orders" element={<CustomerOrdersPage />} />
+            <Route path="billing" element={<CustomerBillingCenterPage />} />
             <Route path="quotations" element={<CustomerQuotationsPage />} />
             <Route path="downloads" element={<CustomerDownloadsPage />} />
             <Route path="tickets" element={<CustomerTicketsPage />} />
@@ -577,6 +583,7 @@ export function App() {
             <Route index element={<AdminExecutiveDashboard />} />
             <Route path="orders" element={<AdminOrdersPage />} />
             <Route path="orders/:orderId" element={<AdminOrdersPage />} />
+            <Route path="finance" element={<AdminFinanceCenterPage />} />
             <Route path="customers" element={<AdminCustomersPage />} />
             <Route path="customers/:customerId" element={<AdminCustomer360Page />} />
             <Route path="catalog" element={<AdminCatalogPage />} />
@@ -615,6 +622,7 @@ export function App() {
           >
             <Route index element={<AdminSystemDemoPage />} />
             <Route path="readiness" element={<AdminSystemReadinessPage />} />
+            <Route path="finance" element={<AdminFinanceCenterPage />} />
             <Route path="automation" element={<AdminAutomationCenterPage />} />
             <Route path="data-quality" element={<AdminDataQualityPage />} />
             <Route path="executive" element={<AdminExecutiveDashboard />} />

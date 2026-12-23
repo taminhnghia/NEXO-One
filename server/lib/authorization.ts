@@ -35,6 +35,9 @@ const ORG_ROLE_TO_PERMISSIONS: Record<string, ReadonlySet<Permission>> = {
     'pricing:read_public',
     'analytics:read',
     'audit:read',
+    'PAYMENT_VIEW',
+    'PAYMENT_CREATE',
+    'REFUND_REQUEST',
   ]),
   owner: new Set<Permission>([
     'leads:read_all',
@@ -96,6 +99,13 @@ const ORG_ROLE_TO_PERMISSIONS: Record<string, ReadonlySet<Permission>> = {
     'quotes:read_all',
     'pricing:read_public',
     'audit:read',
+    'PAYMENT_VIEW',
+    'PAYMENT_RECONCILE',
+    'PAYMENT_APPROVE',
+    'REFUND_REQUEST',
+    'REFUND_APPROVE',
+    'FINANCE_EXPORT',
+    'CREDIT_APPROVE',
   ]),
   customer_support: new Set<Permission>([
     'tickets:read_all',
@@ -490,6 +500,17 @@ export function rejectSpoofedRoleClaim(body: Record<string, unknown>): void {
     'excludeFromCommercialRevenue',
     'pricingSnapshot',
     'pricingSnapshots',
+    'paymentStatus',
+    'verifiedAmount',
+    'amountPaid',
+    'creditLimit',
+    'availableCredit',
+    'journalEntry',
+    'reconciliationStatus',
+    'approvedBy',
+    'providerVerified',
+    'autoRefundEnabled',
+    'livePaymentEnabled',
   ];
   for (const key of forbiddenKeys) {
     if (key in body && body[key] !== undefined) {

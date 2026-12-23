@@ -1,12 +1,14 @@
-# Checklist Mở bán Thương mại Chính thức
+# COMMERCIAL LAUNCH CHECKLIST — NEXO ONE V3.9.5
 
-**Trạng thái hiện tại**: `PRE-COMMERCIAL` (chưa mở bán thu tiền thật).
+Current state: **`PRE-COMMERCIAL — NOT APPROVED FOR LIVE PAYMENTS OR PAYOUTS`**
 
-- [ ] **P0 — Cơ sở dữ liệu server**: Đã cấu hình IAM Firebase Admin SDK, `POST /api/orders` lưu DB thật thay vì `503`.
-- [ ] **P0 — Bảo mật phiên**: Đã cấu hình `SESSION_SECRET` bền vững (>= 16 ký tự).
-- [ ] **P0 — Rules**: Đã vượt qua Firebase Emulator test và deploy `DRAFT_firestore.rules`.
-- [ ] **P0 — Bảng giá**: Toàn bộ SKU mở bán có `priceApproved === true`, hiệu lực rõ ràng, đã duyệt biên lợi nhuận.
-- [ ] **P0 — Thanh toán & Hóa đơn**: Đã kiểm thử webhook VNPay/PayOS và xuất hóa đơn VAT nháp.
-- [ ] **P0 — Cấp phát dịch vụ**: Có Registrar API / quy trình fulfillment SLA rõ ràng.
-- [ ] **P1 — Pháp lý & Liên hệ**: Chính sách hoàn tiền, bảo mật, hotline/email thật trên CMS.
-- [ ] **P1 — SEO**: Chỉ bật `allowSeoIndexing = true` khi gắn tên miền thương mại chính thức.
+- [ ] `npm run test:rules` passes 100% locally against Java Firestore Emulator.
+- [ ] Approved `DRAFT_firestore.rules` (including Section 21) and `database/firestore.indexes.json` deployed by owner to `lucky-etching-j3zd3`.
+- [ ] Server-side Firebase Admin DB read & write verified live on `https://nexoone.asia/api/health?probe=db`.
+- [ ] Official merchant agreements & KYB completed for selected P0 gateways (payOS / Bank Account).
+- [ ] Signed sandbox webhook verification, duplicate suppression, under/overpay handling, and refund maker-checker tested end-to-end.
+- [ ] E-invoice VAT provider integrated (remove internal non-tax-invoice warnings only after live certification).
+- [ ] Official company legal details, hotline, support email, Terms, Privacy, and Refund Policy published.
+- [ ] DNS, SSL, and OAuth Authorized Domains verified on `https://nexoone.asia`.
+- [ ] Explicit owner sign-off to switch `BUSINESS_MODE`, `PAYMENT_ENABLED`, `LIVE_PAYMENT_ENABLED`, and SEO indexing.
+- [ ] Keep `REAL_PAYOUT_ENABLED=false` and `AUTO_SETTLEMENT_ENABLED=false` until formal treasury approval.

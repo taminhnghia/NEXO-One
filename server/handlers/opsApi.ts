@@ -13,6 +13,7 @@ import {
   saveAutomationRule,
   verifyReferralCodeFromServer,
 } from '../services/opsService.js';
+import { handlePaymentAction } from './paymentApi.js';
 
 export async function opsHandler(req: Request, res: Response): Promise<void> {
   applyApiSecurityHeaders(res);
@@ -112,6 +113,10 @@ export async function opsHandler(req: Request, res: Response): Promise<void> {
       }
       const result = await replayDeadLetterEvent(actor, eventId);
       sendSuccess(res, 200, result, requestId);
+      return;
+    }
+
+    if (await handlePaymentAction(action, req, res, requestId)) {
       return;
     }
 

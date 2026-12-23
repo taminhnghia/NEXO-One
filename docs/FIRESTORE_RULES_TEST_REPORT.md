@@ -33,3 +33,8 @@ npm run test:rules
 ```
 
 *(Executes `firebase emulators:exec --only firestore --project lucky-etching-j3zd3 "npx vitest run tests/firestore.rules.test.ts"`.)*
+
+## V3.9.5 Addition (Mega Prompt 18 — Section 21 Draft Rules)
+- Added test `10` in `tests/firestore.rules.test.ts` validating `DRAFT_firestore.rules` Section 21 for the 15 new payment/finance collections (`paymentIntents`, `paymentTransactions`, `refundRequests`, `financialJournalEntries`, `financialAuditLogs`, `creditPolicies`, etc.): guests denied, customers read own records only with zero write access, admins/superAdmins read journals & audit logs but cannot create/update/delete them.
+- Status remains **`BLOCKED`** in this container (Java runtime absent); live `firestore.rules` was **not** modified or deployed.
+

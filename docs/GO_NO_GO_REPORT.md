@@ -24,3 +24,11 @@
 3. Verify `git ls-files public/assets/aistudio` is empty locally.
 4. Verify `/api/health?probe=db` on `https://nexoone.asia/` and `https://nexo-one-drab.vercel.app/`.
 5. Publish real approved pricing rules and `solutionPackages` in Firestore and validate internal pilot isolation.
+
+## Mega Prompt 18 (`V3.9.5` — Unified Payment, Finance & Reconciliation)
+- **Payment Release Status**: **`IMPLEMENTED - PAYMENT ACCEPTANCE PENDING`** (**`NO-GO` for live payments/payouts**)
+- **Feature Flags Locked**: `PAYMENT_ENABLED=false`, `LIVE_PAYMENT_ENABLED=false`, `PAYMENT_SANDBOX_ENABLED=false`, `AUTO_REFUND_ENABLED=false`, `REAL_PAYOUT_ENABLED=false`, `AUTO_SETTLEMENT_ENABLED=false`.
+- **API Budget**: Strictly **`12 / 12`** (payment actions multiplexed in `/api/ops.ts`).
+- **Live Rules**: Untouched (`DRAFT_firestore.rules` Section 21 pending local Java emulator test via `npm run test:rules`).
+- **Merchant Verification**: `NOT_RUN` — requires owner payOS / bank onboarding and signed sandbox webhook verification.
+

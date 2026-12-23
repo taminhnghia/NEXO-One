@@ -42,7 +42,18 @@ export type Permission =
   | 'cms:publish'
   | 'data_quality:read'
   | 'partners:manage'
-  | 'referrals:verify';
+  | 'referrals:verify'
+  | 'PAYMENT_VIEW'
+  | 'PAYMENT_CREATE'
+  | 'PAYMENT_RECONCILE'
+  | 'PAYMENT_APPROVE'
+  | 'REFUND_REQUEST'
+  | 'REFUND_APPROVE'
+  | 'FINANCE_EXPORT'
+  | 'BANK_ACCOUNT_MANAGE'
+  | 'PROVIDER_CONFIGURE'
+  | 'CREDIT_APPROVE'
+  | 'JOURNAL_ADJUST';
 
 const STAFF_ROLES: BusinessRole[] = [
   'super_admin',
@@ -86,6 +97,17 @@ const ROLE_PERMISSIONS: Record<BusinessRole, ReadonlySet<Permission>> = {
     'data_quality:read',
     'partners:manage',
     'referrals:verify',
+    'PAYMENT_VIEW',
+    'PAYMENT_CREATE',
+    'PAYMENT_RECONCILE',
+    'PAYMENT_APPROVE',
+    'REFUND_REQUEST',
+    'REFUND_APPROVE',
+    'FINANCE_EXPORT',
+    'BANK_ACCOUNT_MANAGE',
+    'PROVIDER_CONFIGURE',
+    'CREDIT_APPROVE',
+    'JOURNAL_ADJUST',
   ]),
   system_admin: new Set<Permission>([
     'leads:read_all',
@@ -169,6 +191,15 @@ const ROLE_PERMISSIONS: Record<BusinessRole, ReadonlySet<Permission>> = {
     'quotes:read_all',
     'pricing:read_public',
     'audit:read',
+    'PAYMENT_VIEW',
+    'PAYMENT_RECONCILE',
+    'PAYMENT_APPROVE',
+    'REFUND_REQUEST',
+    'REFUND_APPROVE',
+    'FINANCE_EXPORT',
+    'BANK_ACCOUNT_MANAGE',
+    'CREDIT_APPROVE',
+    'JOURNAL_ADJUST',
   ]),
   content_editor: new Set<Permission>(['pricing:read_public']),
   partner: new Set<Permission>([

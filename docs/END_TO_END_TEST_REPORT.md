@@ -37,3 +37,8 @@
 | `T78` | `VERCEL_LIVE` | Live fallback `nexo-one-drab.vercel.app` check | `200 OK`, `V3.9.4` | Không có truy cập live Vercel | — | `NOT_VERIFIED` |
 | `T79` | `VERCEL_LIVE` | Live `nexoone.asia` SSL/DNS/OAuth callback | Không vòng lặp redirect | Owner xác minh | — | `NOT_VERIFIED` |
 | `T80` | `UNIT` | Khóa an toàn Pre-Commercial, `noindex`, `/api/ <= 12`, BIZBOX | Đạt toàn bộ policy lock | Đạt | `tests/v394-mega17.test.ts` | `PASSED` |
+
+## Mega Prompt 18 (`V3.9.5` — Unified Payment, Finance & Reconciliation)
+- Trạng thái nghiệm thu: **`IMPLEMENTED - PAYMENT ACCEPTANCE PENDING`**
+- Chi tiết đầy đủ **`T01`–`T40`**, emulator rules (`BLOCKED` do thiếu Java), và kiểm thử live/sandbox (`NOT_RUN`) xem tại **`docs/PAYMENT_TEST_REPORT.md`** và **`tests/v395-mega18.test.ts`**.
+

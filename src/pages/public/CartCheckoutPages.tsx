@@ -13,6 +13,7 @@ import {
   getAuthBearerHeader,
   type VerifiedOrderReceiptResult,
 } from '../../services/firestoreBusinessService';
+import { PaymentMethodPanel } from '../../components/checkout/PaymentMethodPanel';
 
 export const CartPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -478,6 +479,12 @@ export const CheckoutPage: React.FC = () => {
                 <p className="text-[11px] text-[#667085]">Không tạo mã QR ngân hàng thật và không phát sinh giao dịch tiền thật.</p>
               </div>
             )}
+
+            <PaymentMethodPanel
+              currency={currency}
+              contractTotal={pricing.totalFirstPayment}
+              dueNow={pricing.totalFirstPayment}
+            />
           </div>
 
           <label className="flex items-start gap-2 text-xs text-[#344054]">
