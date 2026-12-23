@@ -172,10 +172,19 @@ describe('V2.5 P0 Behavioral Tests — Server KPI Aggregation (>100 records)', (
     ];
     const orgA = aggregateExecutiveKpis({ orders, leads: [], tickets: [], organizationId: 'ORG-A' });
     expect(orgA.filteredTotalOrders).toBe(3);
-    expect(orgA.globalTotalOrders).toBe(4);
+    expect(orgA.globalTotalOrders).toBeNull(); // V3.0 security fix: never leak global total to org scope
     expect(orgA.confirmedOrderValue).toBe(5_000_000);
     expect(orgA.collectedRevenue).toBe(2_000_000);
     expect(orgA.outstandingReceivables).toBe(3_000_000);
+
+    const globalAdminOrgA = aggregateExecutiveKpis({
+      orders,
+      leads: [],
+      tickets: [],
+      organizationId: 'ORG-A',
+      canViewGlobalTotal: true,
+    });
+    expect(globalAdminOrgA.globalTotalOrders).toBe(4);
   });
 });
 

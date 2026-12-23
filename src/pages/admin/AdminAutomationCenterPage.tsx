@@ -79,6 +79,8 @@ export const AdminAutomationCenterPage: React.FC = () => {
   const [logs, setLogs] = useState<AutomationExecutionLog[]>([]);
   const [testDepth, setTestDepth] = useState(1);
   const [savingCode, setSavingCode] = useState<string | null>(null);
+  const [runningBatch, setRunningBatch] = useState(false);
+  const [queueCounts, setQueueCounts] = useState({ events: 0, executions: 0, failures: 0 });
 
   useEffect(() => {
     let cancelled = false;
@@ -108,13 +110,23 @@ export const AdminAutomationCenterPage: React.FC = () => {
           setBackendNote(`Không tải được trạng thái rule đã lưu từ máy chủ (HTTP ${stateRes.status}). Hiển thị 20 mẫu WF001–WF020 ở chế độ chỉ đọc/dry-run.`);
         } else {
           const stateJson = (await stateRes.json()) as {
-            data?: { rules?: Array<{ code?: string; enabled?: boolean }> };
+            data?: {
+              rules?: Array<{ code?: string; enabled?: boolean }>;
+              events?: Array<unknown>;
+              executions?: Array<unknown>;
+              failures?: Array<unknown>;
+            };
           };
           for (const r of stateJson.data?.rules || []) {
             if (r.code) persistedMap.set(r.code, Boolean(r.enabled));
           }
+          setQueueCounts({
+            events: stateJson.data?.events?.length || 0,
+            executions: stateJson.data?.executions?.length || 0,
+            failures: stateJson.data?.failures?.length || 0,
+          });
           setBackendStatus('ready');
-          setBackendNote('Đã kết nối Firestore thật cho Automation Rules & Versions.');
+          setBackendNote('Đã kết nối Firestore thật cho Automation Rules, Events Outbox & Versions.');
         }
 
         setRules(
@@ -147,6 +159,36 @@ export const AdminAutomationCenterPage: React.FC = () => {
       cancelled = true;
     };
   }, []);
+
+  const runManualBatch = async () => {
+    if (backendStatus !== 'ready') {
+      setBackendNote('Chưa kết nối Firestore Admin SDK nên không thể chạy batch sự kiện thật.');
+      return;
+    }
+    setRunningBatch(true);
+    try {
+      const headers = await getAuthBearerHeader();
+      const res = await fetch('/api/ops?action=automation_run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify({ batchSize: 10 }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        message?: string;
+        data?: { scanned?: number; completed?: number; skipped?: number; deadLetter?: number };
+      };
+      if (!res.ok) {
+        setBackendNote(json.message || `Chạy batch thất bại (HTTP ${res.status}).`);
+        return;
+      }
+      const d = json.data || {};
+      setBackendNote(
+        `Đã xử lý batch thủ công: quét ${d.scanned ?? 0} · hoàn tất ${d.completed ?? 0} · bỏ qua ${d.skipped ?? 0} · DLQ ${d.deadLetter ?? 0}.`
+      );
+    } finally {
+      setRunningBatch(false);
+    }
+  };
 
   const toggleRule = async (rule: AutomationRuleDef) => {
     if (rule.externalWebhook && !CLIENT_ENV.isDemo) return;
@@ -216,10 +258,18 @@ export const AdminAutomationCenterPage: React.FC = () => {
             20 Mẫu Tự động hóa Quy trình (WF001–WF020)
           </h1>
           <p className="text-xs text-[#667085] mt-1">
-            Kết nối API `/api/ops?action=automation` để lưu rule &amp; version history. Scheduler hiện tại: <strong className="font-mono">{schedulerStatus}</strong>.
+            Events: <strong className="font-mono">{queueCounts.events}</strong> · Executions: <strong className="font-mono">{queueCounts.executions}</strong> · DLQ: <strong className="font-mono">{queueCounts.failures}</strong> · Scheduler: <strong className="font-mono">{schedulerStatus}</strong>.
           </p>
         </div>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <button
+            type="button"
+            onClick={() => { void runManualBatch(); }}
+            disabled={runningBatch || backendStatus !== 'ready'}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#081B33] hover:bg-[#155EEF] rounded-md disabled:opacity-50"
+          >
+            <Play className="w-3.5 h-3.5" /> {runningBatch ? 'Đang chạy...' : 'Chạy sự kiện đến hạn'}
+          </button>
           <label htmlFor="auto-depth" className="text-[#667085]">Độ sâu test loop:</label>
           <input
             id="auto-depth"

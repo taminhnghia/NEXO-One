@@ -35,7 +35,10 @@ export type Permission =
   | 'audit:read'
   | 'system:readiness'
   | 'analytics:read'
+  | 'analytics:read_global'
   | 'automation:manage'
+  | 'automation:replay'
+  | 'exports:read'
   | 'cms:publish'
   | 'data_quality:read'
   | 'partners:manage'
@@ -75,7 +78,10 @@ const ROLE_PERMISSIONS: Record<BusinessRole, ReadonlySet<Permission>> = {
     'audit:read',
     'system:readiness',
     'analytics:read',
+    'analytics:read_global',
     'automation:manage',
+    'automation:replay',
+    'exports:read',
     'cms:publish',
     'data_quality:read',
     'partners:manage',
@@ -101,7 +107,10 @@ const ROLE_PERMISSIONS: Record<BusinessRole, ReadonlySet<Permission>> = {
     'audit:read',
     'system:readiness',
     'analytics:read',
+    'analytics:read_global',
     'automation:manage',
+    'automation:replay',
+    'exports:read',
     'data_quality:read',
     'partners:manage',
     'referrals:verify',
@@ -132,6 +141,7 @@ const ROLE_PERMISSIONS: Record<BusinessRole, ReadonlySet<Permission>> = {
     'quotes:approve',
     'orders:read_all',
     'pricing:read_public',
+    'analytics:read',
   ]),
   sales_staff: new Set<Permission>([
     'leads:read_all',

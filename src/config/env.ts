@@ -19,6 +19,8 @@ export interface ClientEnvConfig {
   appEnv: AppEnv;
   businessMode: BusinessMode;
   appUrl: string;
+  officialDomain: string;
+  officialPlannedUrl: string;
   version: string;
   releaseChannel: string;
   isDemo: boolean;
@@ -39,7 +41,9 @@ export function getClientEnvConfig(): ClientEnvConfig {
     appEnv,
     businessMode,
     appUrl: appUrl.replace(/\/+$/, ''),
-    version: 'V2.5',
+    officialDomain: 'nexoone.asia',
+    officialPlannedUrl: 'https://nexoone.asia',
+    version: 'V3.0',
     releaseChannel: businessMode === 'commercial' ? 'Commercial Production' : businessMode === 'precommercial' ? 'Pre-Commercial Production' : 'Demo Mode',
     isDemo: businessMode === 'demo',
     isPrecommercial: businessMode === 'precommercial',

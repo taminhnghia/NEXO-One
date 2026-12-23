@@ -462,9 +462,9 @@ export const AdminSystemReadinessPage: React.FC = () => {
       group: 'F',
       label: 'Tên miền thương mại, DNS & Pháp lý Bộ Công Thương',
       status: 'Manual Verification Required',
-      evidence: 'Hiện chỉ chạy tại https://nexo-one-drab.vercel.app.',
+      evidence: 'Live hiện tại: https://nexo-one-drab.vercel.app · Tên miền mới dự kiến: nexoone.asia (chưa trỏ DNS).',
       lastChecked: checkedAt,
-      requiredAction: 'Chỉ gắn tên miền chính & mở bán sau khi hoàn tất P0.',
+      requiredAction: 'Chỉ gắn DNS nexoone.asia & mở bán sau khi hoàn tất P0 và pháp lý.',
       priority: 'P0',
       owner: 'Owner / Legal',
       environment: 'commercial',
@@ -482,7 +482,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
             <ShieldCheck className="w-4 h-4" /> Production Readiness Center V3
           </p>
           <h1 className="text-2xl font-bold text-[#081B33] dark:text-white mt-1">
-            Trung tâm Kiểm tra Sẵn sàng V2.5 (6 nhóm A–F)
+            Trung tâm Kiểm tra Sẵn sàng V3.0 (6 nhóm A–F)
           </h1>
           <p className="text-xs text-[#667085] mt-1">
             Hiển thị trung thực bằng chứng, ưu tiên, người phụ trách và hành động bắt buộc. Không lộ secret hay API key.

@@ -7,6 +7,7 @@ import {
   sanitizeIdempotencyKey,
 } from '../httpUtils.js';
 import { requireAuth, resolveActor } from '../lib/auth.js';
+import { rejectSpoofedRoleClaim } from '../lib/authorization.js';
 import { AppError, getRequestId, sendError, sendSuccess } from '../lib/errors.js';
 import { serverLogger } from '../lib/logger.js';
 import {
@@ -145,6 +146,7 @@ export async function leadsHandler(req: Request, res: Response): Promise<void> {
     if (req.method === 'POST') {
       if (!enforceRateLimit(req, res, 'leads', 15, requestId)) return;
       const body = parseJsonBody(req);
+      rejectSpoofedRoleClaim(body);
       const parsed = leadInputSchema.safeParse(body);
       if (!parsed.success) {
         throw new AppError(
@@ -178,7 +180,9 @@ export async function leadsHandler(req: Request, res: Response): Promise<void> {
     if (req.method === 'PATCH') {
       if (!id) throw new AppError(400, 'VALIDATION_ERROR', 'Thiếu ID Lead cần cập nhật.');
       const actor = await requireAuth(req);
-      const parsed = leadPatchSchema.safeParse(parseJsonBody(req));
+      const body = parseJsonBody(req);
+      rejectSpoofedRoleClaim(body);
+      const parsed = leadPatchSchema.safeParse(body);
       if (!parsed.success) {
         throw new AppError(
           400,
@@ -214,6 +218,7 @@ export async function quotesHandler(req: Request, res: Response): Promise<void> 
     if (req.method === 'POST') {
       if (!enforceRateLimit(req, res, 'quotes', 15, requestId)) return;
       const body = parseJsonBody(req);
+      rejectSpoofedRoleClaim(body);
       const parsed = createQuoteInputSchema.safeParse(body);
       if (!parsed.success) {
         throw new AppError(
@@ -239,7 +244,9 @@ export async function quotesHandler(req: Request, res: Response): Promise<void> 
     if (req.method === 'PATCH') {
       if (!id) throw new AppError(400, 'VALIDATION_ERROR', 'Thiếu ID báo giá.');
       const actor = await requireAuth(req);
-      const parsed = quotePatchSchema.safeParse(parseJsonBody(req));
+      const body = parseJsonBody(req);
+      rejectSpoofedRoleClaim(body);
+      const parsed = quotePatchSchema.safeParse(body);
       if (!parsed.success) {
         throw new AppError(
           400,
@@ -286,6 +293,7 @@ export async function ordersHandler(req: Request, res: Response): Promise<void> 
     if (req.method === 'POST') {
       if (!enforceRateLimit(req, res, 'orders', 15, requestId)) return;
       const body = parseJsonBody(req);
+      rejectSpoofedRoleClaim(body);
       const parsed = createOrderInputSchema.safeParse(body);
       if (!parsed.success) {
         throw new AppError(
@@ -318,7 +326,9 @@ export async function ordersHandler(req: Request, res: Response): Promise<void> 
     if (req.method === 'PATCH') {
       if (!id) throw new AppError(400, 'VALIDATION_ERROR', 'Thiếu ID đơn hàng.');
       const actor = await requireAuth(req);
-      const parsed = orderPatchSchema.safeParse(parseJsonBody(req));
+      const body = parseJsonBody(req);
+      rejectSpoofedRoleClaim(body);
+      const parsed = orderPatchSchema.safeParse(body);
       if (!parsed.success) {
         throw new AppError(
           400,
@@ -359,6 +369,7 @@ export async function ticketsHandler(req: Request, res: Response): Promise<void>
       if (!enforceRateLimit(req, res, 'tickets', 15, requestId)) return;
       const actor = await requireAuth(req);
       const body = parseJsonBody(req);
+      rejectSpoofedRoleClaim(body);
       const parsed = createTicketInputSchema.safeParse(body);
       if (!parsed.success) {
         throw new AppError(
@@ -383,7 +394,9 @@ export async function ticketsHandler(req: Request, res: Response): Promise<void>
     if (req.method === 'PATCH') {
       if (!id) throw new AppError(400, 'VALIDATION_ERROR', 'Thiếu ID ticket.');
       const actor = await requireAuth(req);
-      const parsed = ticketPatchSchema.safeParse(parseJsonBody(req));
+      const body = parseJsonBody(req);
+      rejectSpoofedRoleClaim(body);
+      const parsed = ticketPatchSchema.safeParse(body);
       if (!parsed.success) {
         throw new AppError(
           400,

@@ -17,6 +17,10 @@ export interface AuthenticatedActor {
   isSuperAdmin: boolean;
   isAuthenticated: boolean;
   organizationId: string | null;
+  status?: 'active' | 'disabled' | 'suspended';
+  orgRole?: string | null;
+  memberOrgIds?: string[];
+  partnerIds?: string[];
 }
 
 export const GUEST_ACTOR: AuthenticatedActor = {
@@ -28,6 +32,10 @@ export const GUEST_ACTOR: AuthenticatedActor = {
   isSuperAdmin: false,
   isAuthenticated: false,
   organizationId: null,
+  status: 'active',
+  orgRole: null,
+  memberOrgIds: [],
+  partnerIds: [],
 };
 
 function extractBearerToken(req: Request): string | null {
@@ -66,18 +74,25 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
   let role: BusinessRole = isSuperAdmin ? 'super_admin' : 'individual_customer';
   let displayName = (decoded.name as string | undefined) || email.split('@')[0] || 'Member';
   let organizationId: string | null = null;
+  let orgRole: string | null = null;
+  let accountStatus: 'active' | 'disabled' | 'suspended' = 'active';
+  const memberOrgIds: string[] = [];
+  const partnerIds: string[] = [];
 
   const db = getAdminDb();
   if (db) {
     try {
-      const [userSnap, adminSnap] = await Promise.all([
+      const [userSnap, adminSnap, orgMemSnap, partnerMemSnap] = await Promise.all([
         db.collection('users').doc(decoded.uid).get(),
         db.collection('admins').doc(decoded.uid).get(),
+        db.collection('organizationMemberships').where('uid', '==', decoded.uid).where('status', '==', 'active').limit(20).get(),
+        db.collection('partnerMemberships').where('uid', '==', decoded.uid).where('status', '==', 'active').limit(20).get(),
       ]);
 
       if (userSnap.exists) {
         const u = userSnap.data() || {};
-        if (u.disabled === true || u.status === 'disabled') {
+        if (u.disabled === true || u.status === 'disabled' || u.status === 'suspended') {
+          accountStatus = u.status === 'suspended' ? 'suspended' : 'disabled';
           throw new AppError(403, 'FORBIDDEN', 'Tài khoản của bạn đã bị tạm khóa.');
         }
         if (typeof u.displayName === 'string' && u.displayName.trim()) {
@@ -85,9 +100,30 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
         }
         if (typeof u.organizationId === 'string' && u.organizationId.trim()) {
           organizationId = u.organizationId.trim();
+          memberOrgIds.push(organizationId);
+        }
+        if (typeof u.orgRole === 'string' && u.orgRole.trim()) {
+          orgRole = u.orgRole.trim();
         }
         if (!isSuperAdmin && typeof u.role === 'string') {
           role = normalizeRole(u.role);
+        }
+      }
+
+      for (const d of orgMemSnap.docs) {
+        const m = d.data() || {};
+        if (typeof m.organizationId === 'string' && m.organizationId.trim()) {
+          const oid = m.organizationId.trim();
+          if (!memberOrgIds.includes(oid)) memberOrgIds.push(oid);
+          if (!organizationId) organizationId = oid;
+          if (!orgRole && typeof m.role === 'string') orgRole = m.role;
+        }
+      }
+
+      for (const d of partnerMemSnap.docs) {
+        const m = d.data() || {};
+        if (typeof m.partnerId === 'string' && m.partnerId.trim() && !partnerIds.includes(m.partnerId.trim())) {
+          partnerIds.push(m.partnerId.trim());
         }
       }
 
@@ -111,6 +147,10 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
     isSuperAdmin,
     isAuthenticated: true,
     organizationId,
+    status: accountStatus,
+    orgRole,
+    memberOrgIds,
+    partnerIds,
   };
 }
 

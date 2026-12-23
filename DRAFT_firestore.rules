@@ -624,5 +624,26 @@ service cloud.firestore {
       allow create, update: if isValidId(listId) && isAdmin();
       allow delete: if isValidId(listId) && isSuperAdmin();
     }
+
+    // ---------------------------------------------------------
+    // 20. V3.0 ORGANIZATION & PARTNER MEMBERSHIPS (Server-managed)
+    // ---------------------------------------------------------
+    match /organizationMemberships/{membershipId} {
+      allow get: if isValidId(membershipId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().uid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create, update, delete: if isSuperAdmin();
+    }
+
+    match /partnerMemberships/{membershipId} {
+      allow get: if isValidId(membershipId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().uid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create, update, delete: if isSuperAdmin();
+    }
   }
 }

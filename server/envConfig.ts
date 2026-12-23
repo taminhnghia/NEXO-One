@@ -54,6 +54,9 @@ export function getServerAppUrl(): string {
   return 'https://nexo-one-drab.vercel.app';
 }
 
+export const OFFICIAL_PLANNED_DOMAIN = 'nexoone.asia';
+export const OFFICIAL_PLANNED_URL = 'https://nexoone.asia';
+
 export interface ServerIntegrationBooleans {
   facebookOauthConfigured: boolean;
   geminiConfigured: boolean;
@@ -142,10 +145,12 @@ export function getPublicRuntimeConfig() {
 
   return {
     appName: 'NEXO ONE',
-    version: 'V2.5',
+    version: 'V3.0',
     appEnv,
     businessMode,
     appUrl: getServerAppUrl(),
+    officialDomain: OFFICIAL_PLANNED_DOMAIN,
+    officialPlannedUrl: OFFICIAL_PLANNED_URL,
     allowSeoIndexing: businessMode === 'commercial' && appEnv === 'production',
     runtime: process.env.VERCEL ? 'vercel-serverless' : 'node-express',
     integrations: {

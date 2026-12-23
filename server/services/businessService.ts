@@ -5,7 +5,14 @@ import { AppError } from '../lib/errors.js';
 import { nextCodeInTransaction, requireAdminDb, serializeDocData } from '../lib/firestore.js';
 import { executeIdempotentTransaction } from '../lib/idempotency.js';
 import { hasPermission } from '../lib/permissions.js';
+import {
+  assertActiveAuthenticatedActor,
+  assertResourceAccess,
+  isGlobalAdminActor,
+  resolveScopedOrganizationId,
+} from '../lib/authorization.js';
 import { createOrderReceiptToken, hasDurableReceiptSecret, verifyOrderReceiptToken } from '../lib/orderReceiptToken.js';
+import { enqueueAutomationEventInTx } from './opsService.js';
 import { calculateAuthoritativeOrderPricing } from './pricingService.js';
 import {
   assertFulfillmentStatusTransition,
@@ -106,6 +113,15 @@ export async function createContactLeadRecord(params: {
         entityId: leadRef.id,
       });
 
+      enqueueAutomationEventInTx(db, tx, {
+        eventType: 'lead.created',
+        entityType: 'lead',
+        entityId: leadRef.id,
+        organizationId: actor.organizationId || null,
+        actorUid: actor.uid || 'public_form',
+        payload: { code, source },
+      });
+
       appendAuditInTx(db, tx, {
         actorUid: actor.uid || 'public_form',
         action: 'lead.created',
@@ -129,22 +145,34 @@ export async function createContactLeadRecord(params: {
 }
 
 export async function listLeadRecords(actor: AuthenticatedActor, limitCount: number) {
+  assertActiveAuthenticatedActor(actor);
   if (!hasPermission(actor.role, 'leads:read_all')) {
     throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền xem danh sách Leads.');
   }
   const db = requireAdminDb();
-  const snap = await db.collection('leads').orderBy('createdAt', 'desc').limit(limitCount).get();
+  const scopedOrg = resolveScopedOrganizationId(actor, null);
+  const query = scopedOrg
+    ? db.collection('leads').where('organizationId', '==', scopedOrg).orderBy('createdAt', 'desc').limit(limitCount)
+    : db.collection('leads').orderBy('createdAt', 'desc').limit(limitCount);
+  const snap = await query.get();
   return snap.docs.map((d) => serializeDocData(d.id, d.data()));
 }
 
 export async function getLeadRecordById(actor: AuthenticatedActor, id: string) {
+  assertActiveAuthenticatedActor(actor);
   if (!hasPermission(actor.role, 'leads:read_all')) {
     throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền xem Lead này.');
   }
   const db = requireAdminDb();
   const snap = await db.collection('leads').doc(id).get();
   if (!snap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy Lead.');
-  return serializeDocData(snap.id, snap.data());
+  const data = snap.data() || {};
+  assertResourceAccess(actor, {
+    organizationId: (data.organizationId as string | null) || null,
+    ownerUid: (data.submittedByUid as string | null) || null,
+    assignedToUid: (data.ownerUid as string | null) || null,
+  }, { readAllPermission: 'leads:read_all', allowAssignedStaff: true });
+  return serializeDocData(snap.id, data);
 }
 
 export async function updateLeadRecord(
@@ -152,6 +180,7 @@ export async function updateLeadRecord(
   id: string,
   patch: { status?: string; ownerUid?: string; notes?: string; estimatedValue?: number }
 ) {
+  assertActiveAuthenticatedActor(actor);
   if (!hasPermission(actor.role, 'leads:write')) {
     throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền cập nhật Lead.');
   }
@@ -160,6 +189,11 @@ export async function updateLeadRecord(
     const ref = db.collection('leads').doc(id);
     const snap = await tx.get(ref);
     if (!snap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy Lead.');
+    const cur = snap.data() || {};
+    assertResourceAccess(actor, {
+      organizationId: (cur.organizationId as string | null) || null,
+      assignedToUid: (cur.ownerUid as string | null) || null,
+    }, { readAllPermission: 'leads:write', allowAssignedStaff: true });
 
     const updates: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() };
     if (patch.status) updates.status = patch.status;
@@ -168,6 +202,16 @@ export async function updateLeadRecord(
     if (patch.estimatedValue !== undefined) updates.estimatedValue = patch.estimatedValue;
 
     tx.update(ref, updates);
+    if (patch.status === 'qualified' || patch.ownerUid) {
+      enqueueAutomationEventInTx(db, tx, {
+        eventType: patch.ownerUid ? 'lead.assigned' : 'lead.qualified',
+        entityType: 'lead',
+        entityId: id,
+        organizationId: (cur.organizationId as string | null) || null,
+        actorUid: actor.uid,
+        payload: { code: cur.code || id, ownerUid: patch.ownerUid || cur.ownerUid || null },
+      });
+    }
     appendAuditInTx(db, tx, {
       actorUid: actor.uid,
       action: 'lead.updated',
@@ -177,7 +221,7 @@ export async function updateLeadRecord(
     });
 
     return {
-      ...serializeDocData(id, { ...snap.data(), ...updates }),
+      ...serializeDocData(id, { ...cur, ...updates }),
       updatedAt: new Date().toISOString(),
     };
   });
@@ -313,6 +357,15 @@ export async function createOrderRecord(params: {
         entityId: orderRef.id,
       });
 
+      enqueueAutomationEventInTx(db, tx, {
+        eventType: 'order.created',
+        entityType: 'order',
+        entityId: orderRef.id,
+        organizationId: actor.organizationId || null,
+        actorUid: actor.uid || 'guest_checkout',
+        payload: { code: orderCode, totalFirstPayment: pricing.totalFirstPayment },
+      });
+
       appendAuditInTx(db, tx, {
         actorUid: actor.uid || 'guest_checkout',
         action: 'order.created',
@@ -367,27 +420,32 @@ export async function getOrderRecordByReceiptToken(idOrCode: string, token: stri
 }
 
 export async function listOrderRecords(actor: AuthenticatedActor, limitCount: number) {
-  if (!actor.isAuthenticated) {
-    throw new AppError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập để xem đơn hàng.');
-  }
+  assertActiveAuthenticatedActor(actor);
   const db = requireAdminDb();
   const canReadAll = hasPermission(actor.role, 'orders:read_all');
-  const query = canReadAll
-    ? db.collection('orders').orderBy('createdAt', 'desc').limit(limitCount)
-    : db
-        .collection('orders')
-        .where('ownerUid', '==', actor.uid)
-        .orderBy('createdAt', 'desc')
-        .limit(limitCount);
+  let query;
+  if (isGlobalAdminActor(actor)) {
+    query = db.collection('orders').orderBy('createdAt', 'desc').limit(limitCount);
+  } else if (canReadAll && actor.organizationId) {
+    query = db
+      .collection('orders')
+      .where('organizationId', '==', actor.organizationId)
+      .orderBy('createdAt', 'desc')
+      .limit(limitCount);
+  } else {
+    query = db
+      .collection('orders')
+      .where('ownerUid', '==', actor.uid)
+      .orderBy('createdAt', 'desc')
+      .limit(limitCount);
+  }
 
   const snap = await query.get();
   return snap.docs.map((d) => serializeDocData(d.id, d.data()));
 }
 
 export async function getOrderRecordById(actor: AuthenticatedActor, idOrCode: string) {
-  if (!actor.isAuthenticated) {
-    throw new AppError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập để xem đơn hàng.');
-  }
+  assertActiveAuthenticatedActor(actor);
   const db = requireAdminDb();
   let snap = await db.collection('orders').doc(idOrCode).get();
   if (!snap.exists) {
@@ -397,10 +455,15 @@ export async function getOrderRecordById(actor: AuthenticatedActor, idOrCode: st
   if (!snap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy đơn hàng.');
 
   const data = snap.data() || {};
-  const canReadAll = hasPermission(actor.role, 'orders:read_all');
-  if (!canReadAll && data.ownerUid !== actor.uid) {
-    throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền truy cập đơn hàng này.');
-  }
+  assertResourceAccess(
+    actor,
+    {
+      ownerUid: (data.ownerUid as string | null) || null,
+      organizationId: (data.organizationId as string | null) || null,
+      partnerId: (data.partnerId as string | null) || null,
+    },
+    { readAllPermission: 'orders:read_all', allowOwner: true, allowPartnerMember: true }
+  );
   return serializeDocData(snap.id, data);
 }
 
@@ -414,6 +477,7 @@ export async function updateOrderRecord(
     note?: string;
   }
 ) {
+  assertActiveAuthenticatedActor(actor);
   if (patch.paymentStatus && !hasPermission(actor.role, 'orders:manage_payment')) {
     throw new AppError(
       403,
@@ -434,6 +498,11 @@ export async function updateOrderRecord(
     const snap = await tx.get(ref);
     if (!snap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy đơn hàng.');
     const cur = snap.data() || {};
+    assertResourceAccess(
+      actor,
+      { organizationId: (cur.organizationId as string | null) || null },
+      { readAllPermission: patch.paymentStatus ? 'orders:manage_payment' : 'orders:manage_status' }
+    );
 
     const updates: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() };
     if (patch.orderStatus) {
@@ -466,6 +535,26 @@ export async function updateOrderRecord(
       note: patch.note || '',
       createdAt: FieldValue.serverTimestamp(),
     });
+
+    if (patch.orderStatus === 'confirmed') {
+      enqueueAutomationEventInTx(db, tx, {
+        eventType: 'order.confirmed',
+        entityType: 'order',
+        entityId: id,
+        organizationId: (cur.organizationId as string | null) || null,
+        actorUid: actor.uid,
+        payload: { code: cur.code || id },
+      });
+    } else if (patch.fulfillmentStatus === 'delivered' || patch.orderStatus === 'completed') {
+      enqueueAutomationEventInTx(db, tx, {
+        eventType: 'order.fulfilled',
+        entityType: 'order',
+        entityId: id,
+        organizationId: (cur.organizationId as string | null) || null,
+        actorUid: actor.uid,
+        payload: { code: cur.code || id },
+      });
+    }
 
     appendAuditInTx(db, tx, {
       actorUid: actor.uid,
@@ -516,6 +605,7 @@ export async function createQuoteRecord(params: {
       tx.set(ref, {
         code: quoteCode,
         ownerUid: actor.isAuthenticated ? actor.uid : null,
+        organizationId: actor.organizationId || null,
         title: input.title,
         customerName: input.customerName,
         customerEmail: input.customerEmail.toLowerCase(),
@@ -527,6 +617,15 @@ export async function createQuoteRecord(params: {
         convertedOrderId: null,
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
+      });
+
+      enqueueAutomationEventInTx(db, tx, {
+        eventType: 'quote.created',
+        entityType: 'quote',
+        entityId: ref.id,
+        organizationId: actor.organizationId || null,
+        actorUid: actor.uid || 'public_quote',
+        payload: { code: quoteCode, title: input.title },
       });
 
       appendNotificationInTx(db, tx, {
@@ -557,18 +656,25 @@ export async function createQuoteRecord(params: {
 }
 
 export async function listQuoteRecords(actor: AuthenticatedActor, limitCount: number) {
-  if (!actor.isAuthenticated) {
-    throw new AppError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập để xem báo giá.');
-  }
+  assertActiveAuthenticatedActor(actor);
   const db = requireAdminDb();
   const canReadAll = hasPermission(actor.role, 'quotes:read_all');
-  const query = canReadAll
-    ? db.collection('quotes').orderBy('createdAt', 'desc').limit(limitCount)
-    : db
-        .collection('quotes')
-        .where('ownerUid', '==', actor.uid)
-        .orderBy('createdAt', 'desc')
-        .limit(limitCount);
+  let query;
+  if (isGlobalAdminActor(actor)) {
+    query = db.collection('quotes').orderBy('createdAt', 'desc').limit(limitCount);
+  } else if (canReadAll && actor.organizationId) {
+    query = db
+      .collection('quotes')
+      .where('organizationId', '==', actor.organizationId)
+      .orderBy('createdAt', 'desc')
+      .limit(limitCount);
+  } else {
+    query = db
+      .collection('quotes')
+      .where('ownerUid', '==', actor.uid)
+      .orderBy('createdAt', 'desc')
+      .limit(limitCount);
+  }
 
   const snap = await query.get();
   return snap.docs.map((d) => serializeDocData(d.id, d.data()));
@@ -580,9 +686,7 @@ export async function transitionQuoteRecord(
   action: 'send' | 'approve' | 'reject' | 'accept_to_order' | 'expire',
   note?: string
 ) {
-  if (!actor.isAuthenticated) {
-    throw new AppError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
-  }
+  assertActiveAuthenticatedActor(actor);
   const db = requireAdminDb();
 
   return db.runTransaction(async (tx) => {
@@ -590,6 +694,14 @@ export async function transitionQuoteRecord(
     const snap = await tx.get(qRef);
     if (!snap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy báo giá.');
     const q = snap.data() || {};
+    assertResourceAccess(
+      actor,
+      {
+        ownerUid: (q.ownerUid as string | null) || null,
+        organizationId: (q.organizationId as string | null) || null,
+      },
+      { readAllPermission: 'quotes:approve', allowOwner: true }
+    );
     const curStatus = (q.status || 'requested') as ServerQuoteStatus;
     const isOwner = q.ownerUid === actor.uid;
     const canApprove = hasPermission(actor.role, 'quotes:approve');
@@ -618,6 +730,7 @@ export async function transitionQuoteRecord(
         sourceQuoteId: id,
         sourceQuoteCode: q.code || id,
         ownerUid: q.ownerUid || actor.uid,
+        organizationId: (q.organizationId as string | null) || actor.organizationId || null,
         customerType: 'business',
         fullName: q.customerName || actor.displayName,
         email: q.customerEmail || actor.email,
@@ -725,6 +838,7 @@ export async function createTicketRecord(params: {
       tx.set(ref, {
         code: ticketCode,
         ownerUid: actor.uid,
+        organizationId: actor.organizationId || null,
         contactEmail: (input.contactEmail || actor.email || '').toLowerCase(),
         subject: input.subject,
         description: input.description,
@@ -734,6 +848,15 @@ export async function createTicketRecord(params: {
         assignedToUid: null,
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
+      });
+
+      enqueueAutomationEventInTx(db, tx, {
+        eventType: 'ticket.created',
+        entityType: 'ticket',
+        entityId: ref.id,
+        organizationId: actor.organizationId || null,
+        actorUid: actor.uid,
+        payload: { code: ticketCode, priority: input.priority },
       });
 
       tx.set(msgRef, {
@@ -772,18 +895,25 @@ export async function createTicketRecord(params: {
 }
 
 export async function listTicketRecords(actor: AuthenticatedActor, limitCount: number) {
-  if (!actor.isAuthenticated) {
-    throw new AppError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập để xem Ticket.');
-  }
+  assertActiveAuthenticatedActor(actor);
   const db = requireAdminDb();
   const canReadAll = hasPermission(actor.role, 'tickets:read_all');
-  const query = canReadAll
-    ? db.collection('supportTickets').orderBy('createdAt', 'desc').limit(limitCount)
-    : db
-        .collection('supportTickets')
-        .where('ownerUid', '==', actor.uid)
-        .orderBy('createdAt', 'desc')
-        .limit(limitCount);
+  let query;
+  if (isGlobalAdminActor(actor)) {
+    query = db.collection('supportTickets').orderBy('createdAt', 'desc').limit(limitCount);
+  } else if (canReadAll && actor.organizationId) {
+    query = db
+      .collection('supportTickets')
+      .where('organizationId', '==', actor.organizationId)
+      .orderBy('createdAt', 'desc')
+      .limit(limitCount);
+  } else {
+    query = db
+      .collection('supportTickets')
+      .where('ownerUid', '==', actor.uid)
+      .orderBy('createdAt', 'desc')
+      .limit(limitCount);
+  }
 
   const snap = await query.get();
   return snap.docs.map((d) => serializeDocData(d.id, d.data()));
@@ -794,9 +924,7 @@ export async function updateTicketRecord(
   id: string,
   patch: { status?: string; priority?: string; replyMessage?: string; assignedToUid?: string }
 ) {
-  if (!actor.isAuthenticated) {
-    throw new AppError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
-  }
+  assertActiveAuthenticatedActor(actor);
   const db = requireAdminDb();
 
   return db.runTransaction(async (tx) => {
@@ -804,6 +932,15 @@ export async function updateTicketRecord(
     const snap = await tx.get(ref);
     if (!snap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy Ticket.');
     const cur = snap.data() || {};
+    assertResourceAccess(
+      actor,
+      {
+        ownerUid: (cur.ownerUid as string | null) || null,
+        organizationId: (cur.organizationId as string | null) || null,
+        assignedToUid: (cur.assignedToUid as string | null) || null,
+      },
+      { readAllPermission: 'tickets:reply_staff', allowOwner: true, allowAssignedStaff: true }
+    );
     const isOwner = cur.ownerUid === actor.uid;
     const isSupport = hasPermission(actor.role, 'tickets:reply_staff');
 

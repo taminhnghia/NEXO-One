@@ -20,7 +20,7 @@ import { formatDate, formatMoney, matchesSearch } from '../../utils/format';
 import { StatusText } from '../../components/common/StatusText';
 import { AdminOrderEditorDrawer } from '../../components/admin/AdminOrderEditorDrawer';
 import { ROLE_DEFINITIONS } from '../../config/roles';
-import type { OrderStatus } from '../../types';
+import type { CurrencyCode, OrderStatus } from '../../types';
 
 export const AdminExecutiveDashboard: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -28,34 +28,52 @@ export const AdminExecutiveDashboard: React.FC = () => {
   const canViewCost = ROLE_DEFINITIONS[activeRole].canViewCostPrice;
   const isDemoMode = CLIENT_ENV.isDemo;
   const [range, setRange] = useState<'all' | 'today' | 'week' | 'month' | 'quarter' | 'year'>('all');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [serverState, setServerState] = useState<{
     loading: boolean;
     dbStatus: 'unknown' | 'ready' | 'unconfigured' | 'error';
     message: string;
+    organizationScope: string;
+    primaryCurrency: string;
+    mixedCurrenciesDetected: boolean;
     pageCount: number | null;
     filteredTotalOrders: number | null;
     globalTotalOrders: number | null;
     globalTotalLeads: number | null;
+    totalCustomersEstimate: number | null;
     openTickets: number | null;
     activeSubscriptions: number | null;
     confirmedOrderValue: number | null;
     collectedRevenue: number | null;
+    refundedAmount: number | null;
+    canceledOrderValue: number | null;
     outstandingReceivables: number | null;
+    mrrExclSetup: number | null;
     approvedCommissions: number | null;
+    byCurrency: Record<string, { currency: string; confirmedOrderValue: number; collectedRevenue: number; refundedAmount: number; outstandingReceivables: number }>;
   }>({
     loading: !isDemoMode,
     dbStatus: 'unknown',
     message: '',
+    organizationScope: 'ALL',
+    primaryCurrency: 'VND',
+    mixedCurrenciesDetected: false,
     pageCount: null,
     filteredTotalOrders: null,
     globalTotalOrders: null,
     globalTotalLeads: null,
+    totalCustomersEstimate: null,
     openTickets: null,
     activeSubscriptions: null,
     confirmedOrderValue: null,
     collectedRevenue: null,
+    refundedAmount: null,
+    canceledOrderValue: null,
     outstandingReceivables: null,
+    mrrExclSetup: null,
     approvedCommissions: null,
+    byCurrency: {},
   });
 
   useEffect(() => {
@@ -65,7 +83,10 @@ export const AdminExecutiveDashboard: React.FC = () => {
     (async () => {
       try {
         const headers = await getAuthBearerHeader();
-        const kpiRes = await fetch('/api/ops?action=kpis', { cache: 'no-store', headers });
+        const qs = new URLSearchParams({ action: 'kpis', timezone: 'Asia/Ho_Chi_Minh' });
+        if (startDate) qs.set('startDate', startDate);
+        if (endDate) qs.set('endDate', endDate);
+        const kpiRes = await fetch(`/api/ops?${qs.toString()}`, { cache: 'no-store', headers });
         if (cancelled) return;
         if (kpiRes.status === 503) {
           setServerState((s) => ({
@@ -87,16 +108,24 @@ export const AdminExecutiveDashboard: React.FC = () => {
         }
         const json = (await kpiRes.json()) as {
           data?: {
+            organizationScope?: string;
+            primaryCurrency?: string;
+            mixedCurrenciesDetected?: boolean;
             pageCount?: number;
             filteredTotalOrders?: number;
-            globalTotalOrders?: number;
+            globalTotalOrders?: number | null;
             globalTotalLeads?: number;
+            totalCustomersEstimate?: number | null;
             openTickets?: number;
             activeSubscriptions?: number;
             confirmedOrderValue?: number;
             collectedRevenue?: number;
+            refundedAmount?: number;
+            canceledOrderValue?: number;
             outstandingReceivables?: number;
+            mrrExclSetup?: number | null;
             approvedCommissions?: number;
+            byCurrency?: Record<string, { currency: string; confirmedOrderValue: number; collectedRevenue: number; refundedAmount: number; outstandingReceivables: number }>;
           };
         };
         const d = json.data || {};
@@ -104,16 +133,24 @@ export const AdminExecutiveDashboard: React.FC = () => {
           loading: false,
           dbStatus: 'ready',
           message: '',
-          pageCount: typeof d.pageCount === 'number' ? d.pageCount : 0,
-          filteredTotalOrders: typeof d.filteredTotalOrders === 'number' ? d.filteredTotalOrders : 0,
-          globalTotalOrders: typeof d.globalTotalOrders === 'number' ? d.globalTotalOrders : 0,
-          globalTotalLeads: typeof d.globalTotalLeads === 'number' ? d.globalTotalLeads : 0,
-          openTickets: typeof d.openTickets === 'number' ? d.openTickets : 0,
-          activeSubscriptions: typeof d.activeSubscriptions === 'number' ? d.activeSubscriptions : 0,
-          confirmedOrderValue: typeof d.confirmedOrderValue === 'number' ? d.confirmedOrderValue : 0,
-          collectedRevenue: typeof d.collectedRevenue === 'number' ? d.collectedRevenue : 0,
-          outstandingReceivables: typeof d.outstandingReceivables === 'number' ? d.outstandingReceivables : 0,
-          approvedCommissions: typeof d.approvedCommissions === 'number' ? d.approvedCommissions : 0,
+          organizationScope: d.organizationScope || 'ALL',
+          primaryCurrency: d.primaryCurrency || 'VND',
+          mixedCurrenciesDetected: Boolean(d.mixedCurrenciesDetected),
+          pageCount: typeof d.pageCount === 'number' ? d.pageCount : null,
+          filteredTotalOrders: typeof d.filteredTotalOrders === 'number' ? d.filteredTotalOrders : null,
+          globalTotalOrders: typeof d.globalTotalOrders === 'number' ? d.globalTotalOrders : null,
+          globalTotalLeads: typeof d.globalTotalLeads === 'number' ? d.globalTotalLeads : null,
+          totalCustomersEstimate: typeof d.totalCustomersEstimate === 'number' ? d.totalCustomersEstimate : null,
+          openTickets: typeof d.openTickets === 'number' ? d.openTickets : null,
+          activeSubscriptions: typeof d.activeSubscriptions === 'number' ? d.activeSubscriptions : null,
+          confirmedOrderValue: typeof d.confirmedOrderValue === 'number' ? d.confirmedOrderValue : null,
+          collectedRevenue: typeof d.collectedRevenue === 'number' ? d.collectedRevenue : null,
+          refundedAmount: typeof d.refundedAmount === 'number' ? d.refundedAmount : null,
+          canceledOrderValue: typeof d.canceledOrderValue === 'number' ? d.canceledOrderValue : null,
+          outstandingReceivables: typeof d.outstandingReceivables === 'number' ? d.outstandingReceivables : null,
+          mrrExclSetup: typeof d.mrrExclSetup === 'number' ? d.mrrExclSetup : null,
+          approvedCommissions: typeof d.approvedCommissions === 'number' ? d.approvedCommissions : null,
+          byCurrency: d.byCurrency || {},
         });
       } catch {
         if (!cancelled) {
@@ -129,7 +166,7 @@ export const AdminExecutiveDashboard: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [isDemoMode]);
+  }, [isDemoMode, startDate, endDate]);
 
   const metrics = useMemo(() => {
     const now = Date.now();
@@ -205,13 +242,37 @@ export const AdminExecutiveDashboard: React.FC = () => {
 
   if (!isDemoMode) {
     const dbReady = serverState.dbStatus === 'ready';
+    const cur = serverState.primaryCurrency || 'VND';
+    const fmtCurrency: CurrencyCode = cur === 'USD' ? 'USD' : 'VND';
+    const fmtOrNA = (val: number | null) =>
+      serverState.loading ? '...' : dbReady && val !== null ? formatMoney(val, fmtCurrency, db.currencies) : 'NOT_AVAILABLE';
+    const currencyList = Object.values(serverState.byCurrency);
     return (
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-[#081B33] dark:text-white">Executive Dashboard V2 (Real Data Policy)</h1>
-          <p className="text-xs text-[#667085] mt-1">
-            Trong chế độ <strong>Pre-Commercial</strong>, trang quản trị tuyệt đối không dùng số liệu Demo seed cho doanh thu, đơn hàng, leads, thuê bao hay hoa hồng.
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-[#081B33] dark:text-white">Executive Dashboard V3 (Real Data Policy)</h1>
+            <p className="text-xs text-[#667085] mt-1">
+              Phạm vi: <strong className="font-mono">{serverState.organizationScope}</strong> · Tiền tệ chính: <strong className="font-mono">{cur}</strong> · Không cộng trộn đa tiền tệ và không thay thế KPI thiếu bằng số 0.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <input
+              type="date"
+              aria-label="Từ ngày"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="px-2.5 py-1.5 border border-[#E4E7EC] rounded-md bg-white dark:bg-[#0F172A]"
+            />
+            <span className="text-[#667085]">→</span>
+            <input
+              type="date"
+              aria-label="Đến ngày"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="px-2.5 py-1.5 border border-[#E4E7EC] rounded-md bg-white dark:bg-[#0F172A]"
+            />
+          </div>
         </div>
 
         {serverState.message && (
@@ -221,16 +282,22 @@ export const AdminExecutiveDashboard: React.FC = () => {
           </div>
         )}
 
+        {serverState.mixedCurrenciesDetected && (
+          <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs text-[#155EEF]">
+            Phát hiện nhiều loại tiền tệ ({currencyList.map((c) => c.currency).join(', ')}). Các KPI chính đang hiển thị riêng theo <strong>{cur}</strong>.
+          </div>
+        )}
+
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            { l: 'Tổng đơn hàng toàn hệ thống', v: serverState.loading ? '...' : dbReady ? String(serverState.globalTotalOrders ?? 0) : 'N/A', s: dbReady ? `Aggregation server (pageCount=${serverState.pageCount ?? 0})` : 'Chưa kết nối Admin SDK' },
-            { l: 'Leads thực (Server)', v: serverState.loading ? '...' : dbReady ? String(serverState.globalTotalLeads ?? 0) : 'N/A', s: dbReady ? 'Đã xác minh từ Firestore .count()' : 'Chưa kết nối Admin SDK' },
-            { l: 'Giá trị đơn đã xác nhận', v: serverState.loading ? '...' : dbReady ? formatMoney(serverState.confirmedOrderValue ?? 0, 'VND', db.currencies) : 'N/A', s: 'Không gồm đơn hủy' },
-            { l: 'Doanh thu đã thu (Paid)', v: serverState.loading ? '...' : dbReady ? formatMoney(serverState.collectedRevenue ?? 0, 'VND', db.currencies) : 'N/A', s: 'Chỉ tính giao dịch đã xác nhận thanh toán' },
-            { l: 'Công nợ phải thu', v: serverState.loading ? '...' : dbReady ? formatMoney(serverState.outstandingReceivables ?? 0, 'VND', db.currencies) : 'N/A', s: 'Confirmed - Collected' },
-            { l: 'Thuê bao đang hoạt động', v: serverState.loading ? '...' : dbReady ? String(serverState.activeSubscriptions ?? 0) : 'N/A', s: 'MRR loại trừ phí khởi tạo một lần' },
-            { l: 'Ticket đang mở', v: serverState.loading ? '...' : dbReady ? String(serverState.openTickets ?? 0) : 'N/A', s: 'open / in_progress / pending / escalated' },
-            { l: 'Hoa hồng đã duyệt', v: canViewCost ? (serverState.loading ? '...' : dbReady ? formatMoney(serverState.approvedCommissions ?? 0, 'VND', db.currencies) : 'N/A') : 'Giới hạn RBAC', s: 'REAL_PAYOUT_ENABLED=false' },
+            { l: 'Đơn hàng (Phạm vi lọc)', v: serverState.loading ? '...' : dbReady && serverState.filteredTotalOrders !== null ? String(serverState.filteredTotalOrders) : 'NOT_AVAILABLE', s: dbReady ? `Global: ${serverState.globalTotalOrders !== null ? serverState.globalTotalOrders : 'Giới hạn RBAC'} · page=${serverState.pageCount ?? 0}` : 'Chưa kết nối Admin SDK' },
+            { l: 'Khách hàng / Leads thực', v: serverState.loading ? '...' : dbReady ? `${serverState.totalCustomersEstimate !== null ? serverState.totalCustomersEstimate : 'N/A'} / ${serverState.globalTotalLeads ?? 'N/A'}` : 'NOT_AVAILABLE', s: dbReady ? 'Từ customerProfiles & leads .count()' : 'Chưa kết nối Admin SDK' },
+            { l: 'Giá trị đơn đã xác nhận', v: fmtOrNA(serverState.confirmedOrderValue), s: `Đơn hủy riêng: ${fmtOrNA(serverState.canceledOrderValue)}` },
+            { l: 'Thực thu (gồm Partial)', v: fmtOrNA(serverState.collectedRevenue), s: `Hoàn tiền: ${fmtOrNA(serverState.refundedAmount)}` },
+            { l: 'Công nợ phải thu', v: fmtOrNA(serverState.outstandingReceivables), s: 'Confirmed - Collected - Refunded' },
+            { l: 'MRR (loại trừ phí khởi tạo)', v: fmtOrNA(serverState.mrrExclSetup), s: `${serverState.activeSubscriptions ?? 'N/A'} thuê bao active` },
+            { l: 'Ticket đang mở', v: serverState.loading ? '...' : dbReady && serverState.openTickets !== null ? String(serverState.openTickets) : 'NOT_AVAILABLE', s: 'open / in_progress / waiting / escalated' },
+            { l: 'Hoa hồng đã duyệt', v: canViewCost ? fmtOrNA(serverState.approvedCommissions) : 'Giới hạn RBAC', s: 'REAL_PAYOUT_ENABLED=false' },
           ].map((k) => (
             <div key={k.l} className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5">
               <p className="text-xs text-[#667085]">{k.l}</p>
