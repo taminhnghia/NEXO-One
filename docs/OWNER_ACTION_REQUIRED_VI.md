@@ -1,25 +1,34 @@
-# NEXO ONE V3.5 — CÁC VIỆC CHỦ DỰ ÁN CẦN THỰC HIỆN (OWNER ACTION REQUIRED)
+# NEXO ONE V3.9.1 — HƯỚNG DẪN VIỆC CHỦ DỰ ÁN CẦN THỰC HIỆN
 
-Trạng thái hiện tại: **`V3.5 IMPLEMENTED — ACCEPTANCE PENDING`**
+Trạng thái hiện tại: **`IMPLEMENTED — LIVE ACCEPTANCE PENDING`** (Chưa mở bán thương mại; giữ `noindex, nofollow`, `REAL_PAYOUT_ENABLED=false`, `AUTO_SETTLEMENT_ENABLED=false`).
 
-## 1. Bắt buộc ngay (`REQUIRED_NOW`)
-- Xác nhận biến môi trường trên Vercel:
-  - `APP_ENV=production`
-  - `BUSINESS_MODE=precommercial`
-  - `OFFICIAL_SITE_URL=https://nexoone.asia`
-  - `FIREBASE_SERVICE_ACCOUNT_KEY` (khóa dịch vụ Firebase Admin JSON để API ghi dữ liệu thật)
-  - `ORDER_RECEIPT_SECRET` (khóa HMAC ký token xác nhận đơn hàng)
-- Xác minh DNS & chứng chỉ SSL cho `nexoone.asia` và `www.nexoone.asia`.
-- Thêm `nexoone.asia` vào **Firebase Authentication → Authorized Domains**.
-- Rà soát và triển khai `/firestore.rules` (tuyệt đối kiểm thử bằng emulator trước khi deploy live).
+## A. Bắt buộc ngay để vận hành ổn định (`REQUIRED_NOW`)
 
-## 2. Tùy chọn hiện tại (`OPTIONAL_NOW`)
-- `SMTP_HOST` / nhà cung cấp email gửi thông báo giao dịch.
-- `SENTRY_DSN` giám sát lỗi runtime.
+| Nền tảng | Vị trí cấu hình | Biến môi trường | Cách thiết lập & kiểm tra |
+|---|---|---|---|
+| **Vercel** | Project → Settings → Environment Variables | `APP_ENV=production` | Khóa môi trường chạy chính thức. |
+| **Vercel** | Project → Settings → Environment Variables | `BUSINESS_MODE=precommercial` | Giữ chế độ tiền thương mại (chặn thanh toán & payout giả). |
+| **Vercel** | Project → Settings → Environment Variables | `OFFICIAL_SITE_URL=https://nexoone.asia` | Tên miền chính thức cho liên kết gửi khách hàng. |
+| **Vercel** | Project → Settings → Environment Variables | `VERCEL_FALLBACK_URL=https://nexo-one-drab.vercel.app` | Đường dẫn dự phòng trên Vercel. |
+| **Vercel** | Project → Settings → Environment Variables | `FIREBASE_SERVICE_ACCOUNT_JSON` *(hoặc bộ 3: `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`)* | Dùng **đúng tên biến mới** (`FIREBASE_SERVICE_ACCOUNT_JSON`, **không** dùng `FIREBASE_SERVICE_ACCOUNT_KEY`). Sau khi cấu hình, gọi `/api/health?probe=db` phải trả `databaseState: "READ_VERIFIED"`. |
+| **Vercel** | Project → Settings → Environment Variables | `SESSION_SECRET` | Chuỗi ngẫu nhiên bảo mật để ký phiên máy chủ. |
+| **Vercel** | Project → Settings → Environment Variables | `ORDER_RECEIPT_SECRET` | Chuỗi ngẫu nhiên ký HMAC biên nhận đơn hàng. |
+| **Firebase Console** | Authentication → Settings → Authorized domains | — | Thêm `nexoone.asia` và `www.nexoone.asia`. |
+| **Firebase Console** | Firestore Database → Rules | — | Kiểm thử `firestore.rules` bằng emulator trước khi phê duyệt deploy live. |
+| **DNS / Vercel Domains** | Domains | — | Xác minh chứng chỉ SSL cho `nexoone.asia` và `www.nexoone.asia` (không tạo redirect vòng lặp). |
 
-## 3. Chỉ bật khi mở bán thương mại (`COMMERCIAL_ONLY`)
-- Cổng thanh toán thật: `VNPAY_TMN_CODE`, `PAYOS_CLIENT_ID`.
-- Đăng ký tên miền tự động: `REGISTRAR_API_KEY`.
-- Hóa đơn điện tử VAT: `E_INVOICE_PROVIDER_KEY`.
-- Chi trả hoa hồng thật: `REAL_PAYOUT_ENABLED=true` (hiện đang khóa `false`).
-- Gỡ `noindex, nofollow` trong `index.html` và cập nhật `public/robots.txt` khi chính thức launch public SEO.
+> **Lưu ý bảo mật**: Tuyệt đối không đưa private key hoặc service account JSON lên GitHub / source code.
+
+## B. Tùy chọn hiện tại (`OPTIONAL_NOW`)
+- `EMAIL_PROVIDER_API_KEY` + `EMAIL_FROM` — gửi email thông báo giao dịch.
+- `SENTRY_DSN` — theo dõi lỗi runtime.
+- `UPSTASH_REDIS_REST_URL` — rate-limit phân tán (hiện chạy fallback in-memory).
+- `WEBHOOK_SIGNING_SECRET` — xác thực HMAC-SHA256 khi bật nhận webhook hệ sinh thái.
+
+## C. Chỉ bật khi chính thức mở bán thương mại (`COMMERCIAL_ONLY`)
+- `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET` — cổng thanh toán VNPay live.
+- `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY` — cổng thanh toán PayOS QR live.
+- `DOMAIN_REGISTRAR_API_KEY`, `DOMAIN_REGISTRAR_ENDPOINT` — đăng ký tên miền tự động.
+- `EINVOICE_PROVIDER_API_KEY` — hóa đơn điện tử VAT.
+- `REAL_PAYOUT_ENABLED=true` / `AUTO_SETTLEMENT_ENABLED=true` — **chỉ bật khi có phê duyệt tài chính**.
+- Gỡ `noindex, nofollow` khỏi `index.html` và cập nhật `public/robots.txt` khi mở public SEO.

@@ -481,13 +481,13 @@ export const AdminSystemReadinessPage: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[#155EEF] inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4" /> Production Readiness Center V3.9 · Mega 13
+            <ShieldCheck className="w-4 h-4" /> Production Readiness Center V3.9.1 · Mega 14
           </p>
           <h1 className="text-2xl font-bold text-[#081B33] dark:text-white mt-1">
-            Trung tâm Kiểm tra Sẵn sàng V3.9 (6 nhóm A–F)
+            Trung tâm Kiểm tra Sẵn sàng V3.9.1 (6 nhóm A–F)
           </h1>
           <p className="text-xs text-[#667085] mt-1">
-            Trạng thái nghiệm thu: <strong>V3.9 IMPLEMENTED — LIVE ACCEPTANCE PENDING</strong>. Official: <span className="font-mono">https://nexoone.asia</span> · Fallback: <span className="font-mono">https://nexo-one-drab.vercel.app</span>.
+            Trạng thái nghiệm thu: <strong>V3.9.1 IMPLEMENTED — LIVE ACCEPTANCE PENDING</strong>. Official: <span className="font-mono">https://nexoone.asia</span> · Fallback: <span className="font-mono">https://nexo-one-drab.vercel.app</span>.
           </p>
         </div>
         <button
@@ -520,7 +520,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
           <p className="text-xs text-[#667085]">Phiên bản / Mode</p>
           <p className="text-base font-bold font-mono text-[#081B33] dark:text-white mt-1">
-            {config?.version || 'V3.9'} · {config?.businessMode || 'precommercial'}
+            {config?.version || 'V3.9.1'} · {config?.businessMode || 'precommercial'}
           </p>
         </div>
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
@@ -664,7 +664,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
       <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
         <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800">
           <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
-            Owner Setup Wizard — Phân loại biến môi trường (V3.9 · Canonical Schema)
+            Owner Setup Wizard — Phân loại biến môi trường (V3.9.1 · Canonical Schema)
           </h2>
           <p className="text-[11px] text-[#667085] mt-0.5">
             Không bao giờ in giá trị bí mật trên giao diện. Phân biệt rõ CONFIGURED và VERIFIED qua live runtime check.

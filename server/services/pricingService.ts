@@ -1,5 +1,9 @@
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { AppError } from '../lib/errors.js';
+import {
+  resolveWinningPriceRule,
+  type PriceListRuleCandidate,
+} from './pricingV2.js';
 export {
   computeGrossMarginSnapshot,
   resolveWinningPriceRule,
@@ -18,6 +22,9 @@ export interface ServerCatalogProduct {
   status: string; // 'active' | 'published' | 'draft' | 'archived'
   requiresQuote?: boolean;
   priceApproved?: boolean;
+  priceRuleId?: string | null;
+  priceRuleVersion?: number | string | null;
+  priceRules?: PriceListRuleCandidate[];
   effectiveFrom?: string;
   expiresAt?: string;
   unitPrice: number; // integer VND
@@ -181,8 +188,24 @@ export function computePricingFromCatalogRecords(params: {
       );
     }
 
-    const unitPrice = Math.max(0, Math.round(product.unitPrice * cycleMult));
-    const setupFee = Math.max(0, Math.round(product.setupFee || 0));
+    // Canonical approved price rule resolution (V3.9.1 A01)
+    let baseUnitPrice = product.unitPrice;
+    let baseSetupFee = product.setupFee || 0;
+    if (Array.isArray(product.priceRules) && product.priceRules.length > 0) {
+      const winner = resolveWinningPriceRule(product.priceRules, { nowMs });
+      if (!winner.rule) {
+        throw new AppError(
+          409,
+          'PRICE_NOT_APPROVED',
+          `Không có pricing rule hợp lệ đã phê duyệt cho "${product.name}".`
+        );
+      }
+      baseUnitPrice = winner.rule.unitPrice;
+      baseSetupFee = winner.rule.setupFee ?? baseSetupFee;
+    }
+
+    const unitPrice = Math.max(0, Math.round(baseUnitPrice * cycleMult));
+    const setupFee = Math.max(0, Math.round(baseSetupFee));
 
     if (unitPrice <= 0 && setupFee <= 0) {
       throw new AppError(
@@ -317,13 +340,20 @@ export async function calculateAuthoritativeOrderPricing(
       status: typeof raw.status === 'string' ? raw.status : 'draft',
       requiresQuote: Boolean(raw.requiresQuote),
       priceApproved: raw.priceApproved === true,
+      priceRuleId: typeof raw.priceRuleId === 'string' ? raw.priceRuleId : null,
+      priceRuleVersion:
+        typeof raw.priceRuleVersion === 'number' || typeof raw.priceRuleVersion === 'string'
+          ? raw.priceRuleVersion
+          : null,
+      priceRules: Array.isArray(raw.priceRules) ? (raw.priceRules as PriceListRuleCandidate[]) : undefined,
       effectiveFrom: typeof raw.effectiveFrom === 'string' ? raw.effectiveFrom : undefined,
       expiresAt: typeof raw.expiresAt === 'string' ? raw.expiresAt : undefined,
-      unitPrice: Number(raw.unitPrice ?? raw.basePrice ?? 0),
+      // V3.9.1 A01: NEVER fall back to unapproved legacy raw.basePrice
+      unitPrice: typeof raw.unitPrice === 'number' && Number.isFinite(raw.unitPrice) ? raw.unitPrice : 0,
       renewalPrice: typeof raw.renewalPrice === 'number' ? raw.renewalPrice : undefined,
       setupFee: Number(raw.setupFee ?? 0),
       taxRate: Number(raw.taxRate ?? DEFAULT_TAX_RATE),
-      currency: typeof raw.currency === 'string' ? raw.currency : 'VND',
+      currency: typeof raw.currency === 'string' ? raw.currency.trim().toUpperCase() : '',
       billingCycleMultipliers: raw.billingCycleMultipliers as ServerCatalogProduct['billingCycleMultipliers'],
       addons: Array.isArray(raw.addons) ? (raw.addons as ServerCatalogProduct['addons']) : [],
     });

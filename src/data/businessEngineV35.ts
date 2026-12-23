@@ -113,7 +113,7 @@ export const CROSS_SELL_RULES: CrossSellRule[] = [
       'van phong pham', 'mua sam doanh nghiep', '办公', '文具', '采购', 'オフィス', '文房具', '購買',
     ],
     recommendedTargets: [
-      { slugOrId: 'bizbox', label: 'BIZBOX (Coming Soon)', type: 'ecosystem', rationale: 'Định hướng cung ứng văn phòng tập trung.' },
+      { slugOrId: 'bizbox', label: 'BIZBOX', type: 'ecosystem', rationale: 'Bộ giải pháp quản trị SME & cung ứng văn phòng tập trung.' },
     ],
   },
   {
