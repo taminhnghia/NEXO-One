@@ -168,6 +168,24 @@ export function hasActiveVerifiedOrgMembership(
 }
 
 /**
+ * Strict fail-closed partner membership check (V3.6 P0).
+ * Never relies solely on `actor.partnerIds` when partner membership status is revoked/suspended/expired.
+ */
+export function hasActiveVerifiedPartnerMembership(
+  actor: AuthenticatedActor,
+  partnerId: string | null | undefined
+): boolean {
+  if (!actor.isAuthenticated || !partnerId) return false;
+  const pid = partnerId.trim();
+  if (!pid) return false;
+  const statusMap = actor.partnerMembershipStatuses;
+  if (statusMap && Object.prototype.hasOwnProperty.call(statusMap, pid)) {
+    return statusMap[pid] === 'active';
+  }
+  return Array.isArray(actor.partnerIds) && actor.partnerIds.includes(pid) && !statusMap;
+}
+
+/**
  * Returns the actor's verified role STRICTLY inside `organizationId`.
  * Fails closed (returns null) if membership is missing or non-active.
  * Never carries `organization_admin` from ORG-01 into ORG-02.
@@ -334,8 +352,7 @@ export function assertResourceAccess(
       if (
         options.allowPartnerMember &&
         resource.partnerId &&
-        Array.isArray(actor.partnerIds) &&
-        actor.partnerIds.includes(resource.partnerId)
+        hasActiveVerifiedPartnerMembership(actor, resource.partnerId)
       ) {
         return;
       }
@@ -362,8 +379,7 @@ export function assertResourceAccess(
     if (
       options.allowPartnerMember &&
       resource.partnerId &&
-      Array.isArray(actor.partnerIds) &&
-      actor.partnerIds.includes(resource.partnerId)
+      hasActiveVerifiedPartnerMembership(actor, resource.partnerId)
     ) {
       return;
     }
@@ -387,8 +403,7 @@ export function assertResourceAccess(
   if (
     options.allowPartnerMember &&
     resource.partnerId &&
-    Array.isArray(actor.partnerIds) &&
-    actor.partnerIds.includes(resource.partnerId)
+    hasActiveVerifiedPartnerMembership(actor, resource.partnerId)
   ) {
     return;
   }
@@ -453,13 +468,25 @@ export function assertOrgRole(
  * so callers can never elevate role, organizationId, or partner ownership.
  */
 export function rejectSpoofedRoleClaim(body: Record<string, unknown>): void {
-  const forbiddenKeys = ['__role', 'overrideRole', 'isSuperAdmin', 'forceGlobal'];
+  const forbiddenKeys = [
+    '__role',
+    'overrideRole',
+    'isSuperAdmin',
+    'forceGlobal',
+    'orgRoles',
+    'orgMembershipStatuses',
+    'partnerMembershipStatuses',
+    'realPayoutEnabled',
+    'priceApproved',
+    'approvedPricing',
+    'customerConsentGiven',
+  ];
   for (const key of forbiddenKeys) {
     if (key in body && body[key] !== undefined) {
       throw new AppError(
         403,
         'FORBIDDEN',
-        'Không chấp nhận tham số phân quyền gửi trực tiếp từ trình khách.'
+        'Không chấp nhận tham số phân quyền hoặc phê duyệt thương mại gửi trực tiếp từ trình khách.'
       );
     }
   }

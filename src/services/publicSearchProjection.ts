@@ -1,11 +1,16 @@
 /**
- * Canonical Public Search Projection — NEXO ONE V3.2 / V3.5 (P0 Security)
+ * Canonical Public Search Projection — NEXO ONE V3.6–V3.9 (P0 Security)
  *
- * Strictly guarantees that public search ONLY exposes:
- * - Published, non-archived, non-deleted products & visible categories
- * - Published blog posts and knowledge articles (excludes draft/private/internal/archived)
- * - Public-safe pricing projection: NEVER exposes costPrice, partnerPrice, or unapproved draft prices;
- *   returns CONTACT_FOR_QUOTE unless commercial price is explicitly approved and requiresQuote === false.
+ * Strictly guarantees FAIL-CLOSED public projection:
+ * - Explicit publication evidence required (`isPublished === true`, `publicationStatus === 'PUBLISHED'`,
+ *   or `status === 'published'`, or visible active category `isVisible === true && status === 'active'`).
+ *   Missing metadata, `DRAFT`, `REVIEW`, `APPROVED` (without `PUBLISHED`), `ARCHIVED`, `PRIVATE`,
+ *   `INTERNAL`, and `UNKNOWN` are ALL excluded.
+ * - Explicit public pricing approval required: `undefined`/`null` is NEVER treated as approved.
+ *   Requires published product, `requiresQuote === false`, `pricingModel !== 'custom_quote'`,
+ *   explicit approval flag/rule status, valid effective window, valid currency & billing cycle,
+ *   and finite positive price. Otherwise returns `CONTACT_FOR_QUOTE` (never `0`).
+ * - Strips private/internal fields (costPrice, partnerPrice, supplierCost, internalNotes, etc.) from DTOs.
  * - Sanitized search history: strips emails, phone numbers, tokens, and overly long strings.
  */
 
@@ -129,37 +134,148 @@ export interface RawBlogItem {
 
 const DISALLOWED_STATUSES = new Set([
   'draft',
+  'review',
+  'pending_review',
+  'approved', // APPROVED !== PUBLISHED (fail-closed)
   'archived',
   'deleted',
   'hidden',
   'private',
   'internal',
   'disabled',
+  'inactive',
   'unpublished',
-  'pending_review',
+  'unknown',
 ]);
 
-export function isPubliclyEligibleRecord(rec: {
+const DISALLOWED_VISIBILITIES = new Set(['private', 'internal', 'draft', 'admin', 'partner_only', 'hidden']);
+const VALID_PUBLIC_BILLING_CYCLES = new Set([
+  'one_time',
+  'monthly',
+  'quarterly',
+  'semi_annually',
+  'annually',
+  'biennially',
+  'triennially',
+  'project',
+  'retainer',
+]);
+
+export type PublicEligibilityInput = {
   isPublished?: boolean;
   isVisible?: boolean;
   status?: string;
+  publicationStatus?: string;
   visibility?: string;
-}): boolean {
+  archived?: boolean;
+};
+
+/**
+ * Explicit fail-closed publication policy (V3.6 P0).
+ * Records missing explicit publication proof are DENIED.
+ * `APPROVED` is NEVER equated to `PUBLISHED`.
+ */
+export function isPubliclyEligibleRecord(rec: PublicEligibilityInput): boolean {
+  if (!rec || typeof rec !== 'object') return false;
+  if (rec.archived === true) return false;
   if (rec.isPublished === false) return false;
   if (rec.isVisible === false) return false;
-  if (rec.status && DISALLOWED_STATUSES.has(rec.status.toLowerCase())) return false;
-  if (rec.visibility && ['private', 'internal', 'draft', 'admin'].includes(rec.visibility.toLowerCase())) {
-    return false;
-  }
-  return true;
+
+  const vis = typeof rec.visibility === 'string' ? rec.visibility.trim().toLowerCase() : '';
+  if (vis && DISALLOWED_VISIBILITIES.has(vis)) return false;
+
+  const pubStatus = typeof rec.publicationStatus === 'string' ? rec.publicationStatus.trim().toLowerCase() : '';
+  if (pubStatus && pubStatus !== 'published') return false;
+
+  const status = typeof rec.status === 'string' ? rec.status.trim().toLowerCase() : '';
+  if (status && DISALLOWED_STATUSES.has(status)) return false;
+
+  // Require explicit positive publication proof
+  if (pubStatus === 'published') return true;
+  if (status === 'published') return true;
+  if (rec.isPublished === true) return true;
+  if (rec.isVisible === true && status === 'active') return true;
+
+  return false;
 }
 
-export function isApprovedPublicProductPrice(product: Product & { priceApproved?: boolean; approvedPricing?: boolean }): boolean {
-  if (product.requiresQuote) return false;
+const VALID_PUBLIC_CURRENCIES = new Set(['VND', 'USD', 'EUR', 'JPY', 'CNY', 'SGD']);
+
+export interface ProductPricingApprovalInput extends Product {
+  publicationStatus?: string;
+  visibility?: string;
+  archived?: boolean;
+  priceApproved?: boolean | null;
+  approvedPricing?: boolean | null;
+  priceRuleStatus?: string;
+  effectiveFrom?: string | null;
+  effectiveTo?: string | null;
+  currency?: string;
+  publicDisplayEligible?: boolean;
+  supplierCost?: number;
+  internalNotes?: string;
+}
+
+/**
+ * Explicit fail-closed public pricing approval policy (V3.6 P0).
+ * NEVER treats `undefined` or `null` approval flags as approved.
+ * NEVER falls back to raw `basePrice` without explicit approval metadata.
+ */
+export function isApprovedPublicProductPrice(
+  product: ProductPricingApprovalInput,
+  nowMs: number = Date.now()
+): boolean {
+  if (!isPubliclyEligibleRecord(product)) return false;
+  if (product.requiresQuote === true) return false;
   if (product.pricingModel === 'custom_quote') return false;
+  if (product.publicDisplayEligible === false) return false;
+
+  const ruleStatus = typeof product.priceRuleStatus === 'string' ? product.priceRuleStatus.trim().toUpperCase() : '';
+  const hasExplicitApproval =
+    product.priceApproved === true ||
+    product.approvedPricing === true ||
+    ruleStatus === 'APPROVED';
+  if (!hasExplicitApproval) return false;
+
   if (product.priceApproved === false || product.approvedPricing === false) return false;
+  if (ruleStatus && ruleStatus !== 'APPROVED') return false;
+
+  // Effective window check (if provided)
+  if (product.effectiveFrom) {
+    const fromMs = Date.parse(product.effectiveFrom);
+    if (!Number.isFinite(fromMs) || nowMs < fromMs) return false;
+  }
+  if (product.effectiveTo) {
+    const toMs = Date.parse(product.effectiveTo);
+    if (!Number.isFinite(toMs) || nowMs > toMs) return false;
+  }
+
+  // Currency check (strict allowlist when specified)
+  const currency = typeof product.currency === 'string' ? product.currency.trim().toUpperCase() : '';
+  if (currency && !VALID_PUBLIC_CURRENCIES.has(currency)) return false;
+
+  // Billing cycle check
+  const primaryBilling = (product.plans?.[0]?.billingCycle || product.pricingModel || '').toString().toLowerCase();
+  if (!primaryBilling || primaryBilling === 'custom_quote' || !VALID_PUBLIC_BILLING_CYCLES.has(primaryBilling)) {
+    return false;
+  }
+
   return Number.isFinite(product.basePrice) && product.basePrice > 0;
 }
+
+/**
+ * Ensures no private/commercial-internal fields leak into any public DTO.
+ */
+export const FORBIDDEN_PUBLIC_DTO_KEYS = [
+  'costPrice',
+  'internalNotes',
+  'partnerPrice',
+  'supplierCost',
+  'unapprovedPricing',
+  'privateContent',
+  'customerData',
+  'internalAttachments',
+] as const;
 
 function scoreMatch(haystack: string, query: string): number {
   const normH = normalizeVietnamese(haystack);
@@ -186,12 +302,13 @@ export function sanitizeSearchHistoryTerm(raw: string): string | null {
 
 export function executePublicSearch(params: {
   query: string;
-  products: Array<Product & { visibility?: string; priceApproved?: boolean; approvedPricing?: boolean }>;
-  categories: Array<Category & { visibility?: string }>;
+  products: ProductPricingApprovalInput[];
+  categories: Array<Category & { visibility?: string; publicationStatus?: string; archived?: boolean }>;
   knowledgeArticles: RawKnowledgeItem[];
   blogPosts: RawBlogItem[];
   filters?: PublicSearchFilters;
   locale?: Locale;
+  nowMs?: number;
 }): PublicSearchResult {
   const q = params.query.trim();
   const filters = params.filters || {};
@@ -220,7 +337,7 @@ export function executePublicSearch(params: {
     const cat = visibleCategoryMap.get(p.categoryId);
     if (!cat) continue;
     if (filters.categorySlug && cat.slug !== filters.categorySlug) continue;
-    const approved = isApprovedPublicProductPrice(p);
+    const approved = isApprovedPublicProductPrice(p, params.nowMs);
     const availability: 'available' | 'consultation_only' = approved ? 'available' : 'consultation_only';
     if (filters.availability && filters.availability !== 'all' && filters.availability !== availability) {
       continue;
@@ -330,9 +447,7 @@ export function executePublicSearch(params: {
 
   const guideItems: PublicArticleSearchItem[] = [];
   params.knowledgeArticles.forEach((k, idx) => {
-    if (k.visibility && ['private', 'internal', 'draft', 'admin'].includes(k.visibility.toLowerCase())) return;
-    if (k.status && k.status.toLowerCase() !== 'published') return;
-    if (k.isPublished === false) return;
+    if (!isPubliclyEligibleRecord(k)) return;
     const score = scoreMatch(`${k.title} ${k.summary}`, q);
     if (score <= 0) return;
     guideItems.push({ id: k.id || `guide-${idx}`, title: k.title, kind: 'guide', href: '/knowledge-base', score });
@@ -341,9 +456,7 @@ export function executePublicSearch(params: {
 
   const blogItems: PublicArticleSearchItem[] = [];
   params.blogPosts.forEach((b, idx) => {
-    if (b.visibility && ['private', 'internal', 'draft', 'admin'].includes(b.visibility.toLowerCase())) return;
-    if (b.status && b.status.toLowerCase() !== 'published') return;
-    if (b.isPublished === false) return;
+    if (!isPubliclyEligibleRecord(b)) return;
     const score = scoreMatch(`${b.title} ${b.excerpt}`, q);
     if (score <= 0) return;
     blogItems.push({ id: b.id || `blog-${idx}`, title: b.title, kind: 'blog', href: `/blog/${b.slug}`, score });

@@ -20,9 +20,10 @@ export interface AuthenticatedActor {
   status?: 'active' | 'disabled' | 'suspended';
   orgRole?: string | null;
   orgRoles?: Record<string, string>;
-  orgMembershipStatuses?: Record<string, 'active' | 'revoked' | 'suspended' | 'invited'>;
+  orgMembershipStatuses?: Record<string, 'active' | 'revoked' | 'suspended' | 'invited' | 'expired'>;
   memberOrgIds?: string[];
   partnerIds?: string[];
+  partnerMembershipStatuses?: Record<string, 'active' | 'revoked' | 'suspended' | 'expired'>;
 }
 
 export const GUEST_ACTOR: AuthenticatedActor = {
@@ -40,6 +41,7 @@ export const GUEST_ACTOR: AuthenticatedActor = {
   orgMembershipStatuses: {},
   memberOrgIds: [],
   partnerIds: [],
+  partnerMembershipStatuses: {},
 };
 
 function extractBearerToken(req: Request): string | null {
@@ -81,9 +83,10 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
   let orgRole: string | null = null;
   let accountStatus: 'active' | 'disabled' | 'suspended' = 'active';
   const orgRoles: Record<string, string> = {};
-  const orgMembershipStatuses: Record<string, 'active' | 'revoked' | 'suspended' | 'invited'> = {};
+  const orgMembershipStatuses: Record<string, 'active' | 'revoked' | 'suspended' | 'invited' | 'expired'> = {};
   const memberOrgIds: string[] = [];
   const partnerIds: string[] = [];
+  const partnerMembershipStatuses: Record<string, 'active' | 'revoked' | 'suspended' | 'expired'> = {};
 
   const db = getAdminDb();
   if (db) {
@@ -92,7 +95,7 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
         db.collection('users').doc(decoded.uid).get(),
         db.collection('admins').doc(decoded.uid).get(),
         db.collection('organizationMemberships').where('uid', '==', decoded.uid).limit(50).get(),
-        db.collection('partnerMemberships').where('uid', '==', decoded.uid).where('status', '==', 'active').limit(20).get(),
+        db.collection('partnerMemberships').where('uid', '==', decoded.uid).limit(50).get(),
       ]);
 
       if (userSnap.exists) {
@@ -115,49 +118,52 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
         }
       }
 
-      // Per-organization role & membership status map (never bleed role across orgs)
+      // Per-organization role & membership status map (strict fail-closed — missing/unknown !== active)
       for (const d of orgMemSnap.docs) {
         const m = d.data() || {};
         if (typeof m.organizationId !== 'string' || !m.organizationId.trim()) continue;
         const oid = m.organizationId.trim();
-        const rawStatus = typeof m.status === 'string' ? m.status.trim().toLowerCase() : 'active';
-        const memStatus: 'active' | 'revoked' | 'suspended' | 'invited' =
-          rawStatus === 'revoked' || rawStatus === 'suspended' || rawStatus === 'invited'
-            ? rawStatus
-            : 'active';
+        const rawStatus = typeof m.status === 'string' ? m.status.trim().toLowerCase() : '';
+        const memStatus: 'active' | 'revoked' | 'suspended' | 'invited' | 'expired' =
+          rawStatus === 'active'
+            ? 'active'
+            : rawStatus === 'suspended' || rawStatus === 'invited' || rawStatus === 'expired'
+              ? rawStatus
+              : 'revoked';
         orgMembershipStatuses[oid] = memStatus;
 
         if (memStatus === 'active') {
           if (!memberOrgIds.includes(oid)) memberOrgIds.push(oid);
-          const scopedRole =
-            typeof m.role === 'string' && m.role.trim() ? m.role.trim().toLowerCase() : 'employee';
-          orgRoles[oid] = scopedRole;
-          if (!organizationId) organizationId = oid;
-        }
-      }
-
-      // Legacy user.organizationId fallback only if no explicit non-active membership blocks it
-      if (organizationId) {
-        const explicitStatus = orgMembershipStatuses[organizationId];
-        if (explicitStatus === 'revoked' || explicitStatus === 'suspended' || explicitStatus === 'invited') {
-          organizationId = memberOrgIds[0] || null;
-          orgRole = organizationId ? orgRoles[organizationId] || null : null;
-        } else {
-          if (!memberOrgIds.includes(organizationId)) memberOrgIds.push(organizationId);
-          if (!orgRoles[organizationId] && orgRole) {
-            orgRoles[organizationId] = orgRole;
+          const scopedRole = typeof m.role === 'string' ? m.role.trim().toLowerCase() : '';
+          if (scopedRole) {
+            orgRoles[oid] = scopedRole;
           }
-          orgRole = orgRoles[organizationId] || orgRole;
         }
-      } else if (memberOrgIds.length > 0) {
-        organizationId = memberOrgIds[0];
-        orgRole = orgRoles[organizationId] || null;
       }
 
+      // Primary organizationId MUST come from a verified active membership (never blind legacy fallback)
+      if (organizationId && orgMembershipStatuses[organizationId] === 'active') {
+        orgRole = orgRoles[organizationId] || null;
+      } else {
+        organizationId = memberOrgIds[0] || null;
+        orgRole = organizationId ? orgRoles[organizationId] || null : null;
+      }
+
+      // Partner membership verification (strict fail-closed — active only)
       for (const d of partnerMemSnap.docs) {
         const m = d.data() || {};
-        if (typeof m.partnerId === 'string' && m.partnerId.trim() && !partnerIds.includes(m.partnerId.trim())) {
-          partnerIds.push(m.partnerId.trim());
+        if (typeof m.partnerId !== 'string' || !m.partnerId.trim()) continue;
+        const pid = m.partnerId.trim();
+        const rawPStatus = typeof m.status === 'string' ? m.status.trim().toLowerCase() : '';
+        const pStatus: 'active' | 'revoked' | 'suspended' | 'expired' =
+          rawPStatus === 'active'
+            ? 'active'
+            : rawPStatus === 'suspended' || rawPStatus === 'expired'
+              ? rawPStatus
+              : 'revoked';
+        partnerMembershipStatuses[pid] = pStatus;
+        if (pStatus === 'active' && !partnerIds.includes(pid)) {
+          partnerIds.push(pid);
         }
       }
 
@@ -187,6 +193,7 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
     orgMembershipStatuses,
     memberOrgIds,
     partnerIds,
+    partnerMembershipStatuses,
   };
 }
 

@@ -20,7 +20,7 @@ import {
   PRODUCT_ATTRIBUTE_SCHEMAS,
 } from '../../data/productSchemas';
 import { WORKFLOW_ACTION_CLASSIFICATION } from '../../data/superstoreV31';
-import { OWNER_ENV_REQUIREMENTS_V35 } from '../../data/businessEngineV35';
+import { OWNER_ENV_REQUIREMENTS_V39 } from '../../data/businessEngineV35';
 
 type CheckState = 'Ready' | 'Configuration Required' | 'Error' | 'Disabled' | 'Manual Verification Required';
 type GroupKey = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
@@ -481,13 +481,13 @@ export const AdminSystemReadinessPage: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[#155EEF] inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4" /> Production Readiness Center V3.5 · Baseline 507cbe0
+            <ShieldCheck className="w-4 h-4" /> Production Readiness Center V3.9 · Mega 13
           </p>
           <h1 className="text-2xl font-bold text-[#081B33] dark:text-white mt-1">
-            Trung tâm Kiểm tra Sẵn sàng V3.5 (6 nhóm A–F)
+            Trung tâm Kiểm tra Sẵn sàng V3.9 (6 nhóm A–F)
           </h1>
           <p className="text-xs text-[#667085] mt-1">
-            Trạng thái nghiệm thu: <strong>V3.5 IMPLEMENTED — ACCEPTANCE PENDING</strong>. Official: <span className="font-mono">https://nexoone.asia</span> · Fallback: <span className="font-mono">https://nexo-one-drab.vercel.app</span>.
+            Trạng thái nghiệm thu: <strong>V3.9 IMPLEMENTED — LIVE ACCEPTANCE PENDING</strong>. Official: <span className="font-mono">https://nexoone.asia</span> · Fallback: <span className="font-mono">https://nexo-one-drab.vercel.app</span>.
           </p>
         </div>
         <button
@@ -520,7 +520,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
           <p className="text-xs text-[#667085]">Phiên bản / Mode</p>
           <p className="text-base font-bold font-mono text-[#081B33] dark:text-white mt-1">
-            {config?.version || 'V3.5'} · {config?.businessMode || 'precommercial'}
+            {config?.version || 'V3.9'} · {config?.businessMode || 'precommercial'}
           </p>
         </div>
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
@@ -660,14 +660,14 @@ export const AdminSystemReadinessPage: React.FC = () => {
           ))}
         </div>
       </section>
-      {/* V3.5 Owner Setup Wizard (Zero Secret Values Exposed) */}
+      {/* V3.9 Owner Setup Wizard (Zero Secret Values Exposed) */}
       <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
         <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800">
           <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
-            Owner Setup Wizard — Phân loại biến môi trường (V3.5)
+            Owner Setup Wizard — Phân loại biến môi trường (V3.9 · Canonical Schema)
           </h2>
           <p className="text-[11px] text-[#667085] mt-0.5">
-            Không bao giờ in giá trị bí mật trên giao diện. Chỉ hiển thị khóa biến và nhóm ưu tiên.
+            Không bao giờ in giá trị bí mật trên giao diện. Phân biệt rõ CONFIGURED và VERIFIED qua live runtime check.
           </p>
         </div>
         <table className="w-full text-xs border-collapse min-w-[640px]">
@@ -679,7 +679,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
-            {OWNER_ENV_REQUIREMENTS_V35.map((req) => (
+            {OWNER_ENV_REQUIREMENTS_V39.map((req) => (
               <tr key={req.key}>
                 <td className="p-3 font-mono font-semibold text-[#081B33] dark:text-white">{req.key}</td>
                 <td className="p-3">

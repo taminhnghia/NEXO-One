@@ -196,11 +196,15 @@ describe('V3.2 P0 Public Search Projection & Pricing Safety', () => {
     expect(res.articles.map((a) => a.id).sort()).toEqual(['B1', 'K1']);
   });
 
-  it('rejects unapproved or custom_quote product prices from public display', () => {
+  it('rejects unapproved, missing-approval, or custom_quote product prices from public display', () => {
     expect(isApprovedPublicProductPrice({ ...baseProd({}), requiresQuote: true })).toBe(false);
     expect(isApprovedPublicProductPrice({ ...baseProd({}), pricingModel: 'custom_quote' })).toBe(false);
     expect(isApprovedPublicProductPrice({ ...baseProd({}), priceApproved: false })).toBe(false);
-    expect(isApprovedPublicProductPrice(baseProd({ basePrice: 200000 }))).toBe(true);
+    // V3.6 P0: missing approval flag (undefined) must NEVER be treated as approved!
+    expect(isApprovedPublicProductPrice(baseProd({ basePrice: 200000 }))).toBe(false);
+    expect(
+      isApprovedPublicProductPrice({ ...baseProd({ basePrice: 200000 }), priceApproved: true, currency: 'VND' })
+    ).toBe(true);
   });
 
   it('sanitizes PII and tokens from search history', () => {
@@ -243,19 +247,8 @@ describe('V3.3–V3.5 Business Engine & Governance', () => {
     expect(hrRecs.some((r) => r.slugOrId === 'viecai')).toBe(true);
   });
 
-  it('requires explicit consent and defaults to MANUAL_HANDOFF when API not configured', () => {
-    const denied = prepareEcosystemLeadHandoff({
-      leadId: 'L1',
-      targetEcosystemSlug: 'socivi',
-      customerConsentGiven: false,
-      consentTimestamp: null,
-      apiEndpointConfigured: false,
-      minimalContact: { displayName: 'A', needSummary: 'Automation' },
-    });
-    expect(denied.allowed).toBe(false);
-    expect(denied.state).toBe('CONSENT_REQUIRED');
-
-    const ok = prepareEcosystemLeadHandoff({
+  it('requires verified server-side ConsentRecord and defaults to MANUAL_HANDOFF when API not verified live', () => {
+    const deniedBoolOnly = prepareEcosystemLeadHandoff({
       leadId: 'L1',
       targetEcosystemSlug: 'socivi',
       customerConsentGiven: true,
@@ -263,13 +256,31 @@ describe('V3.3–V3.5 Business Engine & Governance', () => {
       apiEndpointConfigured: false,
       minimalContact: { displayName: 'A', needSummary: 'Automation' },
     });
+    expect(deniedBoolOnly.allowed).toBe(false);
+    expect(deniedBoolOnly.state).toBe('CONSENT_REQUIRED');
+
+    const ok = prepareEcosystemLeadHandoff({
+      leadId: 'L1',
+      targetEcosystemSlug: 'socivi',
+      consentRecord: {
+        consentId: 'CNS-001',
+        customerIdentity: 'cust-1',
+        targetEcosystemSlug: 'socivi',
+        purpose: 'lead_handoff',
+        dataScope: ['displayName', 'needSummary'],
+        consentTimestamp: '2026-12-23T00:00:00Z',
+        consentVersion: '1.0',
+      },
+      apiEndpointVerifiedLive: false,
+      minimalContact: { displayName: 'A', needSummary: 'Automation' },
+    });
     expect(ok.allowed).toBe(true);
     expect(ok.mode).toBe('MANUAL_HANDOFF');
   });
 
-  it('locks real commission payouts in pre-commercial mode', () => {
-    expect(canTransitionCommission('PAYABLE', 'PAID', { realPayoutEnabled: false }).allowed).toBe(false);
-    expect(canTransitionCommission('PAYABLE', 'PAID', { realPayoutEnabled: true }).allowed).toBe(true);
+  it('locks real commission payouts in pre-commercial mode using trusted server lock', () => {
+    expect(canTransitionCommission('PAYABLE', 'PAID', { trustedServerLock: { realPayoutEnabled: false } }).allowed).toBe(false);
+    expect(canTransitionCommission('PAYABLE', 'PAID', { trustedServerLock: { realPayoutEnabled: true } }).allowed).toBe(true);
     expect(canTransitionCommission('ESTIMATED', 'PAID').allowed).toBe(false);
   });
 
@@ -284,20 +295,35 @@ describe('V3.3–V3.5 Business Engine & Governance', () => {
     expect(res.score).toBeNull();
   });
 
-  it('blocks Work Order milestone completion without required evidence', () => {
+  it('blocks Work Order milestone completion without APPROVED structured evidence record', () => {
     expect(
       canCompleteWorkOrderMilestone({
+        workOrderId: 'WO-1',
+        organizationId: 'ORG-1',
         milestoneId: 'M1',
         requiresEvidence: true,
-        evidenceUrls: [],
+        evidenceUrls: ['https://evil.example/fake'],
         targetState: 'COMPLETED',
       }).allowed
     ).toBe(false);
     expect(
       canCompleteWorkOrderMilestone({
+        workOrderId: 'WO-1',
+        organizationId: 'ORG-1',
         milestoneId: 'M1',
         requiresEvidence: true,
-        evidenceUrls: ['https://nexoone.asia/evidence/m1'],
+        evidenceRecords: [
+          {
+            attachmentId: 'ATT-1',
+            workOrderId: 'WO-1',
+            organizationId: 'ORG-1',
+            uploadedBy: 'staff-1',
+            uploadedAt: '2026-12-23T00:00:00Z',
+            fileType: 'application/pdf',
+            storageRef: 'work-orders/WO-1/acceptance-m1.pdf',
+            reviewStatus: 'APPROVED',
+          },
+        ],
         targetState: 'COMPLETED',
       }).allowed
     ).toBe(true);
