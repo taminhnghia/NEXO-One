@@ -4,6 +4,7 @@ import { getServerBusinessMode } from '../envConfig.js';
 import type { AuthenticatedActor } from '../lib/auth.js';
 import {
   assertActiveAuthenticatedActor,
+  hasOrgPermission,
   isGlobalAdminActor,
   resolveScopedOrganizationId,
 } from '../lib/authorization.js';
@@ -888,12 +889,14 @@ export async function getServerExecutiveKpis(
   options?: { startDate?: string | null; endDate?: string | null; timezone?: string }
 ): Promise<ExecutiveKpiSummary> {
   assertActiveAuthenticatedActor(actor);
-  if (!hasPermission(actor.role, 'analytics:read')) {
-    throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền truy cập KPI quản trị.');
-  }
 
   const scopedOrg = resolveScopedOrganizationId(actor, requestedOrganizationId);
-  const canViewGlobal = isGlobalAdminActor(actor) || hasPermission(actor.role, 'analytics:read_global');
+  const canViewGlobal = isGlobalAdminActor(actor) && hasPermission(actor.role, 'analytics:read_global');
+  if (!canViewGlobal) {
+    if (!scopedOrg || !hasOrgPermission(actor, scopedOrg, 'analytics:read')) {
+      throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền truy cập KPI của tổ chức này.');
+    }
+  }
   const timezone = options?.timezone?.trim() || 'Asia/Ho_Chi_Minh';
   const startDate = options?.startDate || null;
   const endDate = options?.endDate || null;

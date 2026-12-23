@@ -71,6 +71,9 @@ export const PublicLayout: React.FC = () => {
   const addToast = useNexoStore((s) => s.addToast);
   const { member, isSuperAdmin } = useAuth();
   const dict = useDict(locale);
+  const m = dict.mega;
+  const ml = m.links;
+  const f = dict.footer;
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -79,6 +82,12 @@ export const PublicLayout: React.FC = () => {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = locale;
+    }
+  }, [locale]);
 
   useEffect(() => {
     setMegaOpen(null);
@@ -99,17 +108,17 @@ export const PublicLayout: React.FC = () => {
   const accountHref = member ? '/auth/login' : activeRole === 'visitor' ? '/auth/login' : roleDef.defaultRoute;
   const accountLabel = member
     ? isSuperAdmin
-      ? 'Super Admin'
+      ? dict.nav.accountSuperAdmin
       : member.displayName
     : activeRole === 'visitor'
       ? dict.nav.login
       : roleDef.group === 'admin'
-        ? 'Admin'
+        ? dict.nav.accountAdmin
         : roleDef.group === 'staff'
-          ? 'Workspace'
+          ? dict.nav.accountWorkspace
           : roleDef.group === 'partner'
-            ? 'Partner'
-            : 'Portal';
+            ? dict.nav.accountPartner
+            : dict.nav.accountPortal;
 
   const isPathMatch = (prefixes: string[]) =>
     prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -127,10 +136,10 @@ export const PublicLayout: React.FC = () => {
   const handleNewsletter = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newsletterEmail.includes('@')) {
-      addToast({ type: 'error', title: 'Vui lòng nhập địa chỉ email hợp lệ.' });
+      addToast({ type: 'error', title: f.newsletterInvalid });
       return;
     }
-    addToast({ type: 'success', title: 'Đã ghi nhận đăng ký bản tin (Demo).' });
+    addToast({ type: 'success', title: f.newsletterSuccess });
     setNewsletterEmail('');
   };
 
@@ -142,17 +151,13 @@ export const PublicLayout: React.FC = () => {
       <div className="no-print bg-[#081B33] text-slate-200 text-[11px]">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-8 flex items-center justify-between gap-4 overflow-x-auto">
           <div className="flex items-center gap-3 whitespace-nowrap shrink-0">
-            {!isPlaceholderContactValue(db.cms.hotline) && (
-              <span>Hotline: {db.cms.hotline}</span>
-            )}
+            {!isPlaceholderContactValue(db.cms.hotline) && <span>{db.cms.hotline}</span>}
             {!isPlaceholderContactValue(db.cms.hotline) && !isPlaceholderContactValue(db.cms.supportEmail) && (
               <span className="text-slate-600" aria-hidden="true">|</span>
             )}
-            {!isPlaceholderContactValue(db.cms.supportEmail) && (
-              <span>{db.cms.supportEmail}</span>
-            )}
+            {!isPlaceholderContactValue(db.cms.supportEmail) && <span>{db.cms.supportEmail}</span>}
             {isPlaceholderContactValue(db.cms.hotline) && isPlaceholderContactValue(db.cms.supportEmail) && (
-              <span className="text-slate-300">NEXO ONE — Pre-Commercial Platform</span>
+              <span className="text-slate-300">{dict.nav.preCommercialBar}</span>
             )}
           </div>
           <div className="flex items-center gap-3 whitespace-nowrap shrink-0">
@@ -163,7 +168,7 @@ export const PublicLayout: React.FC = () => {
               {dict.nav.systemStatus}
             </Link>
             <select
-              aria-label="Ngôn ngữ"
+              aria-label={dict.nav.languageLabel}
               value={locale}
               onChange={(e) => setLocale(e.target.value as Locale)}
               className="bg-transparent text-slate-200 border border-slate-700 hover:border-slate-500 rounded px-1.5 py-0.5 text-[11px] outline-none transition-colors"
@@ -171,10 +176,10 @@ export const PublicLayout: React.FC = () => {
               <option value="vi" className="text-[#101828]">VI</option>
               <option value="en" className="text-[#101828]">EN</option>
               <option value="zh" className="text-[#101828]">ZH</option>
-              <option value="ja" className="text-[#101828]">JA</option>
+              <option value="ja" className="text-[#101828]">JP</option>
             </select>
             <select
-              aria-label="Tiền tệ"
+              aria-label={dict.nav.currencyLabel}
               value={currency}
               onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
               className="bg-transparent text-slate-200 border border-slate-700 hover:border-slate-500 rounded px-1.5 py-0.5 text-[11px] outline-none transition-colors"
@@ -202,14 +207,14 @@ export const PublicLayout: React.FC = () => {
           <Link
             to="/"
             className="shrink-0 transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98]"
-            aria-label="NEXO ONE Trang chủ"
+            aria-label={dict.nav.homeAria}
           >
             <NexoLogo variant="horizontal" theme="light" />
           </Link>
 
           {/* Desktop Navigation */}
           <nav
-            aria-label="Điều hướng chính"
+            aria-label={dict.nav.mainNavAria}
             className="hidden lg:flex items-center gap-0.5 bg-[#F7F9FC]/90 border border-[#E4E7EC]/80 rounded-lg p-1"
           >
             <button
@@ -298,14 +303,14 @@ export const PublicLayout: React.FC = () => {
               type="button"
               onClick={() => setSearchOpen(true)}
               className="p-2 text-[#344054] hover:text-[#155EEF] hover:bg-[#EFF5FF] rounded-md transition-colors"
-              aria-label="Tìm kiếm toàn trang"
+              aria-label={dict.nav.searchAria}
             >
               <Search className="w-4 h-4" />
             </button>
             <Link
               to="/cart"
               className="relative p-2 text-[#344054] hover:text-[#155EEF] hover:bg-[#EFF5FF] rounded-md transition-colors"
-              aria-label="Giỏ hàng"
+              aria-label={dict.nav.cartAria}
             >
               <ShoppingCart className="w-4 h-4" />
               {cartCount > 0 && (
@@ -331,7 +336,7 @@ export const PublicLayout: React.FC = () => {
               type="button"
               onClick={() => setMobileOpen((o) => !o)}
               className="lg:hidden p-2 text-[#344054] hover:text-[#155EEF] hover:bg-[#EFF5FF] rounded-md transition-colors"
-              aria-label="Mở menu di động"
+              aria-label={dict.nav.mobileMenuOpenAria}
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -347,62 +352,62 @@ export const PublicLayout: React.FC = () => {
                   <span className="w-6 h-6 rounded-md bg-[#EFF5FF] text-[#155EEF] flex items-center justify-center">
                     <Globe className="w-3.5 h-3.5" />
                   </span>
-                  <p className="text-xs font-bold text-[#081B33]">Tên miền &amp; Hạ tầng số</p>
+                  <p className="text-xs font-bold text-[#081B33]">{m.servicesInfraTitle}</p>
                 </div>
-                <Link to="/domains" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Trung tâm Tên miền</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/domain-search" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Tra cứu tên miền trực tiếp</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/domains/pricing" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Bảng giá đuôi tên miền</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/domains/bulk-search" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Tra cứu hàng loạt</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/hosting" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Hosting tốc độ cao</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/cloud" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Cloud VPS &amp; Server</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/cloud/configurator" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Cấu hình Cloud riêng</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/email" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Email doanh nghiệp</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/domains" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.domainHub}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/domain-search" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.domainLiveSearch}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/domains/pricing" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.domainPricing}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/domains/bulk-search" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.domainBulk}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/hosting" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.hostingFast}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/cloud" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.cloudVps}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/cloud/configurator" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.cloudConfig}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/email" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.businessEmail}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
               </div>
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2 px-2 mb-2">
                   <span className="w-6 h-6 rounded-md bg-[#EFF5FF] text-[#155EEF] flex items-center justify-center">
                     <Layout className="w-3.5 h-3.5" />
                   </span>
-                  <p className="text-xs font-bold text-[#081B33]">Website &amp; TMĐT</p>
+                  <p className="text-xs font-bold text-[#081B33]">{m.servicesWebTitle}</p>
                 </div>
-                <Link to="/websites" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Dịch vụ Website</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/websites/templates" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Kho 30+ mẫu Website</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/websites/builder" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Website Configurator (12 bước)</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/websites/custom-design" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Thiết kế theo yêu cầu</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/websites/maintenance" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Bảo trì &amp; Tối ưu Website</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/domains/transfer" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Chuyển tên miền về NEXO</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/domains/renewal" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Hướng dẫn gia hạn</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/websites" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.webService}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/websites/templates" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.webTemplates}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/websites/builder" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.webBuilder}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/websites/custom-design" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.webCustom}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/websites/maintenance" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.webMaintenance}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/domains/transfer" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.domainTransfer}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/domains/renewal" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.domainRenewal}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
               </div>
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2 px-2 mb-2">
                   <span className="w-6 h-6 rounded-md bg-teal-50 text-[#008f83] flex items-center justify-center">
                     <Cpu className="w-3.5 h-3.5" />
                   </span>
-                  <p className="text-xs font-bold text-[#081B33]">Phần mềm, Marketing &amp; AI</p>
+                  <p className="text-xs font-bold text-[#081B33]">{m.servicesTechTitle}</p>
                 </div>
-                <Link to="/software" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Phần mềm &amp; SaaS</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/software/erp/configurator" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Cấu hình NEXO ERP</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/marketing/packages" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Gói Digital Marketing</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/marketing/configurator" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Cấu hình chiến dịch Ads</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/creative" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Creative &amp; Thương hiệu</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/creative/brief" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Gửi Brief thiết kế</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/ai" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>AI &amp; Tự động hóa</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/ai/configurator" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Cấu hình AI &amp; n8n</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/software" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.softwareSaas}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/software/erp/configurator" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.erpConfig}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/marketing/packages" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.marketingPkg}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/marketing/configurator" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.marketingConfig}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/creative" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.creativeBrand}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/creative/brief" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.creativeBrief}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/ai" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.aiAutomation}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/ai/configurator" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.aiConfig}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
               </div>
               <div className="space-y-2.5">
                 <div className="bg-gradient-to-br from-[#081B33] to-[#103059] text-white rounded-lg p-4">
-                  <p className="text-xs font-bold text-[#22E1D1]">Sàn dịch vụ Multi-Vendor</p>
-                  <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">Kết nối Freelancer &amp; Agency đã kiểm duyệt bởi Admin.</p>
+                  <p className="text-xs font-bold text-[#22E1D1]">{m.servicesMarketCardTitle}</p>
+                  <p className="text-[11px] text-slate-300 mt-1 leading-relaxed">{m.servicesMarketCardDesc}</p>
                   <Link to="/marketplace/services" onClick={() => setMegaOpen(null)} className="inline-flex items-center gap-1 mt-2.5 text-xs font-semibold text-white hover:text-[#22E1D1] transition-colors">
-                    Vào Sàn dịch vụ <ChevronRight className="w-3.5 h-3.5" />
+                    {m.servicesMarketCardCta} <ChevronRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
                 <Link to="/services" onClick={() => setMegaOpen(null)} className="flex items-center justify-between px-3 py-2 border border-[#E4E7EC] rounded-md text-xs font-semibold text-[#081B33] hover:border-[#155EEF] hover:bg-[#EFF5FF]/60 transition-colors">
-                  <span>Tất cả 12 nhóm dịch vụ</span>
+                  <span>{m.servicesAll12}</span>
                   <ChevronRight className="w-3.5 h-3.5 text-[#155EEF]" />
                 </Link>
                 <Link to="/marketplace/sellers" onClick={() => setMegaOpen(null)} className="flex items-center justify-between px-3 py-2 border border-[#E4E7EC] rounded-md text-xs font-semibold text-[#081B33] hover:border-[#155EEF] hover:bg-[#EFF5FF]/60 transition-colors">
-                  <span>Danh bạ Nhà bán</span>
+                  <span>{m.servicesSellerDir}</span>
                   <ChevronRight className="w-3.5 h-3.5 text-[#155EEF]" />
                 </Link>
               </div>
@@ -418,36 +423,34 @@ export const PublicLayout: React.FC = () => {
                   <span className="w-6 h-6 rounded-md bg-[#EFF5FF] text-[#155EEF] flex items-center justify-center">
                     <Compass className="w-3.5 h-3.5" />
                   </span>
-                  <p className="text-xs font-bold text-[#081B33]">Theo quy mô &amp; nhu cầu</p>
+                  <p className="text-xs font-bold text-[#081B33]">{m.solutionsSizeTitle}</p>
                 </div>
-                <Link to="/pricing" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>5 gói giải pháp doanh nghiệp</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/solution-builder" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Tự cấu hình giải pháp (Builder)</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/ai-advisor" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>AI Solution Advisor</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/compare" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>So sánh sản phẩm &amp; dịch vụ</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/pricing" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.bizPackages}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/solution-builder" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.solutionBuilder}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/ai-advisor" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.aiAdvisor}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/compare" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.compareProducts}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
               </div>
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2 px-2 mb-2">
                   <span className="w-6 h-6 rounded-md bg-teal-50 text-[#008f83] flex items-center justify-center">
                     <Layers className="w-3.5 h-3.5" />
                   </span>
-                  <p className="text-xs font-bold text-[#081B33]">Hạ tầng &amp; Hệ sinh thái</p>
+                  <p className="text-xs font-bold text-[#081B33]">{m.solutionsEcoTitle}</p>
                 </div>
-                <Link to="/domain-search" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Tìm kiếm tên miền</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/ecosystem" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Hệ sinh thái NEXO ONE ({INTEGRATION_REGISTRY.length} nền tảng)</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/integrations" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Integration Registry</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/account/assets" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Quản lý tài sản số &amp; gia hạn</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/domain-search" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.domainSearch}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/ecosystem" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.ecoLabel} ({INTEGRATION_REGISTRY.length})</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/integrations" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.integrationReg}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/account/assets" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.digitalAssets}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
               </div>
               <div className="bg-gradient-to-br from-[#EFF5FF] to-[#F7F9FC] border border-blue-200/80 rounded-lg p-4">
-                <p className="text-sm font-bold text-[#081B33]">Chưa biết bắt đầu từ đâu?</p>
-                <p className="text-xs text-[#475467] mt-1 leading-relaxed">
-                  Nhập quy mô và mục tiêu, bộ tư vấn theo quy tắc sẽ đề xuất lộ trình và dự toán phù hợp.
-                </p>
+                <p className="text-sm font-bold text-[#081B33]">{m.solutionsHelperTitle}</p>
+                <p className="text-xs text-[#475467] mt-1 leading-relaxed">{m.solutionsHelperDesc}</p>
                 <Link
                   to="/ai-advisor"
                   onClick={() => setMegaOpen(null)}
                   className="inline-flex items-center gap-1 mt-3 px-3 py-1.5 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md transition-colors"
                 >
-                  Mở AI Solution Advisor <ChevronRight className="w-3.5 h-3.5" />
+                  {m.solutionsHelperCta} <ChevronRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
             </div>
@@ -462,36 +465,36 @@ export const PublicLayout: React.FC = () => {
                   <span className="w-6 h-6 rounded-md bg-[#EFF5FF] text-[#155EEF] flex items-center justify-center">
                     <BookOpen className="w-3.5 h-3.5" />
                   </span>
-                  <p className="text-xs font-bold text-[#081B33]">Công cụ &amp; Tri thức</p>
+                  <p className="text-xs font-bold text-[#081B33]">{m.resourcesToolsTitle}</p>
                 </div>
-                <Link to="/tools" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>20 Công cụ miễn phí</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/blog" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Blog &amp; Góc nhìn</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/academy" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>NEXO Academy</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/portfolio" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Portfolio &amp; Case Study</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/tools" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.freeTools20}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/blog" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.blogInsights}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/academy" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.academy}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/portfolio" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.portfolio}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
               </div>
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2 px-2 mb-2">
                   <span className="w-6 h-6 rounded-md bg-teal-50 text-[#008f83] flex items-center justify-center">
                     <LifeBuoy className="w-3.5 h-3.5" />
                   </span>
-                  <p className="text-xs font-bold text-[#081B33]">Hỗ trợ &amp; Kỹ thuật</p>
+                  <p className="text-xs font-bold text-[#081B33]">{m.resourcesSupportTitle}</p>
                 </div>
-                <Link to="/support" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Trung tâm hỗ trợ</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/knowledge-base" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Cơ sở tri thức (KB)</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/status" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Trạng thái hệ thống</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/developers" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Developer Center</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/support" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.supportCenter}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/knowledge-base" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.knowledgeBase}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/status" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.systemStatus}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/developers" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.developerCenter}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
               </div>
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2 px-2 mb-2">
                   <span className="w-6 h-6 rounded-md bg-[#EFF5FF] text-[#155EEF] flex items-center justify-center">
                     <Briefcase className="w-3.5 h-3.5" />
                   </span>
-                  <p className="text-xs font-bold text-[#081B33]">Doanh nghiệp</p>
+                  <p className="text-xs font-bold text-[#081B33]">{m.resourcesCompanyTitle}</p>
                 </div>
-                <Link to="/about" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Về NEXO ONE</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/promotions" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Chương trình khuyến mãi</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/careers" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Tuyển dụng</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
-                <Link to="/contact" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>Liên hệ</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/about" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.aboutNexo}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/promotions" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.promotions}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/careers" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.careers}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
+                <Link to="/contact" onClick={() => setMegaOpen(null)} className={megaItemClass}><span>{ml.contact}</span><ChevronRight className="w-3 h-3 opacity-0 group-hover/item:opacity-100 transition-opacity" /></Link>
               </div>
             </div>
           </div>
@@ -527,66 +530,64 @@ export const PublicLayout: React.FC = () => {
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-9 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-7">
           <div className="lg:col-span-2 space-y-3.5">
             <NexoLogo variant="horizontal" theme="dark" />
-            <p className="text-sm text-slate-300 max-w-sm leading-relaxed">
-              Một nền tảng. Mọi giải pháp. Kết nối hạ tầng số, website, ERP, AI tự động hóa, Digital Marketing và Marketplace trong một hệ sinh thái.
-            </p>
+            <p className="text-sm text-slate-300 max-w-sm leading-relaxed">{f.tagline}</p>
             <form onSubmit={handleNewsletter} className="flex gap-2 max-w-sm">
               <input
                 type="email"
                 value={newsletterEmail}
                 onChange={(e) => setNewsletterEmail(e.target.value)}
-                placeholder="Email nhận bản tin công nghệ..."
+                placeholder={f.newsletterPlaceholder}
                 className="flex-1 min-w-0 px-3 py-2 text-xs text-white bg-slate-900 border border-slate-700 rounded-md outline-none focus:border-[#2970FF]"
               />
               <button
                 type="submit"
                 className="px-3.5 py-2 text-xs font-medium text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md whitespace-nowrap shrink-0 transition-colors"
               >
-                Đăng ký
+                {f.newsletterBtn}
               </button>
             </form>
           </div>
 
           <div className="space-y-1.5 text-sm">
-            <p className="font-semibold text-white mb-2.5">Dịch vụ &amp; Cửa hàng</p>
-            <Link to="/domains" className="block hover:text-white transition-colors">Tên miền &amp; Bảng giá</Link>
-            <Link to="/hosting" className="block hover:text-white transition-colors">Hosting &amp; Cloud VPS</Link>
-            <Link to="/websites/templates" className="block hover:text-white transition-colors">Kho mẫu Website</Link>
-            <Link to="/software" className="block hover:text-white transition-colors">Phần mềm &amp; ERP</Link>
-            <Link to="/marketing/packages" className="block hover:text-white transition-colors">Digital Marketing &amp; AI</Link>
-            <Link to="/marketplace/services" className="block hover:text-white transition-colors">Sàn dịch vụ Marketplace</Link>
+            <p className="font-semibold text-white mb-2.5">{f.colServicesTitle}</p>
+            <Link to="/domains" className="block hover:text-white transition-colors">{f.linkDomains}</Link>
+            <Link to="/hosting" className="block hover:text-white transition-colors">{f.linkHosting}</Link>
+            <Link to="/websites/templates" className="block hover:text-white transition-colors">{f.linkTemplates}</Link>
+            <Link to="/software" className="block hover:text-white transition-colors">{f.linkSoftware}</Link>
+            <Link to="/marketing/packages" className="block hover:text-white transition-colors">{f.linkMarketing}</Link>
+            <Link to="/marketplace/services" className="block hover:text-white transition-colors">{f.linkMarketplace}</Link>
           </div>
 
           <div className="space-y-1.5 text-sm">
-            <p className="font-semibold text-white mb-2.5">Tài nguyên &amp; Đối tác</p>
-            <Link to="/tools" className="block hover:text-white transition-colors">20 Công cụ miễn phí</Link>
-            <Link to="/ai-advisor" className="block hover:text-white transition-colors">AI Solution Advisor</Link>
-            <Link to="/industries" className="block hover:text-white transition-colors">25 Giải pháp ngành nghề</Link>
-            <Link to="/partners" className="block hover:text-white transition-colors">Chương trình đối tác</Link>
-            <Link to="/affiliate" className="block hover:text-white transition-colors">Mạng lưới Affiliate</Link>
+            <p className="font-semibold text-white mb-2.5">{f.colResourcesTitle}</p>
+            <Link to="/tools" className="block hover:text-white transition-colors">{f.linkTools}</Link>
+            <Link to="/ai-advisor" className="block hover:text-white transition-colors">{f.linkAdvisor}</Link>
+            <Link to="/industries" className="block hover:text-white transition-colors">{f.linkIndustries}</Link>
+            <Link to="/partners" className="block hover:text-white transition-colors">{f.linkPartners}</Link>
+            <Link to="/affiliate" className="block hover:text-white transition-colors">{f.linkAffiliate}</Link>
           </div>
 
           <div className="space-y-1.5 text-sm">
-            <p className="font-semibold text-white mb-2.5">Cổng quản trị &amp; Hỗ trợ</p>
-            <Link to="/account" className="block hover:text-white transition-colors">Customer Portal</Link>
-            <Link to="/partner" className="block hover:text-white transition-colors">Partner Portal</Link>
-            <Link to="/workspace" className="block hover:text-white transition-colors">Employee Workspace</Link>
-            <Link to="/admin" className="block hover:text-white transition-colors">Admin Console</Link>
-            <Link to="/support" className="block hover:text-white transition-colors">Trung tâm hỗ trợ</Link>
-            <Link to="/developers" className="block hover:text-white transition-colors">Developer Center</Link>
+            <p className="font-semibold text-white mb-2.5">{f.colPortalsTitle}</p>
+            <Link to="/account" className="block hover:text-white transition-colors">{ml.portalCustomer}</Link>
+            <Link to="/partner" className="block hover:text-white transition-colors">{ml.portalPartner}</Link>
+            <Link to="/workspace" className="block hover:text-white transition-colors">{ml.portalWorkspace}</Link>
+            <Link to="/admin" className="block hover:text-white transition-colors">{ml.portalAdmin}</Link>
+            <Link to="/support" className="block hover:text-white transition-colors">{f.linkSupport}</Link>
+            <Link to="/developers" className="block hover:text-white transition-colors">{f.linkDevelopers}</Link>
           </div>
         </div>
 
         <div className="border-t border-slate-800">
           <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-400">
             <div>
-              <p>{dict.footer.copyright}</p>
-              <p className="mt-0.5 text-slate-500">{dict.footer.demoNotice}</p>
+              <p>{f.copyright}</p>
+              <p className="mt-0.5 text-slate-500">{f.demoNotice}</p>
             </div>
             <div className="flex items-center gap-4">
-              <Link to="/about" className="hover:text-white transition-colors">Giới thiệu</Link>
-              <Link to="/contact" className="hover:text-white transition-colors">Liên hệ</Link>
-              <Link to="/status" className="hover:text-white transition-colors">Trạng thái</Link>
+              <Link to="/about" className="hover:text-white transition-colors">{f.linkAbout}</Link>
+              <Link to="/contact" className="hover:text-white transition-colors">{f.linkContact}</Link>
+              <Link to="/status" className="hover:text-white transition-colors">{f.linkStatus}</Link>
             </div>
           </div>
         </div>

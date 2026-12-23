@@ -1,19 +1,25 @@
-# Việc Chủ sở hữu Cần Thực hiện (Owner Action Required)
+# NEXO ONE V3.5 — CÁC VIỆC CHỦ DỰ ÁN CẦN THỰC HIỆN (OWNER ACTION REQUIRED)
 
-Để đưa NEXO ONE V2.0 từ Pre-Commercial sang vận hành thật, chủ sở hữu cần tự cấu hình:
+Trạng thái hiện tại: **`V3.5 IMPLEMENTED — ACCEPTANCE PENDING`**
 
-1. **Biến môi trường bảo mật trên Vercel / Backend**:
-   - `SESSION_SECRET` (ngẫu nhiên, độ dài >= 16 ký tự; bắt buộc để ký `receiptToken` và OAuth).
-   - Firebase Admin Service Account IAM (để server ghi/đọc Firestore thật và xóa trạng thái `503 SERVER_DB_NOT_CONFIGURED`).
-2. **Kiểm thử & Deploy Rules**:
-   - Chạy Firebase Emulator test cho `DRAFT_firestore.rules`.
-   - Sau khi pass, mới áp dụng vào live `/firestore.rules`.
-3. **Thông tin liên hệ chính thức**:
-   - Cập nhật Hotline & Email hỗ trợ trong Admin > CMS (thay thế placeholder).
-4. **Duyệt bảng giá thương mại**:
-   - Xác nhận giá đăng ký/gia hạn tên miền và từng SKU với cờ `priceApproved: true`.
-5. **Tích hợp thương mại (khi sẵn sàng mở bán)**:
-   - Cổng thanh toán (VNPay / PayOS / Chuyển khoản đối soát).
-   - Nhà đăng ký tên miền (Registrar API) & Hóa đơn điện tử VAT.
-   - Email giao dịch tự động (SMTP/Resend + SPF/DKIM).
-   - Pháp lý & hồ sơ thông báo Bộ Công Thương.
+## 1. Bắt buộc ngay (`REQUIRED_NOW`)
+- Xác nhận biến môi trường trên Vercel:
+  - `APP_ENV=production`
+  - `BUSINESS_MODE=precommercial`
+  - `OFFICIAL_SITE_URL=https://nexoone.asia`
+  - `FIREBASE_SERVICE_ACCOUNT_KEY` (khóa dịch vụ Firebase Admin JSON để API ghi dữ liệu thật)
+  - `ORDER_RECEIPT_SECRET` (khóa HMAC ký token xác nhận đơn hàng)
+- Xác minh DNS & chứng chỉ SSL cho `nexoone.asia` và `www.nexoone.asia`.
+- Thêm `nexoone.asia` vào **Firebase Authentication → Authorized Domains**.
+- Rà soát và triển khai `/firestore.rules` (tuyệt đối kiểm thử bằng emulator trước khi deploy live).
+
+## 2. Tùy chọn hiện tại (`OPTIONAL_NOW`)
+- `SMTP_HOST` / nhà cung cấp email gửi thông báo giao dịch.
+- `SENTRY_DSN` giám sát lỗi runtime.
+
+## 3. Chỉ bật khi mở bán thương mại (`COMMERCIAL_ONLY`)
+- Cổng thanh toán thật: `VNPAY_TMN_CODE`, `PAYOS_CLIENT_ID`.
+- Đăng ký tên miền tự động: `REGISTRAR_API_KEY`.
+- Hóa đơn điện tử VAT: `E_INVOICE_PROVIDER_KEY`.
+- Chi trả hoa hồng thật: `REAL_PAYOUT_ENABLED=true` (hiện đang khóa `false`).
+- Gỡ `noindex, nofollow` trong `index.html` và cập nhật `public/robots.txt` khi chính thức launch public SEO.

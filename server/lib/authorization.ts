@@ -16,6 +16,120 @@ export interface ProtectedResourceMeta {
   partnerId?: string | null;
 }
 
+const ORG_ROLE_TO_PERMISSIONS: Record<string, ReadonlySet<Permission>> = {
+  organization_admin: new Set<Permission>([
+    'leads:read_all',
+    'leads:write',
+    'quotes:read_all',
+    'quotes:read_own',
+    'quotes:create',
+    'quotes:approve',
+    'orders:read_all',
+    'orders:read_own',
+    'orders:create',
+    'orders:manage_status',
+    'tickets:read_all',
+    'tickets:read_own',
+    'tickets:create',
+    'tickets:reply_staff',
+    'pricing:read_public',
+    'analytics:read',
+    'audit:read',
+  ]),
+  owner: new Set<Permission>([
+    'leads:read_all',
+    'leads:write',
+    'quotes:read_all',
+    'quotes:read_own',
+    'quotes:create',
+    'quotes:approve',
+    'orders:read_all',
+    'orders:read_own',
+    'orders:create',
+    'orders:manage_status',
+    'tickets:read_all',
+    'tickets:read_own',
+    'tickets:create',
+    'tickets:reply_staff',
+    'pricing:read_public',
+    'analytics:read',
+    'audit:read',
+  ]),
+  org_manager: new Set<Permission>([
+    'leads:read_all',
+    'leads:write',
+    'quotes:read_all',
+    'quotes:read_own',
+    'quotes:create',
+    'quotes:approve',
+    'orders:read_all',
+    'orders:read_own',
+    'orders:create',
+    'tickets:read_all',
+    'tickets:read_own',
+    'tickets:create',
+    'tickets:reply_staff',
+    'pricing:read_public',
+    'analytics:read',
+  ]),
+  sales_manager: new Set<Permission>([
+    'leads:read_all',
+    'leads:write',
+    'quotes:read_all',
+    'quotes:create',
+    'quotes:approve',
+    'orders:read_all',
+    'pricing:read_public',
+    'analytics:read',
+  ]),
+  sales_staff: new Set<Permission>([
+    'leads:read_all',
+    'leads:write',
+    'quotes:read_all',
+    'quotes:create',
+    'orders:read_own',
+    'pricing:read_public',
+  ]),
+  finance: new Set<Permission>([
+    'orders:read_all',
+    'orders:manage_payment',
+    'quotes:read_all',
+    'pricing:read_public',
+    'audit:read',
+  ]),
+  customer_support: new Set<Permission>([
+    'tickets:read_all',
+    'tickets:reply_staff',
+    'orders:read_all',
+    'pricing:read_public',
+  ]),
+  technical_staff: new Set<Permission>([
+    'tickets:read_all',
+    'tickets:reply_staff',
+    'orders:read_all',
+    'pricing:read_public',
+  ]),
+  employee: new Set<Permission>([
+    'quotes:read_own',
+    'quotes:create',
+    'orders:read_own',
+    'orders:create',
+    'tickets:read_own',
+    'tickets:create',
+    'pricing:read_public',
+  ]),
+  member: new Set<Permission>([
+    'quotes:read_own',
+    'quotes:create',
+    'orders:read_own',
+    'orders:create',
+    'tickets:read_own',
+    'tickets:create',
+    'pricing:read_public',
+  ]),
+  viewer: new Set<Permission>(['pricing:read_public']),
+};
+
 export function isGlobalAdminActor(actor: AuthenticatedActor): boolean {
   if (!actor.isAuthenticated) return false;
   if (actor.isSuperAdmin) return true;
@@ -36,11 +150,88 @@ export function assertActiveAuthenticatedActor(actor: AuthenticatedActor): void 
 }
 
 /**
- * Centralized organization scoping guard.
+ * Strict fail-closed membership check.
+ * Missing, revoked, suspended, or invited membership statuses are ALL denied.
+ */
+export function hasActiveVerifiedOrgMembership(
+  actor: AuthenticatedActor,
+  organizationId: string | null | undefined
+): boolean {
+  if (!actor.isAuthenticated || !organizationId) return false;
+  const oid = organizationId.trim();
+  if (!oid) return false;
+  const statusMap = actor.orgMembershipStatuses;
+  if (!statusMap || !Object.prototype.hasOwnProperty.call(statusMap, oid)) {
+    return false;
+  }
+  return statusMap[oid] === 'active';
+}
+
+/**
+ * Returns the actor's verified role STRICTLY inside `organizationId`.
+ * Fails closed (returns null) if membership is missing or non-active.
+ * Never carries `organization_admin` from ORG-01 into ORG-02.
+ */
+export function resolveActorOrgRole(
+  actor: AuthenticatedActor,
+  organizationId: string | null | undefined
+): string | null {
+  if (!actor.isAuthenticated || !organizationId) return null;
+  const oid = organizationId.trim();
+  if (!oid) return null;
+
+  if (!hasActiveVerifiedOrgMembership(actor, oid)) {
+    return null;
+  }
+
+  if (actor.orgRoles && Object.prototype.hasOwnProperty.call(actor.orgRoles, oid)) {
+    const r = actor.orgRoles[oid]?.trim().toLowerCase();
+    return r || null;
+  }
+
+  return null;
+}
+
+/**
+ * Evaluates a permission STRICTLY inside `organizationId` using the actor's
+ * verified per-organization role. Never falls back to `actor.role` from another org.
+ */
+export function hasOrgPermission(
+  actor: AuthenticatedActor,
+  organizationId: string | null | undefined,
+  permission: Permission
+): boolean {
+  if (!actor.isAuthenticated) return false;
+  if (isGlobalAdminActor(actor)) return true;
+
+  const orgRole = resolveActorOrgRole(actor, organizationId);
+  if (!orgRole) return false;
+
+  const perms = ORG_ROLE_TO_PERMISSIONS[orgRole];
+  return perms ? perms.has(permission) : false;
+}
+
+/**
+ * Collects ONLY verified active organization IDs (fail-closed).
+ */
+export function getVerifiedActiveOrgIds(actor: AuthenticatedActor): string[] {
+  const verified = new Set<string>();
+  const statusMap = actor.orgMembershipStatuses || {};
+  for (const [oid, status] of Object.entries(statusMap)) {
+    if (oid && status === 'active') {
+      verified.add(oid);
+    }
+  }
+  return Array.from(verified);
+}
+
+/**
+ * Centralized FAIL-CLOSED organization scoping guard (V3.2).
  * - Never trusts client-supplied organizationId to widen access.
  * - Global admins (`super_admin` / `system_admin`) may pass `null` (global) or any orgId.
- * - Non-global users MUST have a server-verified `actor.organizationId` or `memberOrgIds`.
- * - Rejects cross-organization requests with 403 FORBIDDEN.
+ * - Non-global users MUST possess an explicitly verified `status === 'active'` membership.
+ * - Missing, revoked, suspended, or invited memberships are rejected with 403 FORBIDDEN.
+ * - Never blindly returns `actor.organizationId` without verifying active membership!
  */
 export function resolveScopedOrganizationId(
   actor: AuthenticatedActor,
@@ -49,49 +240,37 @@ export function resolveScopedOrganizationId(
 ): string | null {
   assertActiveAuthenticatedActor(actor);
 
-  const normalizedReq = typeof requestedOrgId === 'string' && requestedOrgId.trim()
-    ? requestedOrgId.trim()
-    : null;
+  const normalizedReq =
+    typeof requestedOrgId === 'string' && requestedOrgId.trim()
+      ? requestedOrgId.trim()
+      : null;
 
   if (isGlobalAdminActor(actor)) {
     return normalizedReq;
   }
 
-  const allowedOrgs = new Set<string>();
-  const statusMap = actor.orgMembershipStatuses || {};
-  const isOrgAllowed = (oid: string): boolean => {
-    const st = statusMap[oid];
-    return st !== 'revoked' && st !== 'suspended' && st !== 'invited';
-  };
-  if (actor.organizationId && isOrgAllowed(actor.organizationId)) allowedOrgs.add(actor.organizationId);
-  for (const orgId of actor.memberOrgIds || []) {
-    if (orgId && isOrgAllowed(orgId)) allowedOrgs.add(orgId);
-  }
+  const verifiedOrgs = getVerifiedActiveOrgIds(actor);
 
   if (normalizedReq) {
-    if (!isOrgAllowed(normalizedReq)) {
+    if (!hasActiveVerifiedOrgMembership(actor, normalizedReq)) {
       throw new AppError(
         403,
         'FORBIDDEN',
-        'Tư cách thành viên trong tổ chức này đã bị thu hồi hoặc tạm ngưng.'
-      );
-    }
-    if (!allowedOrgs.has(normalizedReq)) {
-      throw new AppError(
-        403,
-        'FORBIDDEN',
-        'Bạn không có quyền truy cập dữ liệu của tổ chức khác.'
+        'Bạn không có tư cách thành viên hợp lệ đang hoạt động trong tổ chức được yêu cầu.'
       );
     }
     return normalizedReq;
   }
 
-  if (actor.organizationId) {
+  // Only return primary organizationId if its membership is explicitly verified active
+  if (actor.organizationId && hasActiveVerifiedOrgMembership(actor, actor.organizationId)) {
     return actor.organizationId;
   }
-  if (allowedOrgs.size === 1) {
-    return Array.from(allowedOrgs)[0];
+
+  if (verifiedOrgs.length === 1) {
+    return verifiedOrgs[0];
   }
+
   if (options?.allowUnscopedPersonal) {
     return null;
   }
@@ -99,7 +278,7 @@ export function resolveScopedOrganizationId(
   throw new AppError(
     403,
     'FORBIDDEN',
-    'Tài khoản chưa được gán vào tổ chức hợp lệ để thực hiện truy vấn theo phạm vi tổ chức.'
+    'Tài khoản chưa có tư cách thành viên tổ chức đang hoạt động đã được xác minh.'
   );
 }
 
@@ -118,11 +297,13 @@ export function assertGlobalAnalyticsAccess(actor: AuthenticatedActor): void {
 }
 
 /**
- * Centralized resource-level authorization check enforcing:
- * - Active authenticated user
- * - Global admin override (only for server-verified `super_admin` / `system_admin`)
- * - Organization boundary isolation (never allows cross-org leakage)
- * - Ownership (`ownerUid`), assigned staff (`assignedToUid`), or server-verified partner membership (`partnerIds`)
+ * Centralized resource-level authorization check (V3.2 — FAIL-CLOSED).
+ * Enforces:
+ * - Active authenticated identity
+ * - Verified global admin override only (`super_admin` / `system_admin`)
+ * - Strict active organization membership for org-scoped resources
+ * - Organization-specific permission (`hasOrgPermission`) — NEVER leaks ORG-01 role to ORG-02
+ * - Ownership (`ownerUid`), assigned staff (`assignedToUid`), or verified partner membership (`partnerIds`)
  */
 export function assertResourceAccess(
   actor: AuthenticatedActor,
@@ -138,30 +319,63 @@ export function assertResourceAccess(
 
   if (isGlobalAdminActor(actor)) return;
 
-  const allowedOrgs = new Set<string>();
-  if (actor.organizationId) allowedOrgs.add(actor.organizationId);
-  for (const orgId of actor.memberOrgIds || []) {
-    if (orgId) allowedOrgs.add(orgId);
+  const targetOrgId =
+    typeof resource.organizationId === 'string' && resource.organizationId.trim()
+      ? resource.organizationId.trim()
+      : null;
+
+  // If the resource belongs to an organization:
+  if (targetOrgId) {
+    const isVerifiedMember = hasActiveVerifiedOrgMembership(actor, targetOrgId);
+
+    // Non-members (or revoked/suspended/invited/unverified) cannot read/write org resources via role!
+    if (!isVerifiedMember) {
+      // Allow ONLY explicit verified partner attribution on partner-shared records
+      if (
+        options.allowPartnerMember &&
+        resource.partnerId &&
+        Array.isArray(actor.partnerIds) &&
+        actor.partnerIds.includes(resource.partnerId)
+      ) {
+        return;
+      }
+      throw new AppError(
+        403,
+        'FORBIDDEN',
+        'Bạn không có tư cách thành viên đang hoạt động hợp lệ trong tổ chức sở hữu tài nguyên này.'
+      );
+    }
+
+    // Check organization-specific role permission (NEVER global actor.role bleed across orgs!)
+    if (options.readAllPermission && hasOrgPermission(actor, targetOrgId, options.readAllPermission)) {
+      return;
+    }
+
+    if (options.allowOwner !== false && resource.ownerUid && resource.ownerUid === actor.uid) {
+      return;
+    }
+
+    if (options.allowAssignedStaff && resource.assignedToUid && resource.assignedToUid === actor.uid) {
+      return;
+    }
+
+    if (
+      options.allowPartnerMember &&
+      resource.partnerId &&
+      Array.isArray(actor.partnerIds) &&
+      actor.partnerIds.includes(resource.partnerId)
+    ) {
+      return;
+    }
+
+    throw new AppError(
+      403,
+      'FORBIDDEN',
+      'Vai trò của bạn trong tổ chức này không có quyền truy cập tài nguyên.'
+    );
   }
 
-  const sameOrg = Boolean(
-    resource.organizationId && allowedOrgs.has(resource.organizationId)
-  );
-  const crossOrg = Boolean(
-    resource.organizationId && allowedOrgs.size > 0 && !sameOrg
-  );
-
-  // Strict cross-organization block for non-global actors
-  if (crossOrg) {
-    throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền truy cập tài nguyên thuộc tổ chức khác.');
-  }
-
-  if (options.readAllPermission && hasPermission(actor.role, options.readAllPermission)) {
-    // Org-scoped staff with read_all permission can only view resources inside their org (or org-less public/personal intake for global staff)
-    if (!resource.organizationId || sameOrg) return;
-    throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền truy cập tài nguyên ngoài phạm vi tổ chức.');
-  }
-
+  // Personal / org-less resources:
   if (options.allowOwner !== false && resource.ownerUid && resource.ownerUid === actor.uid) {
     return;
   }
@@ -183,41 +397,13 @@ export function assertResourceAccess(
 }
 
 /**
- * Resolves the actor's role STRICTLY within the specified organizationId.
- * Never carries `organization_admin` from ORG-01 into ORG-02.
- */
-export function resolveActorOrgRole(
-  actor: AuthenticatedActor,
-  organizationId: string | null | undefined
-): string | null {
-  if (!actor.isAuthenticated || !organizationId) return null;
-  const oid = organizationId.trim();
-  if (!oid) return null;
-
-  const explicitStatus = actor.orgMembershipStatuses?.[oid];
-  if (explicitStatus && explicitStatus !== 'active') {
-    return null;
-  }
-
-  if (actor.orgRoles && Object.prototype.hasOwnProperty.call(actor.orgRoles, oid)) {
-    return actor.orgRoles[oid]?.trim().toLowerCase() || null;
-  }
-
-  // Fallback only if orgRoles map was not supplied AND org matches actor's primary organizationId
-  if (!actor.orgRoles && actor.organizationId === oid && actor.orgRole) {
-    return actor.orgRole.trim().toLowerCase();
-  }
-
-  return null;
-}
-
-/**
- * Ensures actor has an active membership in `organizationId` (or is a global admin).
+ * Ensures actor has a verified active membership AND verified role in `organizationId`.
+ * Fails closed — NEVER fabricates a default `employee` role when membership is unverified.
  */
 export function assertActiveOrgMembership(
   actor: AuthenticatedActor,
   organizationId: string
-): string | null {
+): string {
   assertActiveAuthenticatedActor(actor);
   const oid = organizationId.trim();
   if (!oid) {
@@ -226,23 +412,15 @@ export function assertActiveOrgMembership(
   if (isGlobalAdminActor(actor)) {
     return 'global_admin';
   }
-  const explicitStatus = actor.orgMembershipStatuses?.[oid];
-  if (explicitStatus === 'revoked' || explicitStatus === 'suspended' || explicitStatus === 'invited') {
-    throw new AppError(
-      403,
-      'FORBIDDEN',
-      'Tư cách thành viên trong tổ chức này không còn hiệu lực.'
-    );
-  }
   const scopedRole = resolveActorOrgRole(actor, oid);
-  if (!scopedRole && actor.organizationId !== oid && !(actor.memberOrgIds || []).includes(oid)) {
+  if (!scopedRole) {
     throw new AppError(
       403,
       'FORBIDDEN',
-      'Bạn không thuộc tổ chức được yêu cầu.'
+      'Tư cách thành viên hoặc vai trò trong tổ chức này chưa được xác minh hoặc không còn hiệu lực.'
     );
   }
-  return scopedRole || 'employee';
+  return scopedRole;
 }
 
 /**
@@ -260,7 +438,7 @@ export function assertOrgRole(
   }
   const actualRole = assertActiveOrgMembership(actor, organizationId);
   const normalizedAllowed = new Set(allowedOrgRoles.map((r) => r.trim().toLowerCase()));
-  if (!actualRole || !normalizedAllowed.has(actualRole)) {
+  if (!normalizedAllowed.has(actualRole)) {
     throw new AppError(
       403,
       'FORBIDDEN',

@@ -38,6 +38,8 @@ function makeActor(overrides: Partial<AuthenticatedActor> = {}): AuthenticatedAc
     organizationId: 'ORG-A',
     status: 'active',
     memberOrgIds: ['ORG-A'],
+    orgRoles: { 'ORG-A': 'individual_customer' },
+    orgMembershipStatuses: { 'ORG-A': 'active' },
     partnerIds: [],
     ...overrides,
   };
@@ -59,23 +61,44 @@ describe('V3.0 Security & Organization Isolation (Section 04)', () => {
   });
 
   it('prevents cross-organization access even if client spoofs organizationId', () => {
-    const orgAAdmin = makeActor({ role: 'business_manager', organizationId: 'ORG-A', memberOrgIds: ['ORG-A'] });
+    const orgAAdmin = makeActor({
+      role: 'business_manager',
+      organizationId: 'ORG-A',
+      memberOrgIds: ['ORG-A'],
+      orgRoles: { 'ORG-A': 'business_manager' },
+      orgMembershipStatuses: { 'ORG-A': 'active' },
+    });
     expect(resolveScopedOrganizationId(orgAAdmin, 'ORG-A')).toBe('ORG-A');
     expect(resolveScopedOrganizationId(orgAAdmin, null)).toBe('ORG-A');
-    expect(() => resolveScopedOrganizationId(orgAAdmin, 'ORG-B')).toThrow(/tổ chức khác/i);
+    expect(() => resolveScopedOrganizationId(orgAAdmin, 'ORG-B')).toThrow(/tư cách thành viên|tổ chức/i);
   });
 
   it('blocks resource access across organizations and enforces owner/assigned/partner checks', () => {
-    const orgAStaff = makeActor({ uid: 'staff-a', role: 'sales_manager', organizationId: 'ORG-A', memberOrgIds: ['ORG-A'] });
+    const orgAStaff = makeActor({
+      uid: 'staff-a',
+      role: 'sales_manager',
+      organizationId: 'ORG-A',
+      memberOrgIds: ['ORG-A'],
+      orgRoles: { 'ORG-A': 'sales_manager' },
+      orgMembershipStatuses: { 'ORG-A': 'active' },
+    });
     expect(() =>
       assertResourceAccess(
         orgAStaff,
         { organizationId: 'ORG-B', ownerUid: 'cust-b' },
         { readAllPermission: 'orders:read_all' }
       )
-    ).toThrow(/tổ chức khác/i);
+    ).toThrow(/tư cách thành viên|tổ chức/i);
 
-    const partnerUser = makeActor({ uid: 'p-user', role: 'partner', organizationId: 'ORG-P', memberOrgIds: ['ORG-P'], partnerIds: ['PARTNER-1'] });
+    const partnerUser = makeActor({
+      uid: 'p-user',
+      role: 'partner',
+      organizationId: 'ORG-P',
+      memberOrgIds: ['ORG-P'],
+      orgRoles: { 'ORG-P': 'partner' },
+      orgMembershipStatuses: { 'ORG-P': 'active' },
+      partnerIds: ['PARTNER-1'],
+    });
     expect(() =>
       assertResourceAccess(partnerUser, { partnerId: 'PARTNER-1', organizationId: 'ORG-P' }, { allowPartnerMember: true })
     ).not.toThrow();

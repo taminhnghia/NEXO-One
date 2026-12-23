@@ -8,6 +8,7 @@ import { hasPermission } from '../lib/permissions.js';
 import {
   assertActiveAuthenticatedActor,
   assertResourceAccess,
+  hasOrgPermission,
   isGlobalAdminActor,
   resolveScopedOrganizationId,
 } from '../lib/authorization.js';
@@ -144,25 +145,35 @@ export async function createContactLeadRecord(params: {
   return result;
 }
 
-export async function listLeadRecords(actor: AuthenticatedActor, limitCount: number) {
+export async function listLeadRecords(
+  actor: AuthenticatedActor,
+  limitCount: number,
+  requestedOrgId?: string | null
+) {
   assertActiveAuthenticatedActor(actor);
-  if (!hasPermission(actor.role, 'leads:read_all')) {
+  const db = requireAdminDb();
+  const scopedOrg = resolveScopedOrganizationId(actor, requestedOrgId ?? null);
+  if (isGlobalAdminActor(actor)) {
+    const query = scopedOrg
+      ? db.collection('leads').where('organizationId', '==', scopedOrg).orderBy('createdAt', 'desc').limit(limitCount)
+      : db.collection('leads').orderBy('createdAt', 'desc').limit(limitCount);
+    const snap = await query.get();
+    return snap.docs.map((d) => serializeDocData(d.id, d.data()));
+  }
+  if (!scopedOrg || !hasOrgPermission(actor, scopedOrg, 'leads:read_all')) {
     throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền xem danh sách Leads.');
   }
-  const db = requireAdminDb();
-  const scopedOrg = resolveScopedOrganizationId(actor, null);
-  const query = scopedOrg
-    ? db.collection('leads').where('organizationId', '==', scopedOrg).orderBy('createdAt', 'desc').limit(limitCount)
-    : db.collection('leads').orderBy('createdAt', 'desc').limit(limitCount);
-  const snap = await query.get();
+  const snap = await db
+    .collection('leads')
+    .where('organizationId', '==', scopedOrg)
+    .orderBy('createdAt', 'desc')
+    .limit(limitCount)
+    .get();
   return snap.docs.map((d) => serializeDocData(d.id, d.data()));
 }
 
 export async function getLeadRecordById(actor: AuthenticatedActor, id: string) {
   assertActiveAuthenticatedActor(actor);
-  if (!hasPermission(actor.role, 'leads:read_all')) {
-    throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền xem Lead này.');
-  }
   const db = requireAdminDb();
   const snap = await db.collection('leads').doc(id).get();
   if (!snap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy Lead.');
@@ -181,9 +192,6 @@ export async function updateLeadRecord(
   patch: { status?: string; ownerUid?: string; notes?: string; estimatedValue?: number }
 ) {
   assertActiveAuthenticatedActor(actor);
-  if (!hasPermission(actor.role, 'leads:write')) {
-    throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền cập nhật Lead.');
-  }
   const db = requireAdminDb();
   return db.runTransaction(async (tx) => {
     const ref = db.collection('leads').doc(id);
@@ -419,25 +427,30 @@ export async function getOrderRecordByReceiptToken(idOrCode: string, token: stri
   };
 }
 
-export async function listOrderRecords(actor: AuthenticatedActor, limitCount: number) {
+export async function listOrderRecords(actor: AuthenticatedActor, limitCount: number, requestedOrgId?: string | null) {
   assertActiveAuthenticatedActor(actor);
   const db = requireAdminDb();
-  const canReadAll = hasPermission(actor.role, 'orders:read_all');
   let query;
   if (isGlobalAdminActor(actor)) {
-    query = db.collection('orders').orderBy('createdAt', 'desc').limit(limitCount);
-  } else if (canReadAll && actor.organizationId) {
-    query = db
-      .collection('orders')
-      .where('organizationId', '==', actor.organizationId)
-      .orderBy('createdAt', 'desc')
-      .limit(limitCount);
+    const scopedOrg = resolveScopedOrganizationId(actor, requestedOrgId ?? null);
+    query = scopedOrg
+      ? db.collection('orders').where('organizationId', '==', scopedOrg).orderBy('createdAt', 'desc').limit(limitCount)
+      : db.collection('orders').orderBy('createdAt', 'desc').limit(limitCount);
   } else {
-    query = db
-      .collection('orders')
-      .where('ownerUid', '==', actor.uid)
-      .orderBy('createdAt', 'desc')
-      .limit(limitCount);
+    const scopedOrg = resolveScopedOrganizationId(actor, requestedOrgId ?? null, { allowUnscopedPersonal: true });
+    if (scopedOrg && hasOrgPermission(actor, scopedOrg, 'orders:read_all')) {
+      query = db
+        .collection('orders')
+        .where('organizationId', '==', scopedOrg)
+        .orderBy('createdAt', 'desc')
+        .limit(limitCount);
+    } else {
+      query = db
+        .collection('orders')
+        .where('ownerUid', '==', actor.uid)
+        .orderBy('createdAt', 'desc')
+        .limit(limitCount);
+    }
   }
 
   const snap = await query.get();
@@ -478,19 +491,6 @@ export async function updateOrderRecord(
   }
 ) {
   assertActiveAuthenticatedActor(actor);
-  if (patch.paymentStatus && !hasPermission(actor.role, 'orders:manage_payment')) {
-    throw new AppError(
-      403,
-      'FORBIDDEN',
-      'Chỉ bộ phận Kế toán / Super Admin mới có quyền cập nhật trạng thái thanh toán.'
-    );
-  }
-  if (
-    (patch.orderStatus || patch.fulfillmentStatus) &&
-    !hasPermission(actor.role, 'orders:manage_status')
-  ) {
-    throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền thay đổi trạng thái đơn hàng.');
-  }
 
   const db = requireAdminDb();
   return db.runTransaction(async (tx) => {
@@ -498,11 +498,29 @@ export async function updateOrderRecord(
     const snap = await tx.get(ref);
     if (!snap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy đơn hàng.');
     const cur = snap.data() || {};
-    assertResourceAccess(
-      actor,
-      { organizationId: (cur.organizationId as string | null) || null },
-      { readAllPermission: patch.paymentStatus ? 'orders:manage_payment' : 'orders:manage_status' }
-    );
+    const curOrgId = (cur.organizationId as string | null) || null;
+    if (patch.paymentStatus) {
+      assertResourceAccess(actor, { organizationId: curOrgId }, { readAllPermission: 'orders:manage_payment' });
+      const canPay = curOrgId
+        ? isGlobalAdminActor(actor) || hasOrgPermission(actor, curOrgId, 'orders:manage_payment')
+        : isGlobalAdminActor(actor) && hasPermission(actor.role, 'orders:manage_payment');
+      if (!canPay) {
+        throw new AppError(
+          403,
+          'FORBIDDEN',
+          'Chỉ bộ phận Kế toán / Super Admin mới có quyền cập nhật trạng thái thanh toán.'
+        );
+      }
+    }
+    if (patch.orderStatus || patch.fulfillmentStatus) {
+      assertResourceAccess(actor, { organizationId: curOrgId }, { readAllPermission: 'orders:manage_status' });
+      const canStatus = curOrgId
+        ? isGlobalAdminActor(actor) || hasOrgPermission(actor, curOrgId, 'orders:manage_status')
+        : isGlobalAdminActor(actor) && hasPermission(actor.role, 'orders:manage_status');
+      if (!canStatus) {
+        throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền thay đổi trạng thái đơn hàng.');
+      }
+    }
 
     const updates: Record<string, unknown> = { updatedAt: FieldValue.serverTimestamp() };
     if (patch.orderStatus) {
@@ -655,25 +673,30 @@ export async function createQuoteRecord(params: {
   });
 }
 
-export async function listQuoteRecords(actor: AuthenticatedActor, limitCount: number) {
+export async function listQuoteRecords(actor: AuthenticatedActor, limitCount: number, requestedOrgId?: string | null) {
   assertActiveAuthenticatedActor(actor);
   const db = requireAdminDb();
-  const canReadAll = hasPermission(actor.role, 'quotes:read_all');
   let query;
   if (isGlobalAdminActor(actor)) {
-    query = db.collection('quotes').orderBy('createdAt', 'desc').limit(limitCount);
-  } else if (canReadAll && actor.organizationId) {
-    query = db
-      .collection('quotes')
-      .where('organizationId', '==', actor.organizationId)
-      .orderBy('createdAt', 'desc')
-      .limit(limitCount);
+    const scopedOrg = resolveScopedOrganizationId(actor, requestedOrgId ?? null);
+    query = scopedOrg
+      ? db.collection('quotes').where('organizationId', '==', scopedOrg).orderBy('createdAt', 'desc').limit(limitCount)
+      : db.collection('quotes').orderBy('createdAt', 'desc').limit(limitCount);
   } else {
-    query = db
-      .collection('quotes')
-      .where('ownerUid', '==', actor.uid)
-      .orderBy('createdAt', 'desc')
-      .limit(limitCount);
+    const scopedOrg = resolveScopedOrganizationId(actor, requestedOrgId ?? null, { allowUnscopedPersonal: true });
+    if (scopedOrg && hasOrgPermission(actor, scopedOrg, 'quotes:read_all')) {
+      query = db
+        .collection('quotes')
+        .where('organizationId', '==', scopedOrg)
+        .orderBy('createdAt', 'desc')
+        .limit(limitCount);
+    } else {
+      query = db
+        .collection('quotes')
+        .where('ownerUid', '==', actor.uid)
+        .orderBy('createdAt', 'desc')
+        .limit(limitCount);
+    }
   }
 
   const snap = await query.get();
@@ -704,7 +727,13 @@ export async function transitionQuoteRecord(
     );
     const curStatus = (q.status || 'requested') as ServerQuoteStatus;
     const isOwner = q.ownerUid === actor.uid;
-    const canApprove = hasPermission(actor.role, 'quotes:approve');
+    const quoteOrgId = (q.organizationId as string | null) || null;
+    const canApprove =
+      isGlobalAdminActor(actor) && hasPermission(actor.role, 'quotes:approve')
+        ? true
+        : quoteOrgId
+          ? hasOrgPermission(actor, quoteOrgId, 'quotes:approve')
+          : false;
 
     if (action === 'accept_to_order') {
       if (!isOwner && !canApprove) {
@@ -894,25 +923,30 @@ export async function createTicketRecord(params: {
   });
 }
 
-export async function listTicketRecords(actor: AuthenticatedActor, limitCount: number) {
+export async function listTicketRecords(actor: AuthenticatedActor, limitCount: number, requestedOrgId?: string | null) {
   assertActiveAuthenticatedActor(actor);
   const db = requireAdminDb();
-  const canReadAll = hasPermission(actor.role, 'tickets:read_all');
   let query;
   if (isGlobalAdminActor(actor)) {
-    query = db.collection('supportTickets').orderBy('createdAt', 'desc').limit(limitCount);
-  } else if (canReadAll && actor.organizationId) {
-    query = db
-      .collection('supportTickets')
-      .where('organizationId', '==', actor.organizationId)
-      .orderBy('createdAt', 'desc')
-      .limit(limitCount);
+    const scopedOrg = resolveScopedOrganizationId(actor, requestedOrgId ?? null);
+    query = scopedOrg
+      ? db.collection('supportTickets').where('organizationId', '==', scopedOrg).orderBy('createdAt', 'desc').limit(limitCount)
+      : db.collection('supportTickets').orderBy('createdAt', 'desc').limit(limitCount);
   } else {
-    query = db
-      .collection('supportTickets')
-      .where('ownerUid', '==', actor.uid)
-      .orderBy('createdAt', 'desc')
-      .limit(limitCount);
+    const scopedOrg = resolveScopedOrganizationId(actor, requestedOrgId ?? null, { allowUnscopedPersonal: true });
+    if (scopedOrg && hasOrgPermission(actor, scopedOrg, 'tickets:read_all')) {
+      query = db
+        .collection('supportTickets')
+        .where('organizationId', '==', scopedOrg)
+        .orderBy('createdAt', 'desc')
+        .limit(limitCount);
+    } else {
+      query = db
+        .collection('supportTickets')
+        .where('ownerUid', '==', actor.uid)
+        .orderBy('createdAt', 'desc')
+        .limit(limitCount);
+    }
   }
 
   const snap = await query.get();
@@ -942,7 +976,13 @@ export async function updateTicketRecord(
       { readAllPermission: 'tickets:reply_staff', allowOwner: true, allowAssignedStaff: true }
     );
     const isOwner = cur.ownerUid === actor.uid;
-    const isSupport = hasPermission(actor.role, 'tickets:reply_staff');
+    const ticketOrgId = (cur.organizationId as string | null) || null;
+    const isSupport =
+      isGlobalAdminActor(actor) && hasPermission(actor.role, 'tickets:reply_staff')
+        ? true
+        : ticketOrgId
+          ? hasOrgPermission(actor, ticketOrgId, 'tickets:reply_staff')
+          : false;
 
     if (!isOwner && !isSupport) {
       throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền truy cập Ticket này.');

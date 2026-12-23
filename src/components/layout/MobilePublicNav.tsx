@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   ChevronDown,
@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
 } from 'lucide-react';
 import { NexoLogo } from '../common/NexoLogo';
+import { useDict } from '../../data/translations';
 import type { CurrencyCode, Locale } from '../../types';
 
 interface NavGroup {
@@ -26,87 +27,6 @@ interface NavGroup {
   icon: React.ComponentType<{ className?: string }>;
   links: Array<{ label: string; to: string }>;
 }
-
-const MOBILE_NAV_GROUPS: NavGroup[] = [
-  {
-    id: 'infra',
-    title: 'Tên miền & Hạ tầng số',
-    icon: Globe,
-    links: [
-      { label: 'Trung tâm Tên miền', to: '/domains' },
-      { label: 'Tra cứu tên miền trực tiếp', to: '/domain-search' },
-      { label: 'Bảng giá đuôi tên miền', to: '/domains/pricing' },
-      { label: 'Tra cứu hàng loạt', to: '/domains/bulk-search' },
-      { label: 'Hosting tốc độ cao', to: '/hosting' },
-      { label: 'Cloud VPS & Server', to: '/cloud' },
-      { label: 'Email doanh nghiệp', to: '/email' },
-    ],
-  },
-  {
-    id: 'solutions',
-    title: 'Website, Phần mềm & AI',
-    icon: Cpu,
-    links: [
-      { label: 'Kho mẫu Website (30+)', to: '/websites/templates' },
-      { label: 'Website Configurator', to: '/websites/builder' },
-      { label: 'Phần mềm & NEXO ERP', to: '/software' },
-      { label: 'Gói Digital Marketing', to: '/marketing/packages' },
-      { label: 'Creative Studio', to: '/creative' },
-      { label: 'AI & Tự động hóa', to: '/ai' },
-      { label: 'AI Solution Advisor V2', to: '/ai-advisor' },
-      { label: 'Tự cấu hình giải pháp (Builder)', to: '/solution-builder' },
-    ],
-  },
-  {
-    id: 'ecosystem',
-    title: 'Hệ sinh thái & 25 Ngành nghề',
-    icon: Layers,
-    links: [
-      { label: 'Hệ sinh thái NEXO ONE', to: '/ecosystem' },
-      { label: 'Integration Registry', to: '/integrations' },
-      { label: '25 Giải pháp ngành nghề', to: '/industries' },
-      { label: 'Tất cả 12 nhóm dịch vụ', to: '/services' },
-      { label: 'Bảng giá & So sánh', to: '/pricing' },
-    ],
-  },
-  {
-    id: 'marketplace',
-    title: 'Marketplace & Đối tác',
-    icon: Store,
-    links: [
-      { label: 'Sàn dịch vụ Multi-Vendor', to: '/marketplace/services' },
-      { label: 'Danh bạ Nhà bán', to: '/marketplace/sellers' },
-      { label: 'Digital Marketplace', to: '/marketplace' },
-      { label: 'Chương trình Đối tác & Affiliate', to: '/partners' },
-      { label: 'Đăng ký làm Đối tác', to: '/partners/register' },
-    ],
-  },
-  {
-    id: 'support',
-    title: 'Tài nguyên & Hỗ trợ',
-    icon: LifeBuoy,
-    links: [
-      { label: '20 Công cụ miễn phí', to: '/tools' },
-      { label: 'Trung tâm hỗ trợ', to: '/support' },
-      { label: 'Cơ sở tri thức (KB)', to: '/knowledge-base' },
-      { label: 'Trạng thái hệ thống', to: '/status' },
-      { label: 'Liên hệ', to: '/contact' },
-    ],
-  },
-  {
-    id: 'portals',
-    title: 'Cổng quản trị (Portals)',
-    icon: LayoutDashboard,
-    links: [
-      { label: 'Customer Portal', to: '/account' },
-      { label: 'Partner Portal', to: '/partner' },
-      { label: 'Employee Workspace', to: '/workspace' },
-      { label: 'Admin Console', to: '/admin' },
-      { label: 'Automation Center', to: '/admin/automation' },
-      { label: 'Readiness Center', to: '/admin/system/readiness' },
-    ],
-  },
-];
 
 interface MobilePublicNavProps {
   open: boolean;
@@ -139,13 +59,98 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
 }) => {
   const { pathname } = useLocation();
   const [expandedGroup, setExpandedGroup] = useState<string>('infra');
+  const dict = useDict(locale);
+  const mg = dict.mega.mobileGroups;
+  const ml = dict.mega.links;
 
-  // Auto-close drawer on route change
+  const navGroups = useMemo<NavGroup[]>(
+    () => [
+      {
+        id: 'infra',
+        title: mg.infra,
+        icon: Globe,
+        links: [
+          { label: ml.domainHub, to: '/domains' },
+          { label: ml.domainLiveSearch, to: '/domain-search' },
+          { label: ml.domainPricing, to: '/domains/pricing' },
+          { label: ml.domainBulk, to: '/domains/bulk-search' },
+          { label: ml.hostingFast, to: '/hosting' },
+          { label: ml.cloudVps, to: '/cloud' },
+          { label: ml.businessEmail, to: '/email' },
+        ],
+      },
+      {
+        id: 'solutions',
+        title: mg.solutions,
+        icon: Cpu,
+        links: [
+          { label: ml.webTemplates, to: '/websites/templates' },
+          { label: ml.webBuilder, to: '/websites/builder' },
+          { label: ml.softwareSaas, to: '/software' },
+          { label: ml.marketingPkg, to: '/marketing/packages' },
+          { label: ml.creativeBrand, to: '/creative' },
+          { label: ml.aiAutomation, to: '/ai' },
+          { label: ml.aiAdvisor, to: '/ai-advisor' },
+          { label: ml.solutionBuilder, to: '/solution-builder' },
+        ],
+      },
+      {
+        id: 'ecosystem',
+        title: mg.ecosystem,
+        icon: Layers,
+        links: [
+          { label: ml.ecoLabel, to: '/ecosystem' },
+          { label: ml.integrationReg, to: '/integrations' },
+          { label: ml.industry25, to: '/industries' },
+          { label: dict.mega.servicesAll12, to: '/services' },
+          { label: dict.nav.pricing, to: '/pricing' },
+        ],
+      },
+      {
+        id: 'marketplace',
+        title: mg.marketplace,
+        icon: Store,
+        links: [
+          { label: dict.mega.servicesMarketCardTitle, to: '/marketplace/services' },
+          { label: dict.mega.servicesSellerDir, to: '/marketplace/sellers' },
+          { label: ml.marketplaceDigital, to: '/marketplace' },
+          { label: ml.partnerProgram, to: '/partners' },
+          { label: ml.partnerRegister, to: '/partners/register' },
+        ],
+      },
+      {
+        id: 'support',
+        title: mg.support,
+        icon: LifeBuoy,
+        links: [
+          { label: ml.freeTools20, to: '/tools' },
+          { label: ml.supportCenter, to: '/support' },
+          { label: ml.knowledgeBase, to: '/knowledge-base' },
+          { label: ml.systemStatus, to: '/status' },
+          { label: ml.contact, to: '/contact' },
+        ],
+      },
+      {
+        id: 'portals',
+        title: mg.portals,
+        icon: LayoutDashboard,
+        links: [
+          { label: ml.portalCustomer, to: '/account' },
+          { label: ml.portalPartner, to: '/partner' },
+          { label: ml.portalWorkspace, to: '/workspace' },
+          { label: ml.portalAdmin, to: '/admin' },
+          { label: ml.portalAutomation, to: '/admin/automation' },
+          { label: ml.portalReadiness, to: '/admin/system/readiness' },
+        ],
+      },
+    ],
+    [mg, ml, dict.mega.servicesAll12, dict.mega.servicesMarketCardTitle, dict.mega.servicesSellerDir, dict.nav.pricing]
+  );
+
   useEffect(() => {
     onClose();
   }, [pathname, onClose]);
 
-  // Escape key & body scroll lock when drawer is open
   useEffect(() => {
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
@@ -162,38 +167,38 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
 
   return (
     <>
-      {/* Slide-over Mobile Drawer */}
       {open && (
         <div className="no-print lg:hidden fixed inset-0 z-50 flex">
-          {/* Backdrop */}
           <div
             className="fixed inset-0 bg-[#081B33]/55 backdrop-blur-[2px] nexo-backdrop-enter"
             onClick={onClose}
             aria-hidden="true"
           />
 
-          {/* Drawer panel */}
           <aside
             role="dialog"
             aria-modal="true"
-            aria-label="Menu điều hướng di động"
+            aria-label={dict.nav.mobileDrawerAria}
             className="relative ml-auto w-[88%] max-w-[360px] h-full bg-white shadow-2xl flex flex-col nexo-drawer-enter"
           >
-            {/* Drawer Header */}
             <div className="h-[60px] px-4 flex items-center justify-between border-b border-[#E4E7EC] shrink-0">
-              <Link to="/" onClick={onClose} aria-label="NEXO ONE Trang chủ" className="transition-transform duration-200 active:scale-[0.98]">
+              <Link
+                to="/"
+                onClick={onClose}
+                aria-label={dict.nav.homeAria}
+                className="transition-transform duration-200 active:scale-[0.98]"
+              >
                 <NexoLogo variant="horizontal" theme="light" />
               </Link>
               <button
                 onClick={onClose}
                 className="p-2 -mr-2 text-[#344054] hover:text-[#081B33] hover:bg-[#EFF5FF] rounded-md transition-colors"
-                aria-label="Đóng menu di động"
+                aria-label={dict.nav.mobileMenuCloseAria}
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Quick Search & Primary CTAs */}
             <div className="p-3.5 border-b border-[#E4E7EC] space-y-2.5 shrink-0 bg-[#F7F9FC]/80">
               <button
                 onClick={() => {
@@ -203,7 +208,7 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
                 className="w-full flex items-center gap-2.5 px-3 py-2 bg-white border border-[#E4E7EC] rounded-lg text-xs text-[#667085] hover:border-[#155EEF] transition-colors text-left"
               >
                 <Search className="w-4 h-4 text-[#155EEF] shrink-0" />
-                <span className="truncate">Tìm dịch vụ, tên miền, 25 ngành nghề...</span>
+                <span className="truncate">{dict.nav.mobileQuickSearchPlaceholder}</span>
               </button>
 
               <div className="grid grid-cols-2 gap-2">
@@ -220,15 +225,14 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
                   onClick={onClose}
                   className="group inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-semibold text-white bg-gradient-to-r from-[#155EEF] to-[#2970FF] hover:brightness-105 rounded-md transition-all"
                 >
-                  <span>Xây giải pháp</span>
+                  <span>{dict.nav.mobileBuildSolution}</span>
                   <ArrowRight className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
               </div>
             </div>
 
-            {/* Scrollable Accordion Menu Groups */}
             <nav className="flex-1 overflow-y-auto px-3 py-2.5 space-y-1.5">
-              {MOBILE_NAV_GROUPS.map((group) => {
+              {navGroups.map((group) => {
                 const Icon = group.icon;
                 const isExpanded = expandedGroup === group.id;
                 return (
@@ -286,11 +290,10 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
               })}
             </nav>
 
-            {/* Drawer Footer: Locale & Currency */}
             <div className="p-4 border-t border-[#E4E7EC] bg-[#F7F9FC] flex items-center justify-between gap-3 shrink-0 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <div className="flex items-center gap-2 flex-1">
                 <label htmlFor="mobile-locale" className="text-[11px] font-medium text-[#667085]">
-                  Ngôn ngữ
+                  {dict.nav.languageLabel}
                 </label>
                 <select
                   id="mobile-locale"
@@ -301,12 +304,12 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
                   <option value="vi">VI</option>
                   <option value="en">EN</option>
                   <option value="zh">ZH</option>
-                  <option value="ja">JA</option>
+                  <option value="ja">JP</option>
                 </select>
               </div>
               <div className="flex items-center gap-2 flex-1">
                 <label htmlFor="mobile-currency" className="text-[11px] font-medium text-[#667085]">
-                  Tiền tệ
+                  {dict.nav.currencyLabel}
                 </label>
                 <select
                   id="mobile-currency"
@@ -326,9 +329,8 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
         </div>
       )}
 
-      {/* Fixed Bottom Navigation Bar (Mobile only) */}
       <nav
-        aria-label="Thanh điều hướng nhanh di động"
+        aria-label={dict.nav.mobileBottomNavAria}
         className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E4E7EC] shadow-[0_-4px_16px_rgba(8,27,51,0.06)] pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-5 h-16">
@@ -345,7 +347,7 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
               <>
                 {isActive && <span className="absolute top-0 inset-x-3 h-0.5 bg-[#155EEF] rounded-b-full" />}
                 <Home className="w-5 h-5" />
-                <span>Trang chủ</span>
+                <span>{dict.nav.mobileHome}</span>
               </>
             )}
           </NavLink>
@@ -362,7 +364,7 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
               <>
                 {isActive && <span className="absolute top-0 inset-x-3 h-0.5 bg-[#155EEF] rounded-b-full" />}
                 <Grid2x2 className="w-5 h-5" />
-                <span>Dịch vụ</span>
+                <span>{dict.nav.mobileServices}</span>
               </>
             )}
           </NavLink>
@@ -371,12 +373,12 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
             type="button"
             onClick={onOpenSearch}
             className="flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-[#667085] active:text-[#155EEF]"
-            aria-label="Tìm kiếm nhanh"
+            aria-label={dict.nav.mobileSearch}
           >
             <span className="w-9 h-9 -mt-3 rounded-full bg-[#155EEF] text-white flex items-center justify-center shadow-md">
               <Search className="w-4 h-4" />
             </span>
-            <span className="-mt-0.5">Tìm kiếm</span>
+            <span className="-mt-0.5">{dict.nav.mobileSearch}</span>
           </button>
 
           <NavLink
@@ -398,7 +400,7 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
                     </span>
                   )}
                 </span>
-                <span>Giỏ hàng</span>
+                <span>{dict.nav.mobileCart}</span>
               </>
             )}
           </NavLink>
@@ -409,12 +411,12 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
             className={`relative flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors ${
               open ? 'text-[#155EEF] font-semibold' : 'text-[#667085] active:text-[#081B33]'
             }`}
-            aria-label="Mở menu đầy đủ"
+            aria-label={dict.nav.mobileMenuOpenAria}
             aria-expanded={open}
           >
             {open && <span className="absolute top-0 inset-x-3 h-0.5 bg-[#155EEF] rounded-b-full" />}
             <Menu className="w-5 h-5" />
-            <span>Menu</span>
+            <span>{dict.nav.mobileMenu}</span>
           </button>
         </div>
       </nav>
