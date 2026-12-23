@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  buildNamespacedWebhookKey,
+  claimWebhookIdempotency,
   computeWebhookSignature,
+  replayDeadLetterWebhook,
   verifyWebhookSignatureAndEnvelope,
 } from '../server/lib/webhookSecurity';
 import { executePublicSearch } from '../src/services/publicSearchProjection';
@@ -194,5 +197,69 @@ describe('Mega 17 (V3.9.4) — Live Readiness & Policy Lock Regression Suite', (
         return acc + (e.isDirectory() ? countFiles(full) : 1);
       }, 0);
     expect(countFiles(apiDir)).toBeLessThanOrEqual(12);
+  });
+
+  it('Mini 17B: enforces trusted provider identity in webhook persistence with zero external_webhook fallback', async () => {
+    expect(() => buildNamespacedWebhookKey('', 'evt-12345')).toThrow(/INVALID_PROVIDER/);
+    expect(() => buildNamespacedWebhookKey('   ', 'evt-12345')).toThrow(/INVALID_PROVIDER/);
+    expect(() => buildNamespacedWebhookKey('vnpay', '')).toThrow(/MISSING_IDEMPOTENCY_KEY/);
+
+    const fakeDb = {
+      collection: () => {
+        throw new Error('DB_MUST_NOT_BE_CALLED_FOR_INVALID_PROVIDER');
+      },
+      runTransaction: () => {
+        throw new Error('TX_MUST_NOT_BE_CALLED_FOR_INVALID_PROVIDER');
+      },
+    } as unknown as Parameters<typeof claimWebhookIdempotency>[0];
+
+    await expect(
+      claimWebhookIdempotency(fakeDb, {
+        idempotencyKey: 'evt-12345',
+        eventType: 'payment.verified',
+        provider: '',
+      })
+    ).rejects.toThrow(/INVALID_PROVIDER/);
+
+    const replayDb = {
+      collection: () => ({
+        doc: () => ({ id: 'doc-1' }),
+      }),
+      runTransaction: async (fn: (tx: { get: () => Promise<{ exists: boolean; data: () => Record<string, unknown> }>; update: () => void }) => Promise<unknown>) =>
+        fn({
+          get: async () => ({ exists: true, data: () => ({ state: 'DEAD_LETTER', provider: '' }) }),
+          update: () => {},
+        }),
+    } as unknown as Parameters<typeof replayDeadLetterWebhook>[0];
+
+    await expect(
+      replayDeadLetterWebhook(replayDb, {
+        docId: 'doc-1',
+        actorUid: 'admin-1',
+        reason: 'retry',
+        expectedProvider: 'vnpay',
+      })
+    ).rejects.toThrow(/INVALID_PROVIDER/);
+
+    const webhookSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'server/lib/webhookSecurity.ts'),
+      'utf8'
+    );
+    expect(webhookSrc).not.toContain('external_webhook');
+  });
+
+  it('Mini 17B: syncs package.json name/version/test:rules and @firebase/rules-unit-testing devDependency', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8')) as {
+      name?: string;
+      version?: string;
+      scripts?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    expect(pkg.name).toBe('nexo-one');
+    expect(pkg.version).toBe('3.9.4');
+    expect(pkg.scripts?.['test:rules']).toContain('firebase emulators:exec');
+    expect(pkg.scripts?.['test:rules']).toContain('lucky-etching-j3zd3');
+    expect(pkg.devDependencies?.['@firebase/rules-unit-testing']).toBeDefined();
+    expect(fs.existsSync(path.resolve(process.cwd(), 'tests/firestore.rules.test.ts'))).toBe(true);
   });
 });

@@ -64,9 +64,9 @@ export function computeWebhookSignature(
 }
 
 /**
- * Real server-side webhook verification (V3.9.3 Mega 16 §06):
+ * Real server-side webhook verification (V3.9.4 Mini 17B):
  * - Requires trusted server webhook secret (never trusts client secrets).
- * - Enforces route-configured `expectedProvider` when provided (rejects spoofed provider headers).
+ * - Requires route-configured `expectedProvider` (fail-closed; rejects missing or mismatched provider headers).
  * - Binds `idempotencyKey` (signed event ID) directly inside HMAC-SHA256 payload.
  * - Uses timing-safe comparison and rejects tampered bodies or swapped headers.
  */
@@ -152,9 +152,20 @@ export function verifyWebhookSignatureAndEnvelope(
   return { valid: true, code: 'OK', signedEventId: idem, provider };
 }
 
+/**
+ * Requires a trusted, non-empty normalized provider identity and event ID.
+ * Fails closed (throws) instead of falling back to an untrusted generic namespace.
+ */
 export function buildNamespacedWebhookKey(provider: string, signedEventId: string): string {
-  const safeProvider = normalizeProvider(provider) || 'external_webhook';
-  return crypto.createHash('sha256').update(`${safeProvider}::${signedEventId}`).digest('hex');
+  const safeProvider = normalizeProvider(provider);
+  if (!safeProvider) {
+    throw new Error('INVALID_PROVIDER: Trusted webhook provider identity is required.');
+  }
+  const safeEventId = (signedEventId || '').trim();
+  if (!safeEventId) {
+    throw new Error('MISSING_IDEMPOTENCY_KEY: Signed webhook event ID is required.');
+  }
+  return crypto.createHash('sha256').update(`${safeProvider}::${safeEventId}`).digest('hex');
 }
 
 export interface WebhookLeaseSnapshot {
@@ -231,7 +242,10 @@ export async function claimWebhookIdempotency(
   attempts: number;
   isLeaseRecovery: boolean;
 }> {
-  const provider = normalizeProvider(params.provider) || 'external_webhook';
+  const provider = normalizeProvider(params.provider);
+  if (!provider) {
+    throw new Error('INVALID_PROVIDER: Trusted webhook provider identity is required for persistence.');
+  }
   const safeDocId = buildNamespacedWebhookKey(provider, params.idempotencyKey);
   const ref = db.collection('webhookIdempotency').doc(safeDocId);
   const nowMs = params.nowMs ?? Date.now();
@@ -281,7 +295,7 @@ export async function claimWebhookIdempotency(
         provider,
         eventType: params.eventType,
         correlationId: params.correlationId || null,
-        source: params.source || 'external_webhook',
+        source: normalizeProvider(params.source) || provider,
         state: 'PROCESSING' as WebhookExecutionState,
         attempts: 1,
         maxAttempts,
@@ -322,6 +336,9 @@ export async function updateWebhookExecutionState(
   nextState: Exclude<WebhookExecutionState, 'RECEIVED'>,
   options?: { errorMessage?: string; attempts?: number; maxAttempts?: number; nowMs?: number }
 ): Promise<WebhookExecutionState> {
+  if (!docId || !docId.trim()) {
+    throw new Error('MISSING_IDEMPOTENCY_KEY: Valid webhook docId is required.');
+  }
   const ref = db.collection('webhookIdempotency').doc(docId);
   const nowMs = options?.nowMs ?? Date.now();
   const nowIso = new Date(nowMs).toISOString();
@@ -347,11 +364,15 @@ export async function updateWebhookExecutionState(
 
 /**
  * Manual authorized replay of a DEAD_LETTER webhook delivery (records audit trail metadata).
+ * Fails closed if the persisted delivery record lacks a trusted provider identity.
  */
 export async function replayDeadLetterWebhook(
   db: Firestore,
-  params: { docId: string; actorUid: string; reason: string; nowMs?: number }
+  params: { docId: string; actorUid: string; reason: string; expectedProvider?: string; nowMs?: number }
 ): Promise<{ replayed: boolean; state: WebhookExecutionState }> {
+  if (!params.docId || !params.docId.trim()) {
+    throw new Error('MISSING_IDEMPOTENCY_KEY: Valid webhook docId is required.');
+  }
   const ref = db.collection('webhookIdempotency').doc(params.docId);
   const nowMs = params.nowMs ?? Date.now();
   const nowIso = new Date(nowMs).toISOString();
@@ -362,6 +383,16 @@ export async function replayDeadLetterWebhook(
       throw new Error('WEBHOOK_DELIVERY_NOT_FOUND');
     }
     const data = snap.data() || {};
+    const storedProvider = normalizeProvider(typeof data.provider === 'string' ? data.provider : '');
+    if (!storedProvider) {
+      throw new Error('INVALID_PROVIDER: Stored webhook record lacks a trusted provider identity.');
+    }
+    if (params.expectedProvider !== undefined) {
+      const trustedExpected = normalizeProvider(params.expectedProvider);
+      if (!trustedExpected || trustedExpected !== storedProvider) {
+        throw new Error('INVALID_PROVIDER: Webhook provider does not match expected route provider.');
+      }
+    }
     if (data.state !== 'DEAD_LETTER') {
       return { replayed: false, state: data.state as WebhookExecutionState };
     }

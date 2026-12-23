@@ -1,26 +1,26 @@
-# NEXO ONE — GO / NO-GO REPORT (V3.9.4 · MEGA 17)
+# NEXO ONE — GO / NO-GO REPORT (V3.9.4 · MINI PROMPT 17B)
 
 - **Decision**: **`NO-GO FOR PILOT_READY / IMPLEMENTED — BLOCKED_OWNER_ACTION`**
 - **Commercial Launch Decision**: **`NO-GO` (Pre-Commercial Lock Active)**
-- **Version**: `V3.9.4`
+- **Version**: `V3.9.4` (Baseline cited: `d01544e`)
 - **Target Project**: `lucky-etching-j3zd3` / `ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3`
 
 | Gate | Status | Evidence / Blocker |
 | --- | --- | --- |
-| Code freeze & defect fixes | **PASS** | `expectedProvider` required, pilot commissions isolated, `firebase.json` + `.env.example` synced, 10-step checklist added |
-| Policy locks (`precommercial`, `noindex, nofollow`, `/api/` <= 12) | **PASS** | Verified by automated tests (`T80`) |
-| Typecheck, build & Vitest suite | **PASS** | See final build verification output (`tests/v394-mega17.test.ts` included) |
-| Local `public/assets/aistudio` removed | **PASS** | Verified by `T59` (absent locally and ignored by `.gitignore`) |
-| Git history tracked asset check (`T76`) | **NOT_VERIFIED** | `.git` unavailable in container; owner must run `git ls-files public/assets/aistudio` |
-| Firestore Rules Emulator (`T63`) | **BLOCKED** | Java runtime not installed in container |
-| Live Firestore read/write verification (`T61`, `T62`, `T64`, `T65`) | **NOT_RUN** | Missing `FIREBASE_SERVICE_ACCOUNT_JSON` / IAM credentials |
-| Live Vercel runtime & `nexoone.asia` cutover (`T77`, `T78`, `T79`) | **NOT_VERIFIED** | No live Vercel/DNS verification access from container |
-| Commercial gates (Payment, E-Invoice, Registrar, Legal) | **LOCKED** | Intentionally disabled in Pre-Commercial mode |
+| `package.json` sync (`nexo-one`, `3.9.4`, `test:rules`, `@firebase/rules-unit-testing`) | **PASS** | Verified in `package.json` and `tests/v394-mega17.test.ts` |
+| `firebase.json` targets named Firestore DB | **PASS** | Matches `firebase-applet-config.json` DB ID `ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3` |
+| Webhook provider identity enforcement (zero `external_webhook` fallback) | **PASS** | `verifyWebhookSignatureAndEnvelope`, `buildNamespacedWebhookKey`, `claimWebhookIdempotency`, and `replayDeadLetterWebhook` fail closed |
+| Executable Firestore Emulator security test suite implemented | **PASS** | `tests/firestore.rules.test.ts` covers all 9 required areas across `firestore.rules` & `DRAFT_firestore.rules` |
+| Firestore Emulator execution (`npm run test:rules`) | **BLOCKED** | Java runtime unavailable in container (`which java` empty); tests skipped honestly in `test:run` |
+| Typecheck (`npm run typecheck`), build (`npm run build`), unit tests (`npm run test:run`) | **PASS** | Executed in Mini 17B verification step |
+| Policy locks (`precommercial`, `noindex, nofollow`, `/api/` <= 12) | **PASS** | No new business modules, endpoints, or live deploys added |
+| Live Firestore read/write & Vercel runtime acceptance | **NOT_RUN / NOT_VERIFIED** | Missing `FIREBASE_SERVICE_ACCOUNT_JSON`, `.git`, and live Vercel access in container |
+| Commercial gates (Payment, E-Invoice, Registrar, Legal) | **LOCKED** | Intentionally disabled (`REAL_PAYOUT_ENABLED=false`, `AUTO_SETTLEMENT_ENABLED=false`) |
 
 ## Required Actions Before Re-evaluating Go/No-Go
 
-1. Configure server-only secrets (`FIREBASE_SERVICE_ACCOUNT_JSON`, `SESSION_SECRET`, `ORDER_RECEIPT_SECRET`) in Vercel.
-2. Run Firestore Rules Emulator locally (with Java + `firebase.json`) and confirm 100% pass before deploying `firestore.rules` & `database/firestore.indexes.json`.
-3. Confirm `git ls-files public/assets/aistudio` is empty (or remove cached entries if present).
-4. Verify `/api/health?probe=db` on both `https://nexoone.asia/` and `https://nexo-one-drab.vercel.app/`.
-5. Publish real approved pricing rules and `solutionPackages` in Firestore and complete an internal pilot order cycle verifying KPI isolation.
+1. Run `npm run test:rules` on a machine/CI with Java >= 17 and verify both `firestore.rules` and `DRAFT_firestore.rules` suites pass before any live rules deployment.
+2. Configure server-only secrets (`FIREBASE_SERVICE_ACCOUNT_JSON`, `SESSION_SECRET`, `ORDER_RECEIPT_SECRET`) in Vercel.
+3. Verify `git ls-files public/assets/aistudio` is empty locally.
+4. Verify `/api/health?probe=db` on `https://nexoone.asia/` and `https://nexo-one-drab.vercel.app/`.
+5. Publish real approved pricing rules and `solutionPackages` in Firestore and validate internal pilot isolation.

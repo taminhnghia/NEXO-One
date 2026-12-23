@@ -16,10 +16,10 @@ Trạng thái hiện tại: **`IMPLEMENTED — BLOCKED_OWNER_ACTION`** (Chưa m�
 | **Vercel** | Project → Settings → Environment Variables | `ORDER_RECEIPT_SECRET` | Chuỗi ngẫu nhiên ký HMAC biên nhận đơn hàng. |
 | **Git Local** | Terminal trong repo `taminhnghia/NEXO-One` | — | Kiểm tra `git ls-files public/assets/aistudio`. Nếu còn kết quả, chạy `git rm -r --cached public/assets/aistudio` rồi commit & push lên Vercel để đồng bộ `V3.9.4`. |
 | **Firebase Console** | Authentication → Settings → Authorized domains | — | Thêm `nexoone.asia` và `www.nexoone.asia`. |
-| **Firebase Console** | Firestore Database → Rules | — | Dùng `firebase.json` sẵn có để chạy emulator (`firebase emulators:exec --only firestore --project lucky-etching-j3zd3 "npx vitest run tests/"`) trên máy có Java >= 17 trước khi tự deploy `firestore.rules` và `database/firestore.indexes.json`. |
+| **Firebase Console** | Firestore Database → Rules | — | Trên máy có Java >= 17, chạy **`npm run test:rules`** (dùng `firebase.json` khớp named DB `ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3` và `tests/firestore.rules.test.ts` kiểm thử cả `firestore.rules` lẫn `DRAFT_firestore.rules`) trước khi tự deploy rules live. |
 | **DNS / Vercel Domains** | Domains | — | Xác minh chứng chỉ SSL cho `nexoone.asia` và `www.nexoone.asia` (không tạo redirect vòng lặp). |
 
-> **Lưu ý bảo mật**: Tuyệt đối không đưa private key hoặc service account JSON lên GitHub / source code.
+> **Lưu ý bảo mật**: Tuyệt đối không đưa private key hoặc service account JSON lên GitHub / source code. Mini Prompt 17B đã gỡ toàn bộ fallback `external_webhook` trong `server/lib/webhookSecurity.ts`; mọi hàm xác minh/lưu/replay webhook đều fail-closed khi thiếu `provider` tin cậy.
 
 ## B. Tùy chọn hiện tại (`OPTIONAL_NOW`)
 - `EMAIL_PROVIDER_API_KEY` + `EMAIL_FROM` — gửi email thông báo giao dịch.
