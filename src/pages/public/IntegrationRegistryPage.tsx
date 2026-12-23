@@ -8,6 +8,7 @@ import {
   type EcosystemIntegrationEntry,
   type IntegrationStatus,
 } from '../../data/ecosystemV2';
+import { LazyImage } from '../../components/common/MotionPrimitives';
 
 function statusBadgeClass(status: IntegrationStatus): string {
   switch (status) {
@@ -183,7 +184,19 @@ export const EcosystemDetailPage: React.FC = () => {
         <span className="font-mono text-[#081B33]">{entry.code}</span>
       </div>
 
-      <div className="bg-white border border-[#E4E7EC] rounded-lg p-6 sm:p-8 space-y-5">
+      <div className="bg-white border border-[#E4E7EC] rounded-lg overflow-hidden">
+        {entry.thumbnailUrl && (
+          <div className="aspect-[16/9] max-h-[380px] w-full bg-[#081B33] border-b border-[#E4E7EC] overflow-hidden">
+            <LazyImage
+              src={entry.thumbnailUrl}
+              alt={`${entry.name} — ${entry.category}`}
+              referrerPolicy="no-referrer"
+              wrapperClassName="w-full h-full"
+              className="w-full h-full object-cover"
+            />
+          </div>
+        )}
+        <div className="p-6 sm:p-8 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <span className={`inline-block px-2.5 py-0.5 border rounded text-xs font-semibold ${statusBadgeClass(entry.status)}`}>
@@ -253,6 +266,7 @@ export const EcosystemDetailPage: React.FC = () => {
             <p className="text-[#667085]"><strong>Đội phụ trách:</strong> {entry.ownerTeam}</p>
             <p className="text-[#667085]"><strong>Xác minh gần nhất:</strong> {entry.lastVerifiedNote}</p>
           </div>
+        </div>
         </div>
       </div>
 

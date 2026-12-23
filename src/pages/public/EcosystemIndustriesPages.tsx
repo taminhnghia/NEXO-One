@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, Check, ExternalLink, Plug } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { StatusText } from '../../components/common/StatusText';
+import { LazyImage } from '../../components/common/MotionPrimitives';
 import { INDUSTRY_SOLUTIONS_25, INTEGRATION_REGISTRY } from '../../data/ecosystemV2';
 
 function getSafeHttpsUrl(url: string | null | undefined): string | null {
@@ -56,8 +57,20 @@ export const EcosystemPage: React.FC = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {items.map((eco) => (
-          <div key={eco.id} className="bg-white border border-[#E4E7EC] rounded-lg p-6 flex flex-col justify-between">
+          <div key={eco.id} className="bg-white border border-[#E4E7EC] rounded-lg overflow-hidden flex flex-col justify-between group">
             <div>
+              {eco.thumbnailUrl && (
+                <Link to={`/ecosystem/${eco.slug}`} className="block aspect-[16/9] bg-[#081B33] border-b border-[#E4E7EC] overflow-hidden">
+                  <LazyImage
+                    src={eco.thumbnailUrl}
+                    alt={`${eco.name} — ${eco.category}`}
+                    referrerPolicy="no-referrer"
+                    wrapperClassName="w-full h-full"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                </Link>
+              )}
+              <div className="p-6">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-mono text-[#667085]">{eco.code}</span>
                 <StatusText status={eco.status} />
@@ -80,8 +93,9 @@ export const EcosystemPage: React.FC = () => {
                   </li>
                 ))}
               </ul>
+              </div>
             </div>
-            <div className="mt-5 pt-4 border-t border-[#E4E7EC] flex items-center justify-between gap-2">
+            <div className="mx-6 mb-6 pt-4 border-t border-[#E4E7EC] flex items-center justify-between gap-2">
               {(() => {
                 const safeUrl = getSafeHttpsUrl(eco.publicWebsiteUrl);
                 if (!safeUrl) {

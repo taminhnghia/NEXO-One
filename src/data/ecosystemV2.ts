@@ -19,6 +19,7 @@ export interface EcosystemIntegrationEntry {
   status: IntegrationStatus;
   integrationMode: 'external_redirect' | 'manual_fulfillment' | 'api_planned' | 'coming_soon';
   publicWebsiteUrl: string | null;
+  thumbnailUrl?: string;
   apiEndpointConfigured: boolean;
   ssoConnected: boolean;
   healthCheckStatus: 'unconfigured' | 'manual_review' | 'planned';
@@ -261,6 +262,7 @@ export const INTEGRATION_REGISTRY: EcosystemIntegrationEntry[] = [
     status: 'External Link',
     integrationMode: 'external_redirect',
     publicWebsiteUrl: 'https://socivi.vercel.app/',
+    thumbnailUrl: '/images/showcases/socivi.jpg',
     apiEndpointConfigured: false,
     ssoConnected: false,
     healthCheckStatus: 'manual_review',
@@ -288,6 +290,7 @@ export interface ClientReferenceProject {
   industryDetail: string;
   tagline: string;
   liveUrl: string;
+  thumbnailUrl?: string;
   summary: string;
   highlights: string[];
   servicesUsed: string[];
@@ -309,6 +312,7 @@ export const CLIENT_REFERENCE_PROJECTS: ClientReferenceProject[] = [
     industryDetail: 'Chăm sóc mẹ, Thương mại điện tử & Quản trị tăng trưởng',
     tagline: 'Đồng hành cùng mẹ. Vun đắp tương lai.',
     liveUrl: 'https://mama-care-eta.vercel.app/',
+    thumbnailUrl: '/images/showcases/mamacare.jpg',
     summary: 'Nền tảng chăm sóc mẹ (Maternal Wellness), thương mại điện tử và quản trị tăng trưởng cho Quốc Hưng – Mama Care, hỗ trợ trải nghiệm chọn sản phẩm, quy cách, hộp quà và combo định kỳ.',
     highlights: [
       'Danh mục chuyên biệt: Dinh dưỡng cho mẹ, Thức uống không caffeine, Chăm sóc cơ thể, Hộp quà & Combo',
@@ -328,6 +332,7 @@ export const CLIENT_REFERENCE_PROJECTS: ClientReferenceProject[] = [
     industryDetail: 'Website doanh nghiệp & Thương mại điện tử ngành sâm / thảo dược',
     tagline: 'Cao Sâm & Thảo Dược Cao Cấp',
     liveUrl: 'https://tpcn.vercel.app/',
+    thumbnailUrl: '/images/showcases/ginseng.jpg',
     summary: 'Website doanh nghiệp và thương mại điện tử chuyên ngành cao hồng sâm, cao hắc sâm, nhân sâm, sâm dạng stick, cao thảo dược và quà tặng sức khỏe cao cấp với thông tin minh bạch, đạt chuẩn quy trình quản trị chất lượng.',
     highlights: [
       'Phân nhóm rõ ràng: Cao hồng sâm, Cao hắc sâm, Cao nhân sâm, Sâm dạng stick, Cao thảo dược & Đông trùng hạ thảo',
@@ -347,6 +352,7 @@ export const CLIENT_REFERENCE_PROJECTS: ClientReferenceProject[] = [
     industryDetail: 'Kiến trúc, Nội thất cao cấp & 3D/AR Studio',
     tagline: 'Giải pháp đồng bộ từ Ý tưởng đến Công trình.',
     liveUrl: 'https://cube-coral.vercel.app/',
+    thumbnailUrl: '/images/showcases/cubic.jpg',
     summary: 'Nền tảng thiết kế kiến trúc và nội thất cao cấp với khả năng xem trước 3D/AR trực tiếp trên trình duyệt, xuất CAD/render, bảng giá vật liệu thời gian thực và AI tư vấn không gian.',
     highlights: [
       'Trình xem mô hình biệt thự 3D/AR tương tác trực tiếp ngay trên trình duyệt (Studio 3D Viewer & Orbit Controls)',
@@ -366,6 +372,7 @@ export const CLIENT_REFERENCE_PROJECTS: ClientReferenceProject[] = [
     industryDetail: 'Nông nghiệp thông minh, Catalogue kỹ thuật & Cổng đại lý B2B',
     tagline: 'Dinh dưỡng chuẩn. Mùa vàng bền vững.',
     liveUrl: 'https://agrigrow-hazel.vercel.app/',
+    thumbnailUrl: '/images/showcases/agrigrow.jpg',
     summary: 'Nền tảng nông nghiệp thông minh tích hợp catalogue phân bón chuẩn kỹ thuật, giải pháp dinh dưỡng theo 25 loại cây trồng, công cụ tính toán, truy xuất QR và cổng đại lý B2B toàn quốc.',
     highlights: [
       'Catalogue phân bón đầy đủ: NPK, hữu cơ, hữu cơ khoáng, vi sinh, trung/vi lượng, tan chậm và phân bón hòa tan',

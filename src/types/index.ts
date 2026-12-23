@@ -769,6 +769,7 @@ export interface PortfolioItem extends BaseEntity {
   industryGroup?: string;
   tagline?: string;
   liveUrl?: string;
+  thumbnailUrl?: string;
   servicesUsed: string[];
   challenge: string;
   solution: string;

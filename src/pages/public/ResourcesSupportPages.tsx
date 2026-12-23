@@ -9,6 +9,7 @@ import { contactSchema } from '../../utils/validators';
 import { StatusText } from '../../components/common/StatusText';
 import { CLIENT_ENV } from '../../config/env';
 import { CLIENT_REFERENCE_PROJECTS } from '../../data/ecosystemV2';
+import { LazyImage } from '../../components/common/MotionPrimitives';
 
 export const SupportCenterPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -359,29 +360,40 @@ export const PortfolioPage: React.FC = () => {
       </div>
 
       {/* SOCIVI Ecosystem Product Highlight */}
-      <section className="bg-[#081B33] text-white rounded-xl p-6 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5">
-        <div className="space-y-1.5 max-w-2xl">
-          <p className="text-[11px] font-mono uppercase tracking-wider text-[#00B8A9]">Sản phẩm trong Hệ sinh thái · AI Social Automation OS</p>
-          <h2 className="text-xl font-bold">SOCIVI — Create. Automate. Publish. Convert.</h2>
-          <p className="text-xs text-slate-300 leading-relaxed">
-            Studio Nội dung AI (1 Brief → 6 định dạng đa kênh), Voice AI song ngữ Việt–Anh, lịch đăng Fanpage/TikTok/Zalo, CRM/Sổ đơn và báo cáo ROI.
-          </p>
+      <section className="bg-[#081B33] text-white rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch border border-[#081B33]">
+        <div className="lg:col-span-5 relative bg-[#101C35]">
+          <LazyImage
+            src="/images/showcases/socivi.jpg"
+            alt="SOCIVI — AI Social Automation OS"
+            referrerPolicy="no-referrer"
+            wrapperClassName="w-full h-full aspect-[16/9] lg:aspect-auto"
+            className="w-full h-full object-cover transition-transform duration-500 hover:scale-[1.03]"
+          />
         </div>
-        <div className="flex flex-wrap gap-2.5 shrink-0">
-          <Link
-            to="/ecosystem/socivi"
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-white text-[#081B33] rounded-md hover:bg-slate-100"
-          >
-            Hồ sơ sản phẩm <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-          <a
-            href="https://socivi.vercel.app/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#155EEF] text-white rounded-md hover:bg-[#2970FF]"
-          >
-            Mở socivi.vercel.app <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+        <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center gap-4">
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-[#00B8A9]">Sản phẩm trong Hệ sinh thái · AI Social Automation OS</p>
+            <h2 className="text-2xl font-bold">SOCIVI — Create. Automate. Publish. Convert.</h2>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              Studio Nội dung AI (1 Brief → 6 định dạng đa kênh), Voice AI song ngữ Việt–Anh, lịch đăng Fanpage/TikTok/Zalo, CRM/Sổ đơn và báo cáo ROI.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <Link
+              to="/ecosystem/socivi"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-white text-[#081B33] rounded-md hover:bg-slate-100"
+            >
+              Hồ sơ sản phẩm <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <a
+              href="https://socivi.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#155EEF] text-white rounded-md hover:bg-[#2970FF]"
+            >
+              Mở socivi.vercel.app <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
         </div>
       </section>
 
@@ -410,36 +422,55 @@ export const PortfolioPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {visibleRefs.map((ref) => (
-            <article key={ref.id} className="bg-white border border-[#E4E7EC] rounded-xl p-6 flex flex-col justify-between gap-5 hover:border-[#155EEF] transition-colors">
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-[#155EEF]">{ref.industryGroup}</span>
-                  <span className="text-[11px] font-mono text-[#667085]">{ref.code} · {ref.year}</span>
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-[#081B33]">{ref.name}</h3>
-                  <p className="text-xs text-[#667085] mt-0.5">{ref.client} · <em>&ldquo;{ref.tagline}&rdquo;</em></p>
-                </div>
-                <p className="text-xs text-[#344054] leading-relaxed">{ref.summary}</p>
-                <ul className="space-y-1.5 text-xs text-[#344054]">
-                  {ref.highlights.map((h) => (
-                    <li key={h} className="flex items-start gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#00B8A9] shrink-0 mt-0.5" />
-                      <span>{h}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {ref.servicesUsed.map((s) => (
-                    <span key={s} className="text-[11px] text-[#475467] bg-[#F7F9FC] border border-[#E4E7EC] px-2 py-0.5 rounded">
-                      {s}
-                    </span>
-                  ))}
+            <article key={ref.id} className="group bg-white border border-[#E4E7EC] rounded-xl overflow-hidden flex flex-col justify-between hover:border-[#155EEF] transition-colors shadow-[0_1px_2px_rgba(8,27,51,0.04)]">
+              <div>
+                {ref.thumbnailUrl && (
+                  <a
+                    href={ref.liveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block relative aspect-[16/9] bg-[#F7F9FC] border-b border-[#E4E7EC] overflow-hidden"
+                    aria-label={`Mở website ${ref.name}`}
+                  >
+                    <LazyImage
+                      src={ref.thumbnailUrl}
+                      alt={`${ref.name} — ${ref.industryGroup}`}
+                      referrerPolicy="no-referrer"
+                      wrapperClassName="w-full h-full"
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    />
+                  </a>
+                )}
+                <div className="p-6 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-[#155EEF]">{ref.industryGroup}</span>
+                    <span className="text-[11px] font-mono text-[#667085]">{ref.code} · {ref.year}</span>
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-[#081B33]">{ref.name}</h3>
+                    <p className="text-xs text-[#667085] mt-0.5">{ref.client} · <em>&ldquo;{ref.tagline}&rdquo;</em></p>
+                  </div>
+                  <p className="text-xs text-[#344054] leading-relaxed">{ref.summary}</p>
+                  <ul className="space-y-1.5 text-xs text-[#344054]">
+                    {ref.highlights.map((h) => (
+                      <li key={h} className="flex items-start gap-2">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#00B8A9] shrink-0 mt-0.5" />
+                        <span>{h}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {ref.servicesUsed.map((s) => (
+                      <span key={s} className="text-[11px] text-[#475467] bg-[#F7F9FC] border border-[#E4E7EC] px-2 py-0.5 rounded">
+                        {s}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               </div>
-              <div className="pt-4 border-t border-[#E4E7EC] flex flex-wrap items-center justify-between gap-3">
+              <div className="px-6 py-4 border-t border-[#E4E7EC] flex flex-wrap items-center justify-between gap-3 bg-[#F7F9FC]/40">
                 <a
                   href={ref.liveUrl}
                   target="_blank"
