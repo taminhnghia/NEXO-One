@@ -1,6 +1,6 @@
-# NEXO ONE V3.9.3 — HƯỚNG DẪN VIỆC CHỦ DỰ ÁN CẦN THỰC HIỆN
+# NEXO ONE V3.9.4 — HƯỚNG DẪN VIỆC CHỦ DỰ ÁN CẦN THỰC HIỆN
 
-Trạng thái hiện tại: **`IMPLEMENTED — LIVE ACCEPTANCE PENDING`** (Chưa mở bán thương mại; giữ `noindex, nofollow`, `REAL_PAYOUT_ENABLED=false`, `AUTO_SETTLEMENT_ENABLED=false`).
+Trạng thái hiện tại: **`IMPLEMENTED — BLOCKED_OWNER_ACTION`** (Chưa mở bán thương mại; giữ `noindex, nofollow`, `REAL_PAYOUT_ENABLED=false`, `AUTO_SETTLEMENT_ENABLED=false`).
 
 ## A. Bắt buộc ngay để vận hành ổn định (`REQUIRED_NOW`)
 
@@ -8,14 +8,15 @@ Trạng thái hiện tại: **`IMPLEMENTED — LIVE ACCEPTANCE PENDING`** (Chưa
 |---|---|---|---|
 | **Vercel** | Project → Settings → Environment Variables | `APP_ENV=production` | Khóa môi trường chạy chính thức. |
 | **Vercel** | Project → Settings → Environment Variables | `BUSINESS_MODE=precommercial` | Giữ chế độ tiền thương mại (chặn thanh toán & payout giả). |
+| **Vercel** | Project → Settings → Environment Variables | `REAL_PAYOUT_ENABLED=false`, `AUTO_SETTLEMENT_ENABLED=false` | Khóa payout và đối soát tự động ở giai đoạn Pre-Commercial. |
 | **Vercel** | Project → Settings → Environment Variables | `OFFICIAL_SITE_URL=https://nexoone.asia` | Tên miền chính thức cho liên kết gửi khách hàng. |
 | **Vercel** | Project → Settings → Environment Variables | `VERCEL_FALLBACK_URL=https://nexo-one-drab.vercel.app` | Đường dẫn dự phòng trên Vercel. |
-| **Vercel** | Project → Settings → Environment Variables | `FIREBASE_SERVICE_ACCOUNT_JSON` *(hoặc bộ 3: `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`)* | Dùng **đúng tên biến mới** (`FIREBASE_SERVICE_ACCOUNT_JSON`, **không** dùng `FIREBASE_SERVICE_ACCOUNT_KEY`). Sau khi cấu hình, gọi `/api/health?probe=db` phải trả `version: "V3.9.3"`, `readiness: "ready"`, `databaseState: "READ_VERIFIED"`, `databaseMeta.writeVerified: false` (read probe không đánh dấu ghi). |
+| **Vercel** | Project → Settings → Environment Variables | `FIREBASE_SERVICE_ACCOUNT_JSON` *(hoặc bộ 4: `FIREBASE_PROJECT_ID`, `FIREBASE_DATABASE_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`)* | Dùng **đúng tên biến mới** (`FIREBASE_SERVICE_ACCOUNT_JSON`, **không** dùng `FIREBASE_SERVICE_ACCOUNT_KEY`). Sau khi cấu hình, gọi `/api/health?probe=db` phải trả `version: "V3.9.4"`, `readiness: "ready"`, `databaseState: "READ_VERIFIED"`, `databaseMeta.writeVerified: false`. |
 | **Vercel** | Project → Settings → Environment Variables | `SESSION_SECRET` | Chuỗi ngẫu nhiên bảo mật để ký phiên máy chủ. |
 | **Vercel** | Project → Settings → Environment Variables | `ORDER_RECEIPT_SECRET` | Chuỗi ngẫu nhiên ký HMAC biên nhận đơn hàng. |
-| **Git Local** | Terminal trong repo `taminhnghia/NEXO-One` | — | Chạy `git rm -r --cached public/assets/aistudio` (nếu thư mục đã bị track trước khi thêm `.gitignore`) rồi commit & push lên Vercel để đồng bộ `V3.9.3` lên `nexoone.asia`. |
+| **Git Local** | Terminal trong repo `taminhnghia/NEXO-One` | — | Kiểm tra `git ls-files public/assets/aistudio`. Nếu còn kết quả, chạy `git rm -r --cached public/assets/aistudio` rồi commit & push lên Vercel để đồng bộ `V3.9.4`. |
 | **Firebase Console** | Authentication → Settings → Authorized domains | — | Thêm `nexoone.asia` và `www.nexoone.asia`. |
-| **Firebase Console** | Firestore Database → Rules | — | Kiểm thử `firestore.rules` bằng emulator (`firebase emulators:exec --only firestore --project lucky-etching-j3zd3 "npx vitest run tests/"`) trên máy có Java >= 17 trước khi deploy live. |
+| **Firebase Console** | Firestore Database → Rules | — | Dùng `firebase.json` sẵn có để chạy emulator (`firebase emulators:exec --only firestore --project lucky-etching-j3zd3 "npx vitest run tests/"`) trên máy có Java >= 17 trước khi tự deploy `firestore.rules` và `database/firestore.indexes.json`. |
 | **DNS / Vercel Domains** | Domains | — | Xác minh chứng chỉ SSL cho `nexoone.asia` và `www.nexoone.asia` (không tạo redirect vòng lặp). |
 
 > **Lưu ý bảo mật**: Tuyệt đối không đưa private key hoặc service account JSON lên GitHub / source code.

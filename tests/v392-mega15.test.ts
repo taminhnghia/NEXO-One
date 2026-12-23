@@ -268,6 +268,7 @@ describe('Mega 15 §05 — Signed Event ID Binding & Provider-Namespaced Replay 
       signatureHeader: sig,
       timestampHeader: ts,
       idempotencyKey: 'evt-swapped-999',
+      expectedProvider: 'vnpay',
       provider: 'vnpay',
       secret,
       nowMs: now,
@@ -308,8 +309,8 @@ describe('Mega 15 §06 & §16 — Honest DB Probe Classification & Pilot Isolati
     expect(agg.excludedPilotOrInvalidCount).toBe(3);
   });
 
-  it('maintains V3.9.3 policy locks, noindex/nofollow, and Vercel /api/ <= 12', () => {
-    expect(CLIENT_ENV.version).toBe('V3.9.3');
+  it('maintains V3.9.4 policy locks, noindex/nofollow, and Vercel /api/ <= 12', () => {
+    expect(CLIENT_ENV.version).toBe('V3.9.4');
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
     expect(html).toContain('noindex, nofollow');
     const apiDir = path.resolve(process.cwd(), 'api');

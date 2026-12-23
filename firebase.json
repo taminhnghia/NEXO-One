@@ -1,0 +1,19 @@
+{
+  "firestore": {
+    "database": "ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3",
+    "rules": "firestore.rules",
+    "indexes": "database/firestore.indexes.json"
+  },
+  "emulators": {
+    "firestore": {
+      "port": 8080
+    },
+    "auth": {
+      "port": 9099
+    },
+    "ui": {
+      "enabled": true,
+      "port": 4000
+    }
+  }
+}

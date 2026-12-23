@@ -1,22 +1,27 @@
-# NEXO ONE — RELEASE CANDIDATE REPORT (`V3.9.3` · Mega Prompt 16)
+# NEXO ONE — RELEASE CANDIDATE REPORT (V3.9.4)
 
-- **Phiên bản**: `V3.9.3`
-- **Trạng thái Release Gate tổng thể**: **`IMPLEMENTED — LIVE ACCEPTANCE PENDING`** *(KHÔNG tuyên bố `V3.9.3 PILOT READY` khi các gate live chưa có bằng chứng)*
+- **Release Candidate**: `V3.9.4` (Mega Prompt 17 — Development Freeze)
+- **Status**: **`IMPLEMENTED — BLOCKED_OWNER_ACTION`**
+- **Official Domain**: `https://nexoone.asia/`
+- **Vercel Fallback**: `https://nexo-one-drab.vercel.app/`
+- **Firebase Project**: `lucky-etching-j3zd3`
+- **Database ID**: `ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3`
 
-| Gate | Hạng mục | Trạng thái | Ghi chú bằng chứng |
-|---|---|---|---|
-| `G01` | Build & Typecheck | `PASSED` | `npm run typecheck` (`tsc --noEmit`) + `vite build` |
-| `G02` | Automated regression | `PASSED` | `npm run test:run` (toàn bộ suites V1.1–V3.9.3, gồm `T51`–`T59`) |
-| `G03` | Public pricing | `PASSED` *(code/unit)* | Bỏ hẳn raw `basePrice` và static package fallback; `CONTACT_FOR_QUOTE` khi thiếu giá duyệt |
-| `G04` | Authorization | `PASSED` *(code/unit)* | Trusted server `actorContext`, chặn forged actor/pilot keys, cách ly org/partner |
-| `G05` | Firebase read/write | `NOT_RUN` | Cần `FIREBASE_SERVICE_ACCOUNT_JSON` trên Vercel & xác minh live |
-| `G06` | Firestore rules | `BLOCKED` | Container thiếu `java`; xem `docs/FIRESTORE_RULES_TEST_REPORT.md` |
-| `G07` | Master Data persistence | `NOT_RUN` | Phụ thuộc `G05` |
-| `G08` | Sales workflow | `NOT_RUN` | Logic & snapshot transaction đã nối; cần chạy live trên DB thật (`G05`) |
-| `G09` | Customer portal | `NOT_RUN` | Phụ thuộc `G05` |
-| `G10` | Partner workflow | `NOT_RUN` | Phụ thuộc `G05`; giữ `REAL_PAYOUT_ENABLED=false` |
-| `G11` | Finance & KPI | `PASSED` *(code/unit)* | Pilot tách khỏi KPI doanh thu server-side; hoàn tiền/credit note âm được hạch toán |
-| `G12` | Public asset security | `PASSED` | Đã xóa `public/assets/aistudio/` và thêm vào `.gitignore` (`T59`/`T60`) |
-| `G13` | Mobile UX | `PASSED` *(code)* / `NOT_RUN` *(live)* | `/services` đã gọn cho mobile; chờ deploy lên `nexoone.asia` để kiểm chứng live |
-| `G14` | Vercel runtime | `NOT_VERIFIED` | Container không có quyền truy cập Vercel CLI/Dashboard |
-| `G15` | Commercial safety locks | `PASSED` | `APP_ENV=production`, `BUSINESS_MODE=precommercial`, `REAL_PAYOUT_ENABLED=false`, `AUTO_SETTLEMENT_ENABLED=false`, `noindex, nofollow`, `/api/` = 12/12 |
+## Summary of RC Progression
+
+- **V3.9.2 (Mega 15)**: Pricing rule authorization, signed webhook event ID binding, explicit public search allowlists, pilot revenue helper isolation.
+- **V3.9.3 (Mega 16)**: Removed raw `product.basePrice` and static `BUSINESS_SOLUTION_PACKAGES_10` runtime fallbacks; hardened webhook lease recovery and dead-lettering; added `CONFIGURED_NOT_VERIFIED` DB health state; removed local `public/assets/aistudio/`.
+- **V3.9.4 (Mega 17)**: Made `expectedProvider` mandatory (fail-closed) on webhook verification; excluded pilot/demo/test commissions from commercial KPI aggregation; added canonical `/firebase.json` and missing `.env.example` keys; added 10-step Vietnamese Owner Setup checklist to `AdminSystemReadinessPage.tsx`; added `tests/v394-mega17.test.ts`.
+
+## Release Locks
+
+- `APP_ENV=production`
+- `BUSINESS_MODE=precommercial`
+- `REAL_PAYOUT_ENABLED=false`
+- `AUTO_SETTLEMENT_ENABLED=false`
+- `noindex, nofollow` active
+- Serverless API count: `12 / 12`
+
+## Open Owner Blockers
+
+See `docs/GO_NO_GO_REPORT.md` and `docs/OWNER_ACTION_REQUIRED_VI.md` for live DB verification, Firestore Emulator run, Git asset check, and Vercel env setup.

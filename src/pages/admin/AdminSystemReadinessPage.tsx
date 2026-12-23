@@ -481,13 +481,13 @@ export const AdminSystemReadinessPage: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[#155EEF] inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4" /> Production Readiness Center V3.9.3 · Mega 16
+            <ShieldCheck className="w-4 h-4" /> Production Readiness Center V3.9.4 · Mega 17
           </p>
           <h1 className="text-2xl font-bold text-[#081B33] dark:text-white mt-1">
-            Trung tâm Kiểm tra Sẵn sàng V3.9.3 (6 nhóm A–F)
+            Trung tâm Kiểm tra Sẵn sàng V3.9.4 (6 nhóm A–F)
           </h1>
           <p className="text-xs text-[#667085] mt-1">
-            Trạng thái nghiệm thu: <strong>V3.9.3 IMPLEMENTED — LIVE ACCEPTANCE PENDING</strong>. Official: <span className="font-mono">https://nexoone.asia</span> · Fallback: <span className="font-mono">https://nexo-one-drab.vercel.app</span>.
+            Trạng thái nghiệm thu: <strong>IMPLEMENTED — BLOCKED_OWNER_ACTION</strong>. Official: <span className="font-mono">https://nexoone.asia</span> · Fallback: <span className="font-mono">https://nexo-one-drab.vercel.app</span>.
           </p>
         </div>
         <button
@@ -520,7 +520,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
           <p className="text-xs text-[#667085]">Phiên bản / Mode</p>
           <p className="text-base font-bold font-mono text-[#081B33] dark:text-white mt-1">
-            {config?.version || 'V3.9.3'} · {config?.businessMode || 'precommercial'}
+            {config?.version || 'V3.9.4'} · {config?.businessMode || 'precommercial'}
           </p>
         </div>
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
@@ -664,10 +664,10 @@ export const AdminSystemReadinessPage: React.FC = () => {
       <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
         <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800">
           <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
-            Owner Setup Wizard — Phân loại biến môi trường (V3.9.3 · Canonical Schema)
+            Owner Setup Wizard — Phân loại biến môi trường (V3.9.4 · Canonical Schema)
           </h2>
           <p className="text-[11px] text-[#667085] mt-0.5">
-            Không bao giờ in giá trị bí mật trên giao diện. Phân biệt rõ CONFIGURED và VERIFIED qua live runtime check.
+            Không bao giờ in hoặc yêu cầu dán giá trị bí mật trên giao diện. Phân biệt rõ CONFIGURED và VERIFIED qua live runtime check.
           </p>
         </div>
         <table className="w-full text-xs border-collapse min-w-[640px]">
@@ -700,6 +700,42 @@ export const AdminSystemReadinessPage: React.FC = () => {
             ))}
           </tbody>
         </table>
+      </section>
+
+      {/* Mega 17: 10-Step Vietnamese Owner Setup Checklist (Read-only, Zero Secrets) */}
+      <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-hidden">
+        <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800">
+          <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
+            Hướng dẫn 10 bước Owner Setup (Pre-Commercial → Pilot Live Acceptance)
+          </h2>
+          <p className="text-[11px] text-[#667085] mt-0.5">
+            Project: <span className="font-mono">lucky-etching-j3zd3</span> · Named DB: <span className="font-mono">ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3</span>. Tuyệt đối không dán private key lên frontend.
+          </p>
+        </div>
+        <ol className="divide-y divide-[#E4E7EC] dark:divide-slate-800 text-xs">
+          {[
+            ['1', 'Kiểm tra project Firebase hiện tại', 'Mở Firebase Console và xác nhận đúng project lucky-etching-j3zd3 cùng database ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3.'],
+            ['2', 'Cấu hình biến môi trường Vercel', 'Dựa trên .env.example, đặt APP_ENV=production, BUSINESS_MODE=precommercial, REAL_PAYOUT_ENABLED=false, AUTO_SETTLEMENT_ENABLED=false, SESSION_SECRET và ORDER_RECEIPT_SECRET trên Vercel.'],
+            ['3', 'Cấp Firebase Admin credentials (Server-only)', 'Tạo Service Account với quyền tối thiểu cho Firestore rồi cấu hình FIREBASE_SERVICE_ACCOUNT_JSON (hoặc 4 biến tách) trực tiếp trong Vercel Environment Variables.'],
+            ['4', 'Chạy kiểm thử Firestore Rules trên Emulator', 'Cài Java + chạy Firebase Emulator với firebase.json để kiểm tra toàn bộ quyền đọc/ghi và cách ly tenant trước khi deploy rules live.'],
+            ['5', 'Deploy Firestore Rules & Indexes', 'Sau khi Emulator pass 100%, chủ sở hữu tự deploy firestore.rules và database/firestore.indexes.json lên project lucky-etching-j3zd3.'],
+            ['6', 'Xác minh /api/health & read/write thật', 'Kiểm tra GET /api/health?probe=db trên nexoone.asia và nexo-one-drab.vercel.app; xác nhận readVerified và writeVerified không còn ở trạng thái CONFIGURED_NOT_VERIFIED.'],
+            ['7', 'Dọn asset tạm trong Git (nếu còn tracked)', 'Chạy git ls-files public/assets/aistudio trên máy local; nếu có kết quả thì chạy git rm -r --cached public/assets/aistudio và push lại.'],
+            ['8', 'Cập nhật Hotline/Email chính thức & Dry-run Master Data', 'Thay các giá trị placeholder tại Admin > CMS và chạy dry-run kiểm tra Master Data trước khi nhập SKU thực tế.'],
+            ['9', 'Phê duyệt giá & xuất bản Solution Packages vào DB', 'Tạo và duyệt Pricing Rules + Solution Packages thật trong Firestore (không dùng giá demo hoặc fallback tĩnh).'],
+            ['10', 'Giữ khóa an toàn & nghiệm thu Pilot nội bộ', 'Duy trì noindex, nofollow, tắt thanh toán/payout thật, test đơn nội bộ có gắn cờ pilot và xác nhận loại trừ khỏi doanh thu thương mại trước khi mở pilot.'],
+          ].map(([step, title, detail]) => (
+            <li key={step} className="p-3.5 flex items-start gap-3">
+              <span className="w-6 h-6 shrink-0 rounded-full bg-[#EFF4FF] dark:bg-slate-800 text-[#155EEF] font-mono font-bold text-[11px] flex items-center justify-center">
+                {step}
+              </span>
+              <div>
+                <p className="font-semibold text-[#101828] dark:text-white">{title}</p>
+                <p className="text-[11px] text-[#667085] mt-0.5">{detail}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
       </section>
     </div>
   );

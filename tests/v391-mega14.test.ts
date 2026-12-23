@@ -27,6 +27,7 @@ describe('V3.9.1 Phase A04 — Real Server HMAC-SHA256 Webhook Verification', ()
       signatureHeader: sig,
       timestampHeader: ts,
       idempotencyKey: idem,
+      expectedProvider: 'vnpay',
       secret,
       nowMs: now,
     });
@@ -40,6 +41,7 @@ describe('V3.9.1 Phase A04 — Real Server HMAC-SHA256 Webhook Verification', ()
       signatureHeader: `sha256=${'a'.repeat(64)}`,
       timestampHeader: ts,
       idempotencyKey: 'idem-v391-0002',
+      expectedProvider: 'vnpay',
       secret,
       nowMs: now,
     });
@@ -53,6 +55,7 @@ describe('V3.9.1 Phase A04 — Real Server HMAC-SHA256 Webhook Verification', ()
       signatureHeader: validSig,
       timestampHeader: ts,
       idempotencyKey: idem,
+      expectedProvider: 'vnpay',
       secret,
       nowMs: now,
     });
@@ -69,6 +72,7 @@ describe('V3.9.1 Phase A04 — Real Server HMAC-SHA256 Webhook Verification', ()
         signatureHeader: sig,
         timestampHeader: ts,
         idempotencyKey: idem,
+        expectedProvider: 'vnpay',
         secret: '',
         nowMs: now,
       }).code
@@ -80,6 +84,7 @@ describe('V3.9.1 Phase A04 — Real Server HMAC-SHA256 Webhook Verification', ()
         signatureHeader: sig,
         timestampHeader: '2026-12-23T06:00:00.000Z',
         idempotencyKey: 'idem-v391-0005',
+        expectedProvider: 'vnpay',
         secret,
         nowMs: now,
       }).code
@@ -178,7 +183,7 @@ describe('V3.9.1 Phase B02 — Honest Health DB State & BIZBOX Registry Update',
 
     await healthHandler(req, res);
     expect(statusCode).toBe(200);
-    expect(body.version).toBe('V3.9.3');
+    expect(body.version).toBe('V3.9.4');
     expect([
       'NOT_CONFIGURED',
       'CONFIGURED_NOT_VERIFIED',
@@ -199,7 +204,7 @@ describe('V3.9.1 Phase B02 — Honest Health DB State & BIZBOX Registry Update',
     expect(bizbox?.status).toBe('External Link');
     expect(bizbox?.apiEndpointConfigured).toBe(false);
     expect(bizbox?.ssoConnected).toBe(false);
-    expect(CLIENT_ENV.version).toBe('V3.9.3');
+    expect(CLIENT_ENV.version).toBe('V3.9.4');
   });
 
   it('keeps Vercel Hobby /api/ file count <= 12', () => {

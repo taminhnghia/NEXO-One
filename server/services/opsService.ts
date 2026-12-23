@@ -586,6 +586,9 @@ export interface KpiCommissionFixture {
   status?: string;
   currency?: string;
   amount?: number;
+  isPilot?: boolean;
+  dataScope?: string;
+  excludeFromCommercialRevenue?: boolean;
   createdAt?: string | null;
 }
 
@@ -623,6 +626,7 @@ export interface ExecutiveKpiSummary {
   activeSubscriptions: number;
   pilotOrderValue: number;
   excludedPilotOrdersCount: number;
+  excludedPilotCommissionsCount: number;
   confirmedOrderValue: number;
   collectedRevenue: number;
   refundedAmount: number;
@@ -814,7 +818,12 @@ export function aggregateExecutiveKpis(params: {
     }
   }
 
+  let excludedPilotCommissionsCount = 0;
   for (const c of commsFiltered) {
+    if (isPilotOrNonCommercialRecord(c)) {
+      excludedPilotCommissionsCount += 1;
+      continue;
+    }
     const st = (c.status || '').toLowerCase();
     if (st === 'approved' || st === 'available' || st === 'paid') {
       const bucket = getOrCreateCurrencyBucket(byCurrency, c.currency);
@@ -897,6 +906,7 @@ export function aggregateExecutiveKpis(params: {
     activeSubscriptions,
     pilotOrderValue: primary.pilotOrderValue,
     excludedPilotOrdersCount,
+    excludedPilotCommissionsCount,
     confirmedOrderValue: primary.confirmedOrderValue,
     collectedRevenue: primary.collectedRevenue,
     refundedAmount: primary.refundedAmount,
@@ -999,7 +1009,7 @@ export async function getServerExecutiveKpis(
       .get(),
     commQuery
       .where('status', 'in', ['approved', 'available', 'paid'])
-      .select('organizationId', 'status', 'currency', 'amount', 'createdAt')
+      .select('organizationId', 'status', 'currency', 'amount', 'isPilot', 'dataScope', 'excludeFromCommercialRevenue', 'createdAt')
       .limit(1000)
       .get(),
   ]);
@@ -1051,6 +1061,9 @@ export async function getServerExecutiveKpis(
       status: typeof d.status === 'string' ? d.status : undefined,
       currency: typeof d.currency === 'string' ? d.currency : 'VND',
       amount: Number(d.amount || 0),
+      isPilot: d.isPilot === true,
+      dataScope: typeof d.dataScope === 'string' ? d.dataScope : undefined,
+      excludeFromCommercialRevenue: d.excludeFromCommercialRevenue === true,
       createdAt: toIso(d.createdAt),
     };
   });

@@ -14,8 +14,8 @@ export interface WebhookVerificationInput {
   signatureHeader: string | null | undefined;
   timestampHeader: string | null | undefined;
   idempotencyKey: string | null | undefined;
-  /** Trusted provider identity configured by the server route (NEVER from arbitrary client header). */
-  expectedProvider?: string | null | undefined;
+  /** REQUIRED trusted provider identity configured by the server route (NEVER from arbitrary client header). */
+  expectedProvider: string;
   /** Optional provider header checked ONLY for match against expectedProvider. */
   provider?: string | null | undefined;
   correlationId?: string | null | undefined;
@@ -121,17 +121,22 @@ export function verifyWebhookSignatureAndEnvelope(
   }
 
   const trustedProvider = normalizeProvider(input.expectedProvider);
-  const headerProvider = normalizeProvider(input.provider);
-  if (trustedProvider) {
-    if (headerProvider && headerProvider !== trustedProvider) {
-      return {
-        valid: false,
-        code: 'INVALID_PROVIDER',
-        reason: 'Webhook provider header does not match trusted route configuration.',
-      };
-    }
+  if (!trustedProvider) {
+    return {
+      valid: false,
+      code: 'INVALID_PROVIDER',
+      reason: 'Trusted route expectedProvider configuration is required (fail-closed).',
+    };
   }
-  const provider = trustedProvider || headerProvider || 'external_webhook';
+  const headerProvider = normalizeProvider(input.provider);
+  if (headerProvider && headerProvider !== trustedProvider) {
+    return {
+      valid: false,
+      code: 'INVALID_PROVIDER',
+      reason: 'Webhook provider header does not match trusted route configuration.',
+    };
+  }
+  const provider = trustedProvider;
 
   const expected = computeWebhookSignature(tsRaw, input.rawBody, secret, idem);
   const actualBuf = Buffer.from(sig.toLowerCase(), 'utf8');
