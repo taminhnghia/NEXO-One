@@ -20,12 +20,13 @@ describe('V3.9.1 Phase A04 — Real Server HMAC-SHA256 Webhook Verification', ()
   const rawBody = JSON.stringify({ event: 'order.confirmed', orderId: 'ORD-100' });
 
   it('accepts valid HMAC-SHA256 signature within replay window', () => {
-    const sig = computeWebhookSignature(ts, rawBody, secret);
+    const idem = 'idem-v391-0001';
+    const sig = computeWebhookSignature(ts, rawBody, secret, idem);
     const res = verifyWebhookSignatureAndEnvelope({
       rawBody,
       signatureHeader: sig,
       timestampHeader: ts,
-      idempotencyKey: 'idem-v391-0001',
+      idempotencyKey: idem,
       secret,
       nowMs: now,
     });
@@ -45,12 +46,13 @@ describe('V3.9.1 Phase A04 — Real Server HMAC-SHA256 Webhook Verification', ()
     expect(arbitrary.valid).toBe(false);
     expect(arbitrary.code).toBe('INVALID_SIGNATURE');
 
-    const validSig = computeWebhookSignature(ts, rawBody, secret);
+    const idem = 'idem-v391-0003';
+    const validSig = computeWebhookSignature(ts, rawBody, secret, idem);
     const tampered = verifyWebhookSignatureAndEnvelope({
       rawBody: rawBody.replace('ORD-100', 'ORD-999'),
       signatureHeader: validSig,
       timestampHeader: ts,
-      idempotencyKey: 'idem-v391-0003',
+      idempotencyKey: idem,
       secret,
       nowMs: now,
     });
@@ -59,13 +61,14 @@ describe('V3.9.1 Phase A04 — Real Server HMAC-SHA256 Webhook Verification', ()
   });
 
   it('rejects missing secret and stale timestamp replay attempts', () => {
-    const sig = computeWebhookSignature(ts, rawBody, secret);
+    const idem = 'idem-v391-0004';
+    const sig = computeWebhookSignature(ts, rawBody, secret, idem);
     expect(
       verifyWebhookSignatureAndEnvelope({
         rawBody,
         signatureHeader: sig,
         timestampHeader: ts,
-        idempotencyKey: 'idem-v391-0004',
+        idempotencyKey: idem,
         secret: '',
         nowMs: now,
       }).code
@@ -175,10 +178,17 @@ describe('V3.9.1 Phase B02 — Honest Health DB State & BIZBOX Registry Update',
 
     await healthHandler(req, res);
     expect(statusCode).toBe(200);
-    expect(body.version).toBe('V3.9.1');
-    expect(['NOT_CONFIGURED', 'CONFIGURED', 'CONNECTED', 'READ_VERIFIED', 'PERMISSION_DENIED']).toContain(
-      body.databaseState
-    );
+    expect(body.version).toBe('V3.9.2');
+    expect([
+      'NOT_CONFIGURED',
+      'CONFIGURED',
+      'READ_VERIFIED',
+      'WRITE_VERIFIED',
+      'PERMISSION_DENIED',
+      'CONNECTION_FAILED',
+      'TIMEOUT',
+      'UNAVAILABLE',
+    ]).toContain(body.databaseState);
     expect(JSON.stringify(body)).not.toContain('private_key');
   });
 
@@ -189,7 +199,7 @@ describe('V3.9.1 Phase B02 — Honest Health DB State & BIZBOX Registry Update',
     expect(bizbox?.status).toBe('External Link');
     expect(bizbox?.apiEndpointConfigured).toBe(false);
     expect(bizbox?.ssoConnected).toBe(false);
-    expect(CLIENT_ENV.version).toBe('V3.9.1');
+    expect(CLIENT_ENV.version).toBe('V3.9.2');
   });
 
   it('keeps Vercel Hobby /api/ file count <= 12', () => {

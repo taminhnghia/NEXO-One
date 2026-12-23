@@ -6,10 +6,31 @@ import { getAdminDb, getFirebaseAdminStatus } from '../lib/firebaseAdmin.js';
 export type DatabaseRuntimeState =
   | 'NOT_CONFIGURED'
   | 'CONFIGURED'
-  | 'CONNECTED'
   | 'READ_VERIFIED'
   | 'WRITE_VERIFIED'
-  | 'PERMISSION_DENIED';
+  | 'PERMISSION_DENIED'
+  | 'CONNECTION_FAILED'
+  | 'TIMEOUT'
+  | 'UNAVAILABLE';
+
+export function classifyDbProbeError(err: unknown): Extract<
+  DatabaseRuntimeState,
+  'PERMISSION_DENIED' | 'TIMEOUT' | 'CONNECTION_FAILED' | 'UNAVAILABLE'
+> {
+  const msg = (err instanceof Error ? err.message : String(err)).toUpperCase();
+  if (msg.includes('PERMISSION_DENIED') || msg.includes('UNAUTHENTICATED') || msg.includes('7 ')) {
+    return 'PERMISSION_DENIED';
+  }
+  if (msg.includes('DEADLINE_EXCEEDED') || msg.includes('TIMEOUT') || msg.includes('ETIMEDOUT')) {
+    return 'TIMEOUT';
+  }
+  if (msg.includes('UNAVAILABLE') || msg.includes('ECONNREFUSED') || msg.includes('ENOTFOUND')) {
+    return 'UNAVAILABLE';
+  }
+  return 'CONNECTION_FAILED';
+}
+
+const DB_PROBE_TIMEOUT_MS = 2500;
 
 export async function healthHandler(req: Request, res: Response): Promise<void> {
   applyApiSecurityHeaders(res);
@@ -29,24 +50,41 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
   const shouldProbeDb = req.query?.probe === 'db';
   if (shouldProbeDb && fbStatus.canAccessFirestoreServerSide) {
     const db = getAdminDb();
-    if (db) {
+    if (!db) {
+      databaseState = 'UNAVAILABLE';
+    } else {
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        await db.collection('_health_probe').limit(1).get();
+        await Promise.race([
+          db.collection('_health_probe').limit(1).get(),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('TIMEOUT')), DB_PROBE_TIMEOUT_MS);
+          }),
+        ]);
         databaseState = 'READ_VERIFIED';
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        if (msg.includes('PERMISSION_DENIED') || msg.includes('7 ')) {
-          databaseState = 'PERMISSION_DENIED';
-        } else {
-          databaseState = 'CONNECTED';
-        }
+        databaseState = classifyDbProbeError(err);
+      } finally {
+        if (timer) clearTimeout(timer);
       }
     }
   }
 
+  const isDbReady = databaseState === 'READ_VERIFIED';
+  const readiness: 'ready' | 'degraded' =
+    shouldProbeDb
+      ? isDbReady
+        ? 'ready'
+        : 'degraded'
+      : fbStatus.canAccessFirestoreServerSide
+        ? 'ready'
+        : 'degraded';
+
   res.status(200).json({
     ok: true,
     status: 'healthy',
+    liveness: 'healthy',
+    readiness,
     service: 'NEXO ONE API',
     version: cfg.version,
     appEnv: cfg.appEnv,

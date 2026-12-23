@@ -1,4 +1,4 @@
-# NEXO ONE V3.9.1 — HƯỚNG DẪN VIỆC CHỦ DỰ ÁN CẦN THỰC HIỆN
+# NEXO ONE V3.9.2 — HƯỚNG DẪN VIỆC CHỦ DỰ ÁN CẦN THỰC HIỆN
 
 Trạng thái hiện tại: **`IMPLEMENTED — LIVE ACCEPTANCE PENDING`** (Chưa mở bán thương mại; giữ `noindex, nofollow`, `REAL_PAYOUT_ENABLED=false`, `AUTO_SETTLEMENT_ENABLED=false`).
 
@@ -10,7 +10,7 @@ Trạng thái hiện tại: **`IMPLEMENTED — LIVE ACCEPTANCE PENDING`** (Chưa
 | **Vercel** | Project → Settings → Environment Variables | `BUSINESS_MODE=precommercial` | Giữ chế độ tiền thương mại (chặn thanh toán & payout giả). |
 | **Vercel** | Project → Settings → Environment Variables | `OFFICIAL_SITE_URL=https://nexoone.asia` | Tên miền chính thức cho liên kết gửi khách hàng. |
 | **Vercel** | Project → Settings → Environment Variables | `VERCEL_FALLBACK_URL=https://nexo-one-drab.vercel.app` | Đường dẫn dự phòng trên Vercel. |
-| **Vercel** | Project → Settings → Environment Variables | `FIREBASE_SERVICE_ACCOUNT_JSON` *(hoặc bộ 3: `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`)* | Dùng **đúng tên biến mới** (`FIREBASE_SERVICE_ACCOUNT_JSON`, **không** dùng `FIREBASE_SERVICE_ACCOUNT_KEY`). Sau khi cấu hình, gọi `/api/health?probe=db` phải trả `databaseState: "READ_VERIFIED"`. |
+| **Vercel** | Project → Settings → Environment Variables | `FIREBASE_SERVICE_ACCOUNT_JSON` *(hoặc bộ 3: `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`)* | Dùng **đúng tên biến mới** (`FIREBASE_SERVICE_ACCOUNT_JSON`, **không** dùng `FIREBASE_SERVICE_ACCOUNT_KEY`). Sau khi cấu hình, gọi `/api/health?probe=db` phải trả `readiness: "ready"` và `databaseState: "READ_VERIFIED"`. |
 | **Vercel** | Project → Settings → Environment Variables | `SESSION_SECRET` | Chuỗi ngẫu nhiên bảo mật để ký phiên máy chủ. |
 | **Vercel** | Project → Settings → Environment Variables | `ORDER_RECEIPT_SECRET` | Chuỗi ngẫu nhiên ký HMAC biên nhận đơn hàng. |
 | **Firebase Console** | Authentication → Settings → Authorized domains | — | Thêm `nexoone.asia` và `www.nexoone.asia`. |

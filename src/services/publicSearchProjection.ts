@@ -148,7 +148,9 @@ const DISALLOWED_STATUSES = new Set([
   'unknown',
 ]);
 
-const DISALLOWED_VISIBILITIES = new Set(['private', 'internal', 'draft', 'admin', 'partner_only', 'hidden']);
+const ALLOWED_PUBLIC_VISIBILITIES = new Set(['public', 'published']);
+const ALLOWED_PUBLIC_STATUSES = new Set(['published', 'active']);
+const ALLOWED_PUBLIC_PRICE_TIERS = new Set(['retail', 'promotional']);
 const VALID_PUBLIC_BILLING_CYCLES = new Set([
   'one_time',
   'monthly',
@@ -171,8 +173,9 @@ export type PublicEligibilityInput = {
 };
 
 /**
- * Explicit fail-closed publication policy (V3.6 P0).
+ * Explicit fail-closed publication policy (V3.9.2 §04).
  * Records missing explicit publication proof are DENIED.
+ * Unknown visibility, unknown status, and conflicting metadata are ALL DENIED.
  * `APPROVED` is NEVER equated to `PUBLISHED`.
  */
 export function isPubliclyEligibleRecord(rec: PublicEligibilityInput): boolean {
@@ -182,14 +185,15 @@ export function isPubliclyEligibleRecord(rec: PublicEligibilityInput): boolean {
   if (rec.isVisible === false) return false;
 
   const vis = typeof rec.visibility === 'string' ? rec.visibility.trim().toLowerCase() : '';
-  if (vis && DISALLOWED_VISIBILITIES.has(vis)) return false;
+  if (vis && !ALLOWED_PUBLIC_VISIBILITIES.has(vis)) return false;
 
   const pubStatus = typeof rec.publicationStatus === 'string' ? rec.publicationStatus.trim().toLowerCase() : '';
   if (pubStatus && pubStatus !== 'published') return false;
 
   const status = typeof rec.status === 'string' ? rec.status.trim().toLowerCase() : '';
-  if (status && DISALLOWED_STATUSES.has(status)) return false;
+  if (status && !ALLOWED_PUBLIC_STATUSES.has(status)) return false;
 
+  // Reject conflicting metadata: explicit isPublished:true combined with non-published status/visibility handled above
   // Require explicit positive publication proof
   if (pubStatus === 'published') return true;
   if (status === 'published') return true;
@@ -208,6 +212,10 @@ export interface ProductPricingApprovalInput extends Product {
   priceApproved?: boolean | null;
   approvedPricing?: boolean | null;
   priceRuleStatus?: string;
+  priceRuleId?: string | null;
+  priceRuleVersion?: number | string | null;
+  priceTier?: string | null;
+  approvedUnitPrice?: number | null;
   effectiveFrom?: string | null;
   effectiveTo?: string | null;
   currency?: string;
@@ -217,18 +225,58 @@ export interface ProductPricingApprovalInput extends Product {
 }
 
 /**
- * Explicit fail-closed public pricing approval policy (V3.6 P0).
+ * Resolves the canonical public display price from an approved public pricing DTO.
+ * Never returns 0, draft prices, partner/contract/reseller prices, or unapproved fallback prices.
+ */
+export function resolvePublicProductDisplayPrice(
+  product: ProductPricingApprovalInput,
+  nowMs: number = Date.now(),
+  options: { requireCanonicalRulePrice?: boolean } = {}
+): {
+  priceStatus: PublicPriceStatus;
+  displayPrice: number | null;
+  currency: string | null;
+  priceRuleId: string | null;
+} {
+  if (!isApprovedPublicProductPrice(product, nowMs, options)) {
+    return { priceStatus: 'CONTACT_FOR_QUOTE', displayPrice: null, currency: null, priceRuleId: null };
+  }
+  const currency = typeof product.currency === 'string' ? product.currency.trim().toUpperCase() : '';
+  const price =
+    typeof product.approvedUnitPrice === 'number' && Number.isFinite(product.approvedUnitPrice) && product.approvedUnitPrice > 0
+      ? product.approvedUnitPrice
+      : options.requireCanonicalRulePrice
+        ? null
+        : product.basePrice;
+  if (price === null || !Number.isFinite(price) || price <= 0) {
+    return { priceStatus: 'CONTACT_FOR_QUOTE', displayPrice: null, currency: null, priceRuleId: null };
+  }
+  return {
+    priceStatus: 'APPROVED_PRICE',
+    displayPrice: price,
+    currency,
+    priceRuleId: typeof product.priceRuleId === 'string' ? product.priceRuleId : null,
+  };
+}
+
+/**
+ * Explicit fail-closed public pricing approval policy (V3.9.2 §02).
  * NEVER treats `undefined` or `null` approval flags as approved.
- * NEVER falls back to raw `basePrice` without explicit approval metadata.
+ * NEVER accepts missing or invalid currency.
+ * NEVER exposes partner, contract, reseller, enterprise, or business tier pricing publicly.
  */
 export function isApprovedPublicProductPrice(
   product: ProductPricingApprovalInput,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  options: { requireCanonicalRulePrice?: boolean } = {}
 ): boolean {
   if (!isPubliclyEligibleRecord(product)) return false;
   if (product.requiresQuote === true) return false;
   if (product.pricingModel === 'custom_quote') return false;
   if (product.publicDisplayEligible === false) return false;
+
+  const tier = typeof product.priceTier === 'string' ? product.priceTier.trim().toLowerCase() : '';
+  if (tier && !ALLOWED_PUBLIC_PRICE_TIERS.has(tier)) return false;
 
   const ruleStatus = typeof product.priceRuleStatus === 'string' ? product.priceRuleStatus.trim().toUpperCase() : '';
   const hasExplicitApproval =
@@ -250,9 +298,9 @@ export function isApprovedPublicProductPrice(
     if (!Number.isFinite(toMs) || nowMs > toMs) return false;
   }
 
-  // Currency check (strict allowlist when specified)
+  // Currency is REQUIRED and must be in the explicit allowlist (V3.9.2 §02)
   const currency = typeof product.currency === 'string' ? product.currency.trim().toUpperCase() : '';
-  if (currency && !VALID_PUBLIC_CURRENCIES.has(currency)) return false;
+  if (!currency || !VALID_PUBLIC_CURRENCIES.has(currency)) return false;
 
   // Billing cycle check
   const primaryBilling = (product.plans?.[0]?.billingCycle || product.pricingModel || '').toString().toLowerCase();
@@ -260,6 +308,12 @@ export function isApprovedPublicProductPrice(
     return false;
   }
 
+  if (product.approvedUnitPrice !== undefined && product.approvedUnitPrice !== null) {
+    return Number.isFinite(product.approvedUnitPrice) && product.approvedUnitPrice > 0;
+  }
+  if (options.requireCanonicalRulePrice) {
+    return false;
+  }
   return Number.isFinite(product.basePrice) && product.basePrice > 0;
 }
 
@@ -306,6 +360,7 @@ export function executePublicSearch(params: {
   categories: Array<Category & { visibility?: string; publicationStatus?: string; archived?: boolean }>;
   knowledgeArticles: RawKnowledgeItem[];
   blogPosts: RawBlogItem[];
+  solutionPackages?: ReadonlyArray<(typeof BUSINESS_SOLUTION_PACKAGES_10)[number]>;
   filters?: PublicSearchFilters;
   locale?: Locale;
   nowMs?: number;
@@ -337,7 +392,8 @@ export function executePublicSearch(params: {
     const cat = visibleCategoryMap.get(p.categoryId);
     if (!cat) continue;
     if (filters.categorySlug && cat.slug !== filters.categorySlug) continue;
-    const approved = isApprovedPublicProductPrice(p, params.nowMs);
+    const resolvedPrice = resolvePublicProductDisplayPrice(p, params.nowMs);
+    const approved = resolvedPrice.priceStatus === 'APPROVED_PRICE';
     const availability: 'available' | 'consultation_only' = approved ? 'available' : 'consultation_only';
     if (filters.availability && filters.availability !== 'all' && filters.availability !== availability) {
       continue;
@@ -359,8 +415,8 @@ export function executePublicSearch(params: {
       categoryName: params.locale === 'en' ? cat.nameEn || cat.name : cat.name,
       serviceType: p.serviceType,
       subcategory: p.subcategory,
-      priceStatus: approved ? 'APPROVED_PRICE' : 'CONTACT_FOR_QUOTE',
-      displayPrice: approved ? p.basePrice : null,
+      priceStatus: resolvedPrice.priceStatus,
+      displayPrice: resolvedPrice.displayPrice,
       billingCycle: primaryBilling,
       availability,
       score,
@@ -408,8 +464,9 @@ export function executePublicSearch(params: {
   ecosystem.sort((a, b) => b.score - a.score);
   const topEcosystem = ecosystem.slice(0, 4);
 
+  const sourcePackages = params.solutionPackages ?? BUSINESS_SOLUTION_PACKAGES_10;
   const packages: PublicPackageSearchItem[] = [];
-  for (const pkg of BUSINESS_SOLUTION_PACKAGES_10) {
+  for (const pkg of sourcePackages) {
     if (filters.billingCycle && filters.billingCycle !== 'all' && pkg.billingCycle !== filters.billingCycle) continue;
     const score = scoreMatch(`${pkg.name} ${pkg.segment} ${pkg.industryFocus} ${pkg.scopeSummary} ${pkg.packageId}`, q);
     if (score <= 0) continue;

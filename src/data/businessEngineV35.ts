@@ -683,3 +683,45 @@ export function runDryRunMigrationV31ToV35(existingIds: string[], targetIds: str
     planVersion: report.planVersion,
   };
 }
+
+// Pilot Operations Governance (V3.9.2 §16 — strict isolation of pilot records from commercial KPIs)
+export interface PilotTaggedRecord {
+  isPilot?: boolean;
+  dataScope?: 'pilot' | 'test' | 'demo' | 'commercial' | string;
+  amount?: number;
+  currency?: string;
+  excludeFromCommercialRevenue?: boolean;
+}
+
+export function isCommercialRevenueEligible(rec: PilotTaggedRecord): boolean {
+  if (!rec || typeof rec !== 'object') return false;
+  if (rec.isPilot === true) return false;
+  if (rec.excludeFromCommercialRevenue === true) return false;
+  const scope = typeof rec.dataScope === 'string' ? rec.dataScope.trim().toLowerCase() : '';
+  if (scope === 'pilot' || scope === 'test' || scope === 'demo') return false;
+  if (typeof rec.amount !== 'number' || !Number.isFinite(rec.amount) || rec.amount < 0) return false;
+  return true;
+}
+
+export function aggregateCommercialRevenue(
+  records: PilotTaggedRecord[],
+  targetCurrency: string = 'VND'
+): { total: number; includedCount: number; excludedPilotOrInvalidCount: number; currency: string } {
+  const normCurr = targetCurrency.trim().toUpperCase();
+  let total = 0;
+  let includedCount = 0;
+  let excludedPilotOrInvalidCount = 0;
+
+  for (const r of records) {
+    const recCurr = typeof r.currency === 'string' ? r.currency.trim().toUpperCase() : 'VND';
+    if (!isCommercialRevenueEligible(r) || recCurr !== normCurr) {
+      excludedPilotOrInvalidCount += 1;
+      continue;
+    }
+    total += r.amount!;
+    includedCount += 1;
+  }
+
+  return { total, includedCount, excludedPilotOrInvalidCount, currency: normCurr };
+}
+

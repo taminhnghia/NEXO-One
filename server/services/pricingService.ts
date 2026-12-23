@@ -1,16 +1,22 @@
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import { AppError } from '../lib/errors.js';
 import {
+  createImmutablePricingSnapshot,
   resolveWinningPriceRule,
+  type ImmutablePricingSnapshot,
   type PriceListRuleCandidate,
+  type PricingResolutionParams,
 } from './pricingV2.js';
 export {
   computeGrossMarginSnapshot,
+  createImmutablePricingSnapshot,
   resolveWinningPriceRule,
   type DirectCostBreakdown,
   type GrossMarginSnapshot,
+  type ImmutablePricingSnapshot,
   type PriceListRuleCandidate,
   type PriceListTier,
+  type PricingResolutionParams,
 } from './pricingV2.js';
 
 export type SupportedBillingCycle = 'one_time' | 'monthly' | 'quarterly' | 'annually' | 'project';
@@ -49,6 +55,7 @@ export interface ServerCouponRecord {
 export interface PricingRequestItem {
   productId: string;
   planId?: string;
+  variantId?: string;
   billingCycle?: 'one_time' | 'monthly' | 'quarterly' | 'annually' | 'project';
   quantity: number;
   addonIds?: string[];
@@ -69,6 +76,7 @@ export interface PricedOrderLine {
   lineSubtotal: number;
   taxRate: number;
   configuration: Record<string, string>;
+  pricingSnapshot?: ImmutablePricingSnapshot;
 }
 
 export interface ServerPricingSummary {
@@ -96,8 +104,13 @@ export function computePricingFromCatalogRecords(params: {
   coupon?: ServerCouponRecord | null;
   taxEnabled?: boolean;
   expectedTotalFirstPayment?: number;
+  actorContext?: Pick<
+    PricingResolutionParams,
+    'isAuthenticated' | 'customerId' | 'organizationId' | 'segment' | 'activeAuthorizedPartner' | 'contractIds' | 'publicDisplayOnly'
+  >;
+  nowMs?: number;
 }): ServerPricingSummary {
-  const { items, productsById, coupon, taxEnabled = true, expectedTotalFirstPayment } = params;
+  const { items, productsById, coupon, taxEnabled = true, expectedTotalFirstPayment, actorContext } = params;
 
   if (!items.length) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Đơn hàng phải có ít nhất 1 sản phẩm.');
@@ -127,20 +140,26 @@ export function computePricingFromCatalogRecords(params: {
       );
     }
 
-    const nowMs = Date.now();
-    if (product.effectiveFrom && Date.parse(product.effectiveFrom) > nowMs) {
-      throw new AppError(
-        409,
-        'PRICE_NOT_APPROVED',
-        `Bảng giá của "${product.name}" chưa đến ngày hiệu lực.`
-      );
+    const nowMs = params.nowMs ?? Date.now();
+    if (product.effectiveFrom) {
+      const fromMs = Date.parse(product.effectiveFrom);
+      if (!Number.isFinite(fromMs) || fromMs > nowMs) {
+        throw new AppError(
+          409,
+          'PRICE_NOT_APPROVED',
+          `Bảng giá của "${product.name}" chưa đến ngày hiệu lực hoặc ngày không hợp lệ.`
+        );
+      }
     }
-    if (product.expiresAt && Date.parse(product.expiresAt) < nowMs) {
-      throw new AppError(
-        409,
-        'PRICE_NOT_APPROVED',
-        `Bảng giá của "${product.name}" đã hết hiệu lực. Vui lòng yêu cầu báo giá mới.`
-      );
+    if (product.expiresAt) {
+      const expMs = Date.parse(product.expiresAt);
+      if (!Number.isFinite(expMs) || expMs < nowMs) {
+        throw new AppError(
+          409,
+          'PRICE_NOT_APPROVED',
+          `Bảng giá của "${product.name}" đã hết hiệu lực hoặc ngày không hợp lệ. Vui lòng yêu cầu báo giá mới.`
+        );
+      }
     }
 
     if (product.currency !== 'VND') {
@@ -188,26 +207,62 @@ export function computePricingFromCatalogRecords(params: {
       );
     }
 
-    // Canonical approved price rule resolution (V3.9.1 A01)
+    // Canonical approved price rule resolution (V3.9.2 §03)
     let baseUnitPrice = product.unitPrice;
-    let baseSetupFee = product.setupFee || 0;
+    let baseSetupFee = Number.isFinite(product.setupFee) ? product.setupFee : 0;
+    let winningRuleId: string | null = product.priceRuleId ?? null;
+    let winningRuleVersion: number | string | null = product.priceRuleVersion ?? null;
+    let winningTier: PriceListRuleCandidate['tier'] | null = null;
+    let ruleMatchesBillingCycle = false;
+
     if (Array.isArray(product.priceRules) && product.priceRules.length > 0) {
-      const winner = resolveWinningPriceRule(product.priceRules, { nowMs });
+      const winner = resolveWinningPriceRule(product.priceRules, {
+        nowMs,
+        currency: product.currency,
+        productId: product.id,
+        planId: reqItem.planId,
+        variantId: reqItem.variantId,
+        billingCycle: cycle,
+        requirePlanLevelMatch: Boolean(reqItem.planId),
+        isAuthenticated: actorContext?.isAuthenticated,
+        customerId: actorContext?.customerId,
+        organizationId: actorContext?.organizationId,
+        segment: actorContext?.segment,
+        activeAuthorizedPartner: actorContext?.activeAuthorizedPartner,
+        contractIds: actorContext?.contractIds,
+        publicDisplayOnly: actorContext?.publicDisplayOnly,
+      });
       if (!winner.rule) {
         throw new AppError(
           409,
           'PRICE_NOT_APPROVED',
-          `Không có pricing rule hợp lệ đã phê duyệt cho "${product.name}".`
+          winner.conflictDetected
+            ? `Xung đột bảng giá cho "${product.name}". Vui lòng liên hệ báo giá.`
+            : `Không có pricing rule hợp lệ đã phê duyệt cho "${product.name}".`
         );
       }
       baseUnitPrice = winner.rule.unitPrice;
       baseSetupFee = winner.rule.setupFee ?? baseSetupFee;
+      winningRuleId = winner.rule.id;
+      winningRuleVersion = winner.rule.ruleVersion ?? null;
+      winningTier = winner.rule.tier;
+      ruleMatchesBillingCycle = Boolean(
+        winner.rule.billingCycle && winner.rule.billingCycle.trim().toLowerCase() === cycle
+      );
+    } else if (!Number.isFinite(baseUnitPrice) || baseUnitPrice <= 0) {
+      throw new AppError(
+        409,
+        'PRICE_NOT_APPROVED',
+        `Giá bán của "${product.name}" chưa hợp lệ hoặc chưa được phê duyệt. Vui lòng gửi yêu cầu báo giá.`
+      );
     }
 
-    const unitPrice = Math.max(0, Math.round(baseUnitPrice * cycleMult));
+    // Never multiply billing cycle twice if the winning rule is already scoped to this billingCycle
+    const effectiveMult = ruleMatchesBillingCycle ? 1 : cycleMult;
+    const unitPrice = Math.max(0, Math.round(baseUnitPrice * effectiveMult));
     const setupFee = Math.max(0, Math.round(baseSetupFee));
 
-    if (unitPrice <= 0 && setupFee <= 0) {
+    if (!Number.isFinite(unitPrice) || (unitPrice <= 0 && setupFee <= 0)) {
       throw new AppError(
         409,
         'PRICE_NOT_APPROVED',
@@ -221,7 +276,7 @@ export function computePricingFromCatalogRecords(params: {
 
     for (const addonId of reqItem.addonIds || []) {
       const addon = availableAddons.get(addonId);
-      if (!addon || addon.status === 'inactive') {
+      if (!addon || addon.status === 'inactive' || !Number.isFinite(addon.price) || addon.price < 0) {
         throw new AppError(
           409,
           'PRICE_NOT_APPROVED',
@@ -241,6 +296,23 @@ export function computePricingFromCatalogRecords(params: {
     subtotalFirstPayment += lineSubtotal;
     setupFeesTotal += lineSetup;
 
+    const pricingSnapshot = createImmutablePricingSnapshot({
+      ruleId: winningRuleId,
+      ruleVersion: winningRuleVersion,
+      tier: winningTier,
+      productId: product.id,
+      planId: reqItem.planId || null,
+      variantId: reqItem.variantId || null,
+      unitPrice,
+      setupFee,
+      currency: product.currency,
+      billingCycle: cycle,
+      quantity: qty,
+      taxRate: lineTaxRate,
+      lineSubtotal,
+      resolvedAtMs: nowMs,
+    });
+
     pricedLines.push({
       productId: product.id,
       productCode: product.code,
@@ -255,6 +327,7 @@ export function computePricingFromCatalogRecords(params: {
       lineSubtotal,
       taxRate: lineTaxRate,
       configuration: reqItem.configuration || {},
+      pricingSnapshot,
     });
   }
 
@@ -323,6 +396,10 @@ export async function calculateAuthoritativeOrderPricing(
     items: PricingRequestItem[];
     couponCode?: string;
     expectedTotalFirstPayment?: number;
+    actorContext?: Pick<
+      PricingResolutionParams,
+      'isAuthenticated' | 'customerId' | 'organizationId' | 'segment' | 'activeAuthorizedPartner' | 'contractIds' | 'publicDisplayOnly'
+    >;
   }
 ): Promise<ServerPricingSummary> {
   const uniqueIds = Array.from(new Set(params.items.map((i) => i.productId)));
@@ -383,5 +460,6 @@ export async function calculateAuthoritativeOrderPricing(
     coupon,
     taxEnabled: true,
     expectedTotalFirstPayment: params.expectedTotalFirstPayment,
+    actorContext: params.actorContext,
   });
 }
