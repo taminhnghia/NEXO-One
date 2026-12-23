@@ -6,6 +6,7 @@ import { useNexoStore } from '../../stores/useNexoStore';
 import { v11Actions } from '../../stores/useV11Store';
 import { formatMoney, matchesSearch } from '../../utils/format';
 import { QrCodeDisplay } from '../../components/common/QrCodeCanvas';
+import { buildOfficialUrl } from '../../config/env';
 import type { PartnerEntityType, PartnerTypeCode } from '../../types/v11';
 
 export const PartnerCenterPublicPage: React.FC<{ section?: string }> = ({ section }) => {
@@ -330,7 +331,7 @@ export const PartnerMiniStorePublicPage: React.FC = () => {
   const store = db.v11.partnerStores.find((s) => s.slug === partnerSlug && s.published) || db.v11.partnerStores[0];
   const partner = db.v11.partnerProfiles.find((p) => p.id === store?.partnerId);
   const products = db.products.filter((p) => store?.featuredProductIds.includes(p.id));
-  const storeUrl = `${window.location.origin}/p/${store?.slug}?ref=${partner?.referralCode || ''}`;
+  const storeUrl = buildOfficialUrl(`/p/${encodeURIComponent(store?.slug || '')}?ref=${encodeURIComponent(partner?.referralCode || '')}`);
 
   if (!store || !partner) {
     return <div className="max-w-[960px] mx-auto px-6 py-16 text-center text-sm text-[#667085]">Không tìm thấy Partner Mini Store.</div>;

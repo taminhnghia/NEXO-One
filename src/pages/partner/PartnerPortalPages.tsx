@@ -4,6 +4,7 @@ import { Copy, CheckCircle2 } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { formatDate, formatMoney } from '../../utils/format';
 import { StatusText } from '../../components/common/StatusText';
+import { buildOfficialUrl } from '../../config/env';
 
 export const PartnerDashboardPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -19,7 +20,7 @@ export const PartnerDashboardPage: React.FC = () => {
   const [payoutAmt, setPayoutAmt] = useState(1000000);
   const [bankInfo, setBankInfo] = useState('Ngân hàng Demo - ****1234');
 
-  const refUrl = `${window.location.origin}/services?ref=${partner.referralCode}`;
+  const refUrl = buildOfficialUrl(`/r/${encodeURIComponent(partner.referralCode)}`);
 
   const copyRef = () => {
     navigator.clipboard?.writeText(refUrl).catch(() => {});

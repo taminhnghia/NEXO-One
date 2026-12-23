@@ -19,6 +19,7 @@ import {
   EXTENDED_TLD_LIST,
   PRODUCT_ATTRIBUTE_SCHEMAS,
 } from '../../data/productSchemas';
+import { WORKFLOW_ACTION_CLASSIFICATION } from '../../data/superstoreV31';
 
 type CheckState = 'Ready' | 'Configuration Required' | 'Error' | 'Disabled' | 'Manual Verification Required';
 type GroupKey = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
@@ -156,11 +157,11 @@ export const AdminSystemReadinessPage: React.FC = () => {
     {
       id: 'A02',
       group: 'A',
-      label: 'Giới hạn Serverless Functions Vercel Hobby (11 / 12)',
-      status: 'Ready',
-      evidence: 'Đã hợp nhất /api/auth/facebook/{status,url,logout} → /api/auth/facebook.ts (11 files).',
+      label: 'Giới hạn Serverless Functions Vercel Hobby (12 / 12)',
+      status: 'Manual Verification Required',
+      evidence: 'Hiện có đúng 12 file trong /api/ — chạm ngưỡng trần Vercel Hobby. Không được thêm endpoint serverless mới.',
       lastChecked: checkedAt,
-      requiredAction: 'Giữ tổng số file trong /api/ ≤ 12 cho gói Hobby.',
+      requiredAction: 'Duy trì ≤ 12 file trong /api/; mọi tác vụ mới phải gộp vào /api/ops.ts.',
       priority: 'P0',
       owner: 'Engineering',
       environment: 'vercel',
@@ -460,11 +461,11 @@ export const AdminSystemReadinessPage: React.FC = () => {
     {
       id: 'F04',
       group: 'F',
-      label: 'Tên miền thương mại, DNS & Pháp lý Bộ Công Thương',
+      label: 'Tên miền chính thức nexoone.asia, DNS & Pháp lý Bộ Công Thương',
       status: 'Manual Verification Required',
-      evidence: 'Live hiện tại: https://nexo-one-drab.vercel.app · Tên miền mới dự kiến: nexoone.asia (chưa trỏ DNS).',
+      evidence: 'Official: https://nexoone.asia · Vercel Fallback: https://nexo-one-drab.vercel.app · Cần xác minh DNS/SSL & Authorized Domains trước khi cắt chuyển.',
       lastChecked: checkedAt,
-      requiredAction: 'Chỉ gắn DNS nexoone.asia & mở bán sau khi hoàn tất P0 và pháp lý.',
+      requiredAction: 'BLOCKED_OWNER_ACTION: Xác minh DNS/SSL nexoone.asia, OAuth redirect & pháp lý trước khi tắt fallback hoặc bật indexing.',
       priority: 'P0',
       owner: 'Owner / Legal',
       environment: 'commercial',
@@ -479,13 +480,13 @@ export const AdminSystemReadinessPage: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[#155EEF] inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4" /> Production Readiness Center V3
+            <ShieldCheck className="w-4 h-4" /> Production Readiness Center V3.1 · Baseline 039f3b5
           </p>
           <h1 className="text-2xl font-bold text-[#081B33] dark:text-white mt-1">
-            Trung tâm Kiểm tra Sẵn sàng V3.0 (6 nhóm A–F)
+            Trung tâm Kiểm tra Sẵn sàng V3.1 (6 nhóm A–F)
           </h1>
           <p className="text-xs text-[#667085] mt-1">
-            Hiển thị trung thực bằng chứng, ưu tiên, người phụ trách và hành động bắt buộc. Không lộ secret hay API key.
+            Trạng thái nghiệm thu: <strong>V3.1 IMPLEMENTED — ACCEPTANCE PENDING</strong>. Official: <span className="font-mono">https://nexoone.asia</span> · Fallback: <span className="font-mono">https://nexo-one-drab.vercel.app</span>.
           </p>
         </div>
         <button
@@ -518,7 +519,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
           <p className="text-xs text-[#667085]">Phiên bản / Mode</p>
           <p className="text-base font-bold font-mono text-[#081B33] dark:text-white mt-1">
-            {config?.version || 'V2.5'} · {config?.businessMode || 'precommercial'}
+            {config?.version || 'V3.1'} · {config?.businessMode || 'precommercial'}
           </p>
         </div>
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
@@ -529,7 +530,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
         </div>
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
           <p className="text-xs text-[#667085]">Vercel Hobby /api/</p>
-          <p className="text-lg font-bold font-mono text-[#16A34A] mt-1">11 / 12</p>
+          <p className="text-lg font-bold font-mono text-[#D97706] mt-1">12 / 12 (At Limit)</p>
         </div>
         <div className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4">
           <p className="text-xs text-[#667085]">Feature Flags</p>
@@ -634,6 +635,29 @@ export const AdminSystemReadinessPage: React.FC = () => {
             })}
           </tbody>
         </table>
+      </section>
+
+      {/* WF001 - WF020 Classification (Mega 11 Section 14) */}
+      <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
+        <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800">
+          <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
+            Phân loại Automation Workflows (WF001–WF020 · Pre-Commercial Safety)
+          </h2>
+          <p className="text-[11px] text-[#667085] mt-0.5">
+            Rate limit hiện tại chạy in-memory fallback khi thiếu Redis — chỉ phù hợp mức tiền thương mại.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-4 text-xs">
+          {Object.entries(WORKFLOW_ACTION_CLASSIFICATION).map(([code, meta]) => (
+            <div key={code} className="border border-[#E4E7EC] dark:border-slate-800 rounded-md p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono font-bold text-[#081B33] dark:text-white">{code}</span>
+                <span className="text-[10px] font-mono text-[#155EEF]">{meta.kind}</span>
+              </div>
+              <p className="text-[11px] text-[#667085] mt-1">{meta.modeNote}</p>
+            </div>
+          ))}
+        </div>
       </section>
     </div>
   );

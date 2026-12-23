@@ -19,6 +19,8 @@ export interface AuthenticatedActor {
   organizationId: string | null;
   status?: 'active' | 'disabled' | 'suspended';
   orgRole?: string | null;
+  orgRoles?: Record<string, string>;
+  orgMembershipStatuses?: Record<string, 'active' | 'revoked' | 'suspended' | 'invited'>;
   memberOrgIds?: string[];
   partnerIds?: string[];
 }
@@ -34,6 +36,8 @@ export const GUEST_ACTOR: AuthenticatedActor = {
   organizationId: null,
   status: 'active',
   orgRole: null,
+  orgRoles: {},
+  orgMembershipStatuses: {},
   memberOrgIds: [],
   partnerIds: [],
 };
@@ -76,6 +80,8 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
   let organizationId: string | null = null;
   let orgRole: string | null = null;
   let accountStatus: 'active' | 'disabled' | 'suspended' = 'active';
+  const orgRoles: Record<string, string> = {};
+  const orgMembershipStatuses: Record<string, 'active' | 'revoked' | 'suspended' | 'invited'> = {};
   const memberOrgIds: string[] = [];
   const partnerIds: string[] = [];
 
@@ -85,7 +91,7 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
       const [userSnap, adminSnap, orgMemSnap, partnerMemSnap] = await Promise.all([
         db.collection('users').doc(decoded.uid).get(),
         db.collection('admins').doc(decoded.uid).get(),
-        db.collection('organizationMemberships').where('uid', '==', decoded.uid).where('status', '==', 'active').limit(20).get(),
+        db.collection('organizationMemberships').where('uid', '==', decoded.uid).limit(50).get(),
         db.collection('partnerMemberships').where('uid', '==', decoded.uid).where('status', '==', 'active').limit(20).get(),
       ]);
 
@@ -100,24 +106,52 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
         }
         if (typeof u.organizationId === 'string' && u.organizationId.trim()) {
           organizationId = u.organizationId.trim();
-          memberOrgIds.push(organizationId);
         }
         if (typeof u.orgRole === 'string' && u.orgRole.trim()) {
-          orgRole = u.orgRole.trim();
+          orgRole = u.orgRole.trim().toLowerCase();
         }
         if (!isSuperAdmin && typeof u.role === 'string') {
           role = normalizeRole(u.role);
         }
       }
 
+      // Per-organization role & membership status map (never bleed role across orgs)
       for (const d of orgMemSnap.docs) {
         const m = d.data() || {};
-        if (typeof m.organizationId === 'string' && m.organizationId.trim()) {
-          const oid = m.organizationId.trim();
+        if (typeof m.organizationId !== 'string' || !m.organizationId.trim()) continue;
+        const oid = m.organizationId.trim();
+        const rawStatus = typeof m.status === 'string' ? m.status.trim().toLowerCase() : 'active';
+        const memStatus: 'active' | 'revoked' | 'suspended' | 'invited' =
+          rawStatus === 'revoked' || rawStatus === 'suspended' || rawStatus === 'invited'
+            ? rawStatus
+            : 'active';
+        orgMembershipStatuses[oid] = memStatus;
+
+        if (memStatus === 'active') {
           if (!memberOrgIds.includes(oid)) memberOrgIds.push(oid);
+          const scopedRole =
+            typeof m.role === 'string' && m.role.trim() ? m.role.trim().toLowerCase() : 'employee';
+          orgRoles[oid] = scopedRole;
           if (!organizationId) organizationId = oid;
-          if (!orgRole && typeof m.role === 'string') orgRole = m.role;
         }
+      }
+
+      // Legacy user.organizationId fallback only if no explicit non-active membership blocks it
+      if (organizationId) {
+        const explicitStatus = orgMembershipStatuses[organizationId];
+        if (explicitStatus === 'revoked' || explicitStatus === 'suspended' || explicitStatus === 'invited') {
+          organizationId = memberOrgIds[0] || null;
+          orgRole = organizationId ? orgRoles[organizationId] || null : null;
+        } else {
+          if (!memberOrgIds.includes(organizationId)) memberOrgIds.push(organizationId);
+          if (!orgRoles[organizationId] && orgRole) {
+            orgRoles[organizationId] = orgRole;
+          }
+          orgRole = orgRoles[organizationId] || orgRole;
+        }
+      } else if (memberOrgIds.length > 0) {
+        organizationId = memberOrgIds[0];
+        orgRole = orgRoles[organizationId] || null;
       }
 
       for (const d of partnerMemSnap.docs) {
@@ -149,6 +183,8 @@ export async function resolveActor(req: Request): Promise<AuthenticatedActor> {
     organizationId,
     status: accountStatus,
     orgRole,
+    orgRoles,
+    orgMembershipStatuses,
     memberOrgIds,
     partnerIds,
   };

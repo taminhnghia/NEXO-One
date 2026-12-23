@@ -112,7 +112,14 @@ export function getAppOrigin(req?: Request): string | null {
       .toString()
       .split(',')[0]
       .trim();
-    if (host && (host.includes('localhost') || host.includes('127.0.0.1') || host.endsWith('.vercel.app'))) {
+    if (
+      host &&
+      (host.includes('localhost') ||
+        host.includes('127.0.0.1') ||
+        host.endsWith('.vercel.app') ||
+        host === 'nexoone.asia' ||
+        host === 'www.nexoone.asia')
+    ) {
       return `${proto === 'http' ? 'http' : 'https'}://${host}`;
     }
   }
@@ -173,15 +180,22 @@ export function serializeCookie(
 }
 
 export function isAllowedRequestOrigin(req: Request): boolean {
-  const allowedOrigin = getAppOrigin(req);
-  if (!allowedOrigin) return false;
   const originHeader = req.headers.origin;
   if (!originHeader || typeof originHeader !== 'string') return false;
+  let parsedOrigin: string;
   try {
-    return new URL(originHeader).origin === allowedOrigin;
+    parsedOrigin = new URL(originHeader).origin;
   } catch {
     return false;
   }
+  const allowedOrigin = getAppOrigin(req);
+  if (allowedOrigin && parsedOrigin === allowedOrigin) return true;
+  const staticAllowed = new Set([
+    'https://nexoone.asia',
+    'https://www.nexoone.asia',
+    'https://nexo-one-drab.vercel.app',
+  ]);
+  return staticAllowed.has(parsedOrigin);
 }
 
 export function createOAuthState(): { state: string; nonceCookieValue: string; maxAgeMs: number } {

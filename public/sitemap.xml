@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <!-- Launch-ready sitemap for https://nexoone.asia (robots.txt blocks indexing during precommercial mode) -->
+  <url><loc>https://nexoone.asia/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://nexoone.asia/services</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://nexoone.asia/solutions</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://nexoone.asia/domains</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://nexoone.asia/hosting</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://nexoone.asia/cloud</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://nexoone.asia/websites</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://nexoone.asia/ecosystem</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://nexoone.asia/industries</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://nexoone.asia/marketplace</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://nexoone.asia/ai-advisor</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://nexoone.asia/solution-builder</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://nexoone.asia/partners</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://nexoone.asia/portfolio</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://nexoone.asia/pricing</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://nexoone.asia/tools</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://nexoone.asia/knowledge-base</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://nexoone.asia/blog</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://nexoone.asia/support</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://nexoone.asia/contact</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+</urlset>

@@ -58,12 +58,24 @@ export function resolveScopedOrganizationId(
   }
 
   const allowedOrgs = new Set<string>();
-  if (actor.organizationId) allowedOrgs.add(actor.organizationId);
+  const statusMap = actor.orgMembershipStatuses || {};
+  const isOrgAllowed = (oid: string): boolean => {
+    const st = statusMap[oid];
+    return st !== 'revoked' && st !== 'suspended' && st !== 'invited';
+  };
+  if (actor.organizationId && isOrgAllowed(actor.organizationId)) allowedOrgs.add(actor.organizationId);
   for (const orgId of actor.memberOrgIds || []) {
-    if (orgId) allowedOrgs.add(orgId);
+    if (orgId && isOrgAllowed(orgId)) allowedOrgs.add(orgId);
   }
 
   if (normalizedReq) {
+    if (!isOrgAllowed(normalizedReq)) {
+      throw new AppError(
+        403,
+        'FORBIDDEN',
+        'Tư cách thành viên trong tổ chức này đã bị thu hồi hoặc tạm ngưng.'
+      );
+    }
     if (!allowedOrgs.has(normalizedReq)) {
       throw new AppError(
         403,
@@ -168,6 +180,94 @@ export function assertResourceAccess(
   }
 
   throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền truy cập tài nguyên này.');
+}
+
+/**
+ * Resolves the actor's role STRICTLY within the specified organizationId.
+ * Never carries `organization_admin` from ORG-01 into ORG-02.
+ */
+export function resolveActorOrgRole(
+  actor: AuthenticatedActor,
+  organizationId: string | null | undefined
+): string | null {
+  if (!actor.isAuthenticated || !organizationId) return null;
+  const oid = organizationId.trim();
+  if (!oid) return null;
+
+  const explicitStatus = actor.orgMembershipStatuses?.[oid];
+  if (explicitStatus && explicitStatus !== 'active') {
+    return null;
+  }
+
+  if (actor.orgRoles && Object.prototype.hasOwnProperty.call(actor.orgRoles, oid)) {
+    return actor.orgRoles[oid]?.trim().toLowerCase() || null;
+  }
+
+  // Fallback only if orgRoles map was not supplied AND org matches actor's primary organizationId
+  if (!actor.orgRoles && actor.organizationId === oid && actor.orgRole) {
+    return actor.orgRole.trim().toLowerCase();
+  }
+
+  return null;
+}
+
+/**
+ * Ensures actor has an active membership in `organizationId` (or is a global admin).
+ */
+export function assertActiveOrgMembership(
+  actor: AuthenticatedActor,
+  organizationId: string
+): string | null {
+  assertActiveAuthenticatedActor(actor);
+  const oid = organizationId.trim();
+  if (!oid) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Thiếu mã tổ chức hợp lệ.');
+  }
+  if (isGlobalAdminActor(actor)) {
+    return 'global_admin';
+  }
+  const explicitStatus = actor.orgMembershipStatuses?.[oid];
+  if (explicitStatus === 'revoked' || explicitStatus === 'suspended' || explicitStatus === 'invited') {
+    throw new AppError(
+      403,
+      'FORBIDDEN',
+      'Tư cách thành viên trong tổ chức này không còn hiệu lực.'
+    );
+  }
+  const scopedRole = resolveActorOrgRole(actor, oid);
+  if (!scopedRole && actor.organizationId !== oid && !(actor.memberOrgIds || []).includes(oid)) {
+    throw new AppError(
+      403,
+      'FORBIDDEN',
+      'Bạn không thuộc tổ chức được yêu cầu.'
+    );
+  }
+  return scopedRole || 'employee';
+}
+
+/**
+ * Enforces that an actor holds one of the allowed roles WITHIN the specific target organization.
+ * Prevents privilege bleed (e.g. User A as organization_admin in ORG-01 acting as admin in ORG-02).
+ */
+export function assertOrgRole(
+  actor: AuthenticatedActor,
+  organizationId: string,
+  allowedOrgRoles: readonly string[]
+): string {
+  assertActiveAuthenticatedActor(actor);
+  if (isGlobalAdminActor(actor)) {
+    return 'global_admin';
+  }
+  const actualRole = assertActiveOrgMembership(actor, organizationId);
+  const normalizedAllowed = new Set(allowedOrgRoles.map((r) => r.trim().toLowerCase()));
+  if (!actualRole || !normalizedAllowed.has(actualRole)) {
+    throw new AppError(
+      403,
+      'FORBIDDEN',
+      'Vai trò của bạn trong tổ chức này không có quyền thực hiện thao tác.'
+    );
+  }
+  return actualRole;
 }
 
 /**

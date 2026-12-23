@@ -38,6 +38,35 @@ export function getServerBusinessMode(): ServerBusinessMode {
   return 'precommercial';
 }
 
+export const OFFICIAL_PLANNED_DOMAIN = 'nexoone.asia';
+export const OFFICIAL_DOMAIN = 'nexoone.asia';
+export const OFFICIAL_SITE_URL = (process.env.OFFICIAL_SITE_URL || 'https://nexoone.asia').trim().replace(/\/+$/, '');
+export const OFFICIAL_PLANNED_URL = OFFICIAL_SITE_URL;
+export const VERCEL_FALLBACK_URL = (process.env.VERCEL_FALLBACK_URL || 'https://nexo-one-drab.vercel.app')
+  .trim()
+  .replace(/\/+$/, '');
+
+export function getAllowedOrigins(): string[] {
+  const origins = new Set<string>([
+    OFFICIAL_SITE_URL,
+    'https://www.nexoone.asia',
+    VERCEL_FALLBACK_URL,
+  ]);
+  const appUrl = (process.env.APP_URL || '').trim();
+  if (appUrl) {
+    try {
+      origins.add(new URL(appUrl).origin);
+    } catch {
+      // ignore invalid APP_URL
+    }
+  }
+  const vercelUrl = (process.env.VERCEL_URL || '').trim();
+  if (vercelUrl) {
+    origins.add(`https://${vercelUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`);
+  }
+  return Array.from(origins);
+}
+
 export function getServerAppUrl(): string {
   const raw = (process.env.APP_URL || '').trim();
   if (raw) {
@@ -51,11 +80,12 @@ export function getServerAppUrl(): string {
   if (vercelUrl) {
     return `https://${vercelUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
   }
-  return 'https://nexo-one-drab.vercel.app';
+  return OFFICIAL_SITE_URL;
 }
 
-export const OFFICIAL_PLANNED_DOMAIN = 'nexoone.asia';
-export const OFFICIAL_PLANNED_URL = 'https://nexoone.asia';
+export function getCustomerFacingBaseUrl(): string {
+  return OFFICIAL_SITE_URL;
+}
 
 export interface ServerIntegrationBooleans {
   facebookOauthConfigured: boolean;
@@ -145,12 +175,14 @@ export function getPublicRuntimeConfig() {
 
   return {
     appName: 'NEXO ONE',
-    version: 'V3.0',
+    version: 'V3.1',
     appEnv,
     businessMode,
     appUrl: getServerAppUrl(),
-    officialDomain: OFFICIAL_PLANNED_DOMAIN,
+    officialDomain: OFFICIAL_DOMAIN,
+    officialSiteUrl: OFFICIAL_SITE_URL,
     officialPlannedUrl: OFFICIAL_PLANNED_URL,
+    vercelFallbackUrl: VERCEL_FALLBACK_URL,
     allowSeoIndexing: businessMode === 'commercial' && appEnv === 'production',
     runtime: process.env.VERCEL ? 'vercel-serverless' : 'node-express',
     integrations: {

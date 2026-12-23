@@ -330,6 +330,30 @@ export const INTEGRATION_REGISTRY: EcosystemIntegrationEntry[] = [
     ownerTeam: 'EdTech Ecosystem',
     lastVerifiedNote: 'Đã kiểm tra trực tiếp metadata tại https://hochanh.asia (API & SSO chưa kết nối tự động với NEXO ONE).',
   },
+  {
+    id: 'INT-ECO-14',
+    slug: 'bizbox',
+    code: 'ECO-BIZBOX',
+    name: 'BIZBOX',
+    category: 'Bộ giải pháp quản trị SME đóng gói',
+    market: 'Việt Nam',
+    status: 'Coming Soon',
+    integrationMode: 'coming_soon',
+    publicWebsiteUrl: null,
+    apiEndpointConfigured: false,
+    ssoConnected: false,
+    healthCheckStatus: 'planned',
+    billingModel: 'Chờ phê duyệt bảng giá',
+    commercialPriceNote: 'Chưa công bố bảng giá thương mại — đang hoàn thiện hồ sơ đóng gói.',
+    summary: 'Bộ công cụ quản trị vận hành doanh nghiệp vừa và nhỏ theo dạng module đóng gói nhanh, kết nối CRM, bán hàng và tài chính cơ bản.',
+    capabilities: [
+      'Đóng gói nhanh quy trình quản trị cho SME (lộ trình)',
+      'Định hướng kết nối dữ liệu với NEXO ERP & VinaOffice',
+      'Chưa kích hoạt API hoặc SSO tự động',
+    ],
+    ownerTeam: 'SME Suite Team',
+    lastVerifiedNote: 'Trạng thái hồ sơ Draft/Coming Soon trong danh mục V3.1; chưa có URL công khai hay API.',
+  },
 ];
 
 export interface ClientReferenceProject {

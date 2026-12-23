@@ -4,7 +4,9 @@ import { Search, X, Clock, ArrowRight } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { FREE_TOOLS_CATALOG } from '../../data/seeds/contentSeed';
 import { INDUSTRY_SOLUTIONS_25, INTEGRATION_REGISTRY } from '../../data/ecosystemV2';
-import { formatMoney, matchesSearch } from '../../utils/format';
+import { formatMoney } from '../../utils/format';
+import { matchesVietnameseSearch } from '../../utils/vietnameseSearch';
+import { BUSINESS_SOLUTION_PACKAGES_10 } from '../../data/superstoreV31';
 
 export const GlobalSearchModal: React.FC = () => {
   const open = useNexoStore((s) => s.searchOpen);
@@ -47,21 +49,26 @@ export const GlobalSearchModal: React.FC = () => {
     if (!debouncedQuery.trim()) return null;
     const q = debouncedQuery;
     const products = db.products
-      .filter((p) => p.isPublished && matchesSearch(`${p.name} ${p.nameEn} ${p.subcategory} ${p.code}`, q))
+      .filter((p) => p.isPublished && matchesVietnameseSearch(`${p.name} ${p.nameEn} ${p.subcategory} ${p.code}`, q))
       .slice(0, 6);
-    const categories = db.categories.filter((c) => matchesSearch(`${c.name} ${c.nameEn} ${c.description}`, q)).slice(0, 4);
+    const categories = db.categories
+      .filter((c) => c.isVisible && matchesVietnameseSearch(`${c.name} ${c.nameEn} ${c.description}`, q))
+      .slice(0, 4);
     const ecosystem = INTEGRATION_REGISTRY.filter((e) =>
-      matchesSearch(`${e.name} ${e.category} ${e.summary} ${e.code}`, q)
+      matchesVietnameseSearch(`${e.name} ${e.category} ${e.summary} ${e.code}`, q)
     ).slice(0, 4);
     const industries = INDUSTRY_SOLUTIONS_25.filter((ind) =>
-      matchesSearch(`${ind.name} ${ind.group} ${ind.summary} ${ind.code}`, q)
+      matchesVietnameseSearch(`${ind.name} ${ind.group} ${ind.summary} ${ind.code}`, q)
     ).slice(0, 4);
-    const tools = FREE_TOOLS_CATALOG.filter((t) => matchesSearch(`${t.name} ${t.description} ${t.category}`, q)).slice(0, 4);
+    const packages = BUSINESS_SOLUTION_PACKAGES_10.filter((pkg) =>
+      matchesVietnameseSearch(`${pkg.name} ${pkg.segment} ${pkg.industryFocus} ${pkg.scopeSummary}`, q)
+    ).slice(0, 3);
+    const tools = FREE_TOOLS_CATALOG.filter((t) => matchesVietnameseSearch(`${t.name} ${t.description} ${t.category}`, q)).slice(0, 4);
     const articles = [
-      ...db.knowledgeArticles.filter((k) => matchesSearch(`${k.title} ${k.summary}`, q)).slice(0, 3).map((k) => ({ title: k.title, sub: 'Hướng dẫn', href: `/knowledge-base` })),
-      ...db.blogPosts.filter((b) => matchesSearch(`${b.title} ${b.excerpt}`, q)).slice(0, 3).map((b) => ({ title: b.title, sub: 'Blog', href: `/blog/${b.slug}` })),
+      ...db.knowledgeArticles.filter((k) => matchesVietnameseSearch(`${k.title} ${k.summary}`, q)).slice(0, 3).map((k) => ({ title: k.title, sub: 'Hướng dẫn', href: `/knowledge-base` })),
+      ...db.blogPosts.filter((b) => matchesVietnameseSearch(`${b.title} ${b.excerpt}`, q)).slice(0, 3).map((b) => ({ title: b.title, sub: 'Blog', href: `/blog/${b.slug}` })),
     ];
-    return { products, categories, ecosystem, industries, tools, articles };
+    return { products, categories, ecosystem, industries, packages, tools, articles };
   }, [debouncedQuery, db]);
 
   if (!open) return null;
@@ -135,6 +142,7 @@ export const GlobalSearchModal: React.FC = () => {
               results.categories.length === 0 &&
               results.ecosystem.length === 0 &&
               results.industries.length === 0 &&
+              results.packages.length === 0 &&
               results.tools.length === 0 &&
               results.articles.length === 0 ? (
                 <p className="text-sm text-[#667085] py-8 text-center">Không tìm thấy kết quả cho &ldquo;{debouncedQuery}&rdquo;.</p>
@@ -178,6 +186,24 @@ export const GlobalSearchModal: React.FC = () => {
                           >
                             <p className="text-sm font-medium text-[#101828] dark:text-white">{eco.name}</p>
                             <p className="text-xs text-[#667085] truncate">{eco.status} · {eco.category}</p>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {results.packages.length > 0 && (
+                    <div>
+                      <p className="text-xs font-semibold text-[#667085] mb-2">Gói giải pháp doanh nghiệp (V3.1)</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        {results.packages.map((pkg) => (
+                          <button
+                            key={pkg.packageId}
+                            onClick={() => go(`/quote?pkg=${encodeURIComponent(pkg.packageId)}`)}
+                            className="text-left px-3 py-2 border border-[#E4E7EC] dark:border-slate-700 rounded-md hover:border-[#155EEF]"
+                          >
+                            <p className="text-xs font-semibold text-[#101828] dark:text-white">{pkg.name}</p>
+                            <p className="text-[11px] text-[#667085] truncate">{pkg.segment} · CONTACT_FOR_QUOTE</p>
                           </button>
                         ))}
                       </div>

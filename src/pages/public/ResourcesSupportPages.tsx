@@ -9,6 +9,7 @@ import { contactSchema } from '../../utils/validators';
 import { StatusText } from '../../components/common/StatusText';
 import { CLIENT_ENV } from '../../config/env';
 import { CLIENT_REFERENCE_PROJECTS } from '../../data/ecosystemV2';
+import { REF_PROJECT_CLASSIFICATION, SHOWCASE_CLASSIFICATION_META } from '../../data/superstoreV31';
 import { LazyImage } from '../../components/common/MotionPrimitives';
 
 export const SupportCenterPage: React.FC = () => {
@@ -372,7 +373,12 @@ export const PortfolioPage: React.FC = () => {
         </div>
         <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center gap-4">
           <div className="space-y-1.5">
-            <p className="text-[11px] font-mono uppercase tracking-wider text-[#00B8A9]">Sản phẩm trong Hệ sinh thái · AI Social Automation OS</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[11px] font-mono uppercase tracking-wider text-[#00B8A9]">Sản phẩm trong Hệ sinh thái · AI Social Automation OS</p>
+              <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-200 border border-blue-400/30">
+                {SHOWCASE_CLASSIFICATION_META.INTERNAL_PRODUCT.label}
+              </span>
+            </div>
             <h2 className="text-2xl font-bold">SOCIVI — Create. Automate. Publish. Convert.</h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
               Studio Nội dung AI (1 Brief → 6 định dạng đa kênh), Voice AI song ngữ Việt–Anh, lịch đăng Fanpage/TikTok/Zalo, CRM/Sổ đơn và báo cáo ROI.
@@ -446,7 +452,16 @@ export const PortfolioPage: React.FC = () => {
                 <div className="p-6 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold text-[#155EEF]">{ref.industryGroup}</span>
-                    <span className="text-[11px] font-mono text-[#667085]">{ref.code} · {ref.year}</span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded border ${
+                          SHOWCASE_CLASSIFICATION_META[REF_PROJECT_CLASSIFICATION[ref.id] || 'CLIENT_PROJECT'].badgeClass
+                        }`}
+                      >
+                        {SHOWCASE_CLASSIFICATION_META[REF_PROJECT_CLASSIFICATION[ref.id] || 'CLIENT_PROJECT'].label}
+                      </span>
+                      <span className="text-[11px] font-mono text-[#667085]">{ref.code} · {ref.year}</span>
+                    </div>
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-[#081B33]">{ref.name}</h3>

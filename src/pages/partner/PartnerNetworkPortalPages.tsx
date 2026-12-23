@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Copy, CheckCircle2, Download, ShieldAlert, Briefcase, Wallet, GraduationCap, FileText, Store, Users, QrCode } from 'lucide-react';
 import { useNexoStore } from '../../stores/useNexoStore';
 import { v11Actions } from '../../stores/useV11Store';
-import { CLIENT_ENV } from '../../config/env';
+import { buildOfficialUrl, CLIENT_ENV } from '../../config/env';
 import { PARTNER_LEVEL_META } from '../../config/partnerMeta';
 import { formatDate, formatMoney } from '../../utils/format';
 import { StatusText } from '../../components/common/StatusText';
@@ -66,7 +66,7 @@ export const PartnerOverviewV11Page: React.FC = () => {
     );
   }
 
-  const refUrl = `${window.location.origin}/services?ref=${profile.referralCode}`;
+  const refUrl = buildOfficialUrl(`/r/${encodeURIComponent(profile.referralCode)}`);
   const myStore = db.v11.partnerStores.find((s) => s.partnerId === profile.id);
   const myLeads = db.v11.partnerLeadRegistrations.filter((l) => l.partnerId === profile.id);
   const myWorkOrders = accessibleWorkOrders;

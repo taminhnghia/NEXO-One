@@ -1,0 +1,7 @@
+# NEXO ONE V3.1 — Pre-Commercial Mode
+# Indexing is intentionally blocked until official public launch approval.
+User-agent: *
+Disallow: /
+
+# Launch-ready sitemap reference (activate Allow: / only after owner approves commercial launch)
+# Sitemap: https://nexoone.asia/sitemap.xml
