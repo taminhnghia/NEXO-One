@@ -34,6 +34,7 @@ import { FREE_TOOLS_CATALOG } from '../../data/seeds/contentSeed';
 import { DOMAIN_EXTENSIONS } from '../../utils/validators';
 import { formatMoney } from '../../utils/format';
 import { StatusText } from '../../components/common/StatusText';
+import { HeroBannerCarousel } from '../../components/home/HeroBannerCarousel';
 import {
   CLIENT_REFERENCE_PROJECTS,
   INDUSTRY_SOLUTIONS_25,
@@ -302,29 +303,16 @@ export const HomePage: React.FC = () => {
   }, []);
 
   return (
-    <div className="space-y-6 pb-4">
-      {/* 01. COMPACT EXECUTIVE HERO */}
-      <section className="nexo-hero-surface border-b border-[#E4E7EC]">
-        <div className="relative z-10 max-w-[1280px] mx-auto px-4 sm:px-6 py-7 lg:py-9 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-          <div className="lg:col-span-7 flex flex-col justify-center nexo-hero-stagger">
-            {cms.announcementEnabled && (
-              <p className="text-[11px] font-mono font-semibold text-[#155EEF] uppercase tracking-wider mb-2">
-                Digital Business Superstore &amp; Technology Ecosystem
-              </p>
-            )}
-            <h1 className="text-[clamp(1.85rem,3.4vw,2.85rem)] leading-[1.12] font-bold tracking-tight text-[#081B33] text-balance">
-              {locale === 'vi' ? 'Một nền tảng. Mọi giải pháp doanh nghiệp số.' : heroTitle}
-            </h1>
-            <p className="mt-2.5 text-sm text-[#344054] leading-relaxed max-w-xl">
-              {heroSubtitle}
-            </p>
+    <div className="space-y-5 pb-4">
+      {/* 01. 3-SLIDE INTERACTIVE HERO BANNER CAROUSEL */}
+      <section className="border-b border-[#E4E7EC]">
+        <HeroBannerCarousel fallbackTitle={locale === 'vi' ? undefined : heroTitle} />
 
-            {/* 02. UNIFIED PRODUCT SEARCH */}
-            <form
-              onSubmit={handleUniversalSearch}
-              className="mt-4 bg-[#F7F9FC]/95 border border-[#E4E7EC] rounded-lg p-2 max-w-xl shadow-[0_8px_22px_-18px_rgba(8,27,51,0.18)]"
-            >
-              <div className="flex flex-wrap gap-1 mb-1.5">
+        {/* 02. COMPACT UNIFIED SEARCH STRIP */}
+        <div className="bg-white border-t border-[#E4E7EC]">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <form onSubmit={handleUniversalSearch} className="flex-1 flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+              <div className="flex flex-wrap gap-1 shrink-0">
                 {([
                   ['domain', 'Tên miền'],
                   ['website', 'Website'],
@@ -336,15 +324,15 @@ export const HomePage: React.FC = () => {
                     key={keyId}
                     type="button"
                     onClick={() => setSearchTab(keyId)}
-                    className={`px-2.5 py-1 text-[11px] font-semibold rounded transition-colors ${
-                      searchTab === keyId ? 'bg-[#081B33] text-white' : 'text-[#475467] hover:text-[#081B33]'
+                    className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap ${
+                      searchTab === keyId ? 'bg-[#081B33] text-white' : 'text-[#475467] bg-[#F7F9FC] hover:text-[#081B33]'
                     }`}
                   >
                     {lbl}
                   </button>
                 ))}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-1 gap-2 min-w-0">
                 <input
                   value={universalQuery}
                   onChange={(e) => setUniversalQuery(e.target.value)}
@@ -359,74 +347,20 @@ export const HomePage: React.FC = () => {
                             ? 'Tìm dịch vụ thiết kế, SEO, automation...'
                             : 'Tìm giải pháp ERP, CRM, SaaS...'
                   }
-                  className="flex-1 min-w-0 px-3 py-2 text-xs text-[#101828] bg-white border border-[#D0D5DD] rounded-md outline-none focus:border-[#155EEF]"
+                  className="flex-1 min-w-0 px-3 py-1.5 text-xs text-[#101828] bg-[#F7F9FC] border border-[#D0D5DD] rounded-md outline-none focus:bg-white focus:border-[#155EEF]"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md whitespace-nowrap shrink-0 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md whitespace-nowrap shrink-0 transition-colors"
                 >
                   <Search className="w-3.5 h-3.5" /> Tìm
                 </button>
               </div>
             </form>
-
-            <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
-              <Link
-                to="/ai-advisor"
-                className="group inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#081B33] hover:bg-[#155EEF] rounded-md transition-colors whitespace-nowrap"
-              >
-                Tư vấn giải pháp (Solution Finder)
-                <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
-              </Link>
-              <Link
-                to="/domains/pricing"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#081B33] bg-white hover:bg-[#EFF5FF] border border-[#E4E7EC] rounded-md transition-colors whitespace-nowrap"
-              >
-                Bảng giá tên miền
-              </Link>
-              <Link
-                to="/account"
-                className="inline-flex items-center gap-1 px-2 py-2 text-xs font-semibold text-[#155EEF] hover:underline whitespace-nowrap"
-              >
-                My NEXO Portal →
-              </Link>
-            </div>
-          </div>
-
-          {/* Compact Enterprise Control Card */}
-          <div className="lg:col-span-5">
-            <div className="bg-[#081B33] rounded-xl p-4 text-white border border-slate-800 shadow-[0_18px_40px_-24px_rgba(8,27,51,0.5)]">
-              <div className="flex items-center justify-between pb-2.5 border-b border-slate-800">
-                <p className="text-xs font-semibold text-[#00B8A9]">NEXO ONE Ecosystem Hub</p>
-                <span className="text-[11px] font-mono text-slate-400">nexoone.asia</span>
-              </div>
-              <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                {[
-                  { label: 'Hạ tầng & Tên miền', sub: 'Tra cứu RDAP/DNS trực tiếp', to: '/domains', icon: Globe },
-                  { label: 'Hệ sinh thái', sub: `${INTEGRATION_REGISTRY.length} nền tảng chuyên biệt`, to: '/ecosystem', icon: Layers },
-                  { label: 'Case Study', sub: `${showcaseItems.length} website thực tế`, to: '/portfolio', icon: Briefcase },
-                  { label: 'Đối tác', sub: 'Affiliate / Agency / Reseller', to: '/partners', icon: Handshake },
-                ].map((tile) => {
-                  const TileIcon = tile.icon;
-                  return (
-                    <Link
-                      key={tile.label}
-                      to={tile.to}
-                      className="bg-[#0F2744] hover:bg-[#14335a] border border-slate-700/70 hover:border-[#00B8A9]/60 rounded-lg p-2.5 transition-colors"
-                    >
-                      <TileIcon className="w-3.5 h-3.5 text-[#00B8A9]" />
-                      <p className="font-semibold text-white mt-1.5 leading-snug">{tile.label}</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">{tile.sub}</p>
-                    </Link>
-                  );
-                })}
-              </div>
-              <div className="mt-3 pt-2.5 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-                <span className="font-mono">One Account · One Dashboard</span>
-                <Link to="/solution-builder" className="text-[#00B8A9] font-semibold hover:underline">
-                  Solution Builder →
-                </Link>
-              </div>
+            <div className="hidden xl:flex items-center gap-3 text-[11px] font-mono text-[#667085] shrink-0">
+              <span>{INTEGRATION_REGISTRY.length} nền tảng</span>
+              <span>·</span>
+              <span>{showcaseItems.length} case study</span>
             </div>
           </div>
         </div>
