@@ -20,7 +20,7 @@ import {
   verifyReferralAttribution,
   type KpiOrderFixture,
 } from '../server/services/opsService.js';
-import { INTEGRATION_REGISTRY } from '../src/data/ecosystemV2.js';
+import { CLIENT_REFERENCE_PROJECTS, INTEGRATION_REGISTRY } from '../src/data/ecosystemV2.js';
 import { SEED_ECOSYSTEM_PRODUCTS } from '../src/data/seeds/catalogSeed.js';
 import { sanitizeCmsHtml, sanitizeExternalOrRelativeUrl } from '../src/utils/safeUrl.js';
 
@@ -318,6 +318,29 @@ describe('V3.0 Domains, Asset Hygiene & URL/HTML Sanitization', () => {
 
     const nestraSeed = SEED_ECOSYSTEM_PRODUCTS.find((x) => x.slug === 'nestra');
     expect(nestraSeed?.websiteUrl).toBe('https://nestra.asia');
+  });
+
+  it('includes vista24.asia, hochanh.asia, vietsource.asia in both registries and roarcoffee.vn case study', () => {
+    for (const [slug, url] of [
+      ['vista24', 'https://vista24.asia'],
+      ['hochanh', 'https://hochanh.asia'],
+      ['vietsource', 'https://vietsource.asia'],
+    ] as const) {
+      const reg = INTEGRATION_REGISTRY.find((x) => x.slug === slug);
+      expect(reg?.publicWebsiteUrl).toBe(url);
+      expect(reg?.status).toBe('External Link');
+      expect(reg?.apiEndpointConfigured).toBe(false);
+      expect(reg?.ssoConnected).toBe(false);
+
+      const seed = SEED_ECOSYSTEM_PRODUCTS.find((x) => x.slug === slug);
+      expect(seed?.websiteUrl).toBe(url);
+      expect(seed?.apiConfigured).toBe(false);
+      expect(seed?.ssoReady).toBe(false);
+    }
+
+    const roarRef = CLIENT_REFERENCE_PROJECTS.find((p) => p.liveUrl.includes('roarcoffee.vn'));
+    expect(roarRef).toBeDefined();
+    expect(roarRef?.name).toContain('ROAR COFFEE');
   });
 
   it('removes internal prompt files from public/assets/aistudio/', () => {

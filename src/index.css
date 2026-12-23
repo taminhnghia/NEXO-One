@@ -42,11 +42,76 @@ body {
 @keyframes nexo-fade-up {
   from {
     opacity: 0;
-    transform: translate3d(0, 12px, 0);
+    transform: translate3d(0, 10px, 0);
   }
   to {
     opacity: 1;
     transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nexo-mega-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes nexo-drawer-in {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes nexo-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nexo-mesh-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2.5%, -1.5%, 0) scale(1.04);
+  }
+}
+
+@keyframes nexo-float-y {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+@keyframes nexo-bar-in {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes nexo-marquee-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
@@ -72,26 +137,120 @@ body {
 }
 
 .nexo-page-enter {
-  animation: nexo-fade-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: nexo-fade-up 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nexo-mega-enter {
+  animation: nexo-mega-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transform-origin: top center;
+}
+
+.nexo-drawer-enter {
+  animation: nexo-drawer-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.nexo-backdrop-enter {
+  animation: nexo-backdrop-in 0.2s ease both;
+}
+
+.nexo-accordion-enter {
+  animation: nexo-fade-up 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .nexo-hero-stagger > * {
-  animation: nexo-fade-up 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: nexo-fade-up 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 .nexo-hero-stagger > *:nth-child(2) {
-  animation-delay: 0.06s;
+  animation-delay: 0.05s;
 }
 .nexo-hero-stagger > *:nth-child(3) {
-  animation-delay: 0.12s;
+  animation-delay: 0.1s;
 }
 .nexo-hero-stagger > *:nth-child(4) {
-  animation-delay: 0.18s;
+  animation-delay: 0.15s;
+}
+.nexo-hero-stagger > *:nth-child(5) {
+  animation-delay: 0.2s;
+}
+
+.nexo-hero-surface {
+  position: relative;
+  overflow: hidden;
+  background-color: #ffffff;
+}
+.nexo-hero-surface::before {
+  content: "";
+  position: absolute;
+  inset: -18%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(21, 94, 239, 0.09) 0%, rgba(21, 94, 239, 0) 42%),
+    radial-gradient(circle at 82% 28%, rgba(0, 184, 169, 0.1) 0%, rgba(0, 184, 169, 0) 38%),
+    radial-gradient(circle at 60% 88%, rgba(41, 112, 255, 0.06) 0%, rgba(41, 112, 255, 0) 40%);
+  animation: nexo-mesh-drift 16s ease-in-out infinite;
+  will-change: transform;
+}
+.nexo-hero-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(8, 27, 51, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(8, 27, 51, 0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.65), transparent 88%);
+}
+
+.nexo-nav-link {
+  position: relative;
+}
+.nexo-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0.625rem;
+  right: 0.625rem;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #155EEF 0%, #00B8A9 100%);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.nexo-nav-link:hover::after,
+.nexo-nav-link.is-active::after {
+  transform: scaleX(1);
+}
+
+.nexo-marquee {
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent);
+}
+.nexo-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: nexo-marquee-scroll 34s linear infinite;
+  will-change: transform;
+}
+.nexo-marquee:hover .nexo-marquee-track {
+  animation-play-state: paused;
+}
+
+.nexo-float-soft {
+  animation: nexo-float-y 6.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.nexo-bar-grow {
+  transform-origin: left center;
+  animation: nexo-bar-in 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .nexo-reveal {
   opacity: 0;
-  transform: translate3d(0, 16px, 0);
-  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate3d(0, 12px, 0);
+  transition: opacity 0.38s cubic-bezier(0.16, 1, 0.3, 1), transform 0.38s cubic-bezier(0.16, 1, 0.3, 1);
   will-change: opacity, transform;
 }
 
@@ -101,11 +260,11 @@ body {
 }
 
 .nexo-card-lift {
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, background-color 0.2s ease;
 }
 .nexo-card-lift:hover {
-  transform: translate3d(0, -2px, 0);
-  box-shadow: 0 10px 24px -12px rgba(8, 27, 51, 0.12);
+  transform: translate3d(0, -3px, 0);
+  box-shadow: 0 12px 26px -14px rgba(8, 27, 51, 0.16);
 }
 
 .nexo-progress-bar {
@@ -135,6 +294,11 @@ body {
   .nexo-reveal {
     opacity: 1 !important;
     transform: none !important;
+  }
+  .nexo-hero-surface::before,
+  .nexo-float-soft,
+  .nexo-marquee-track {
+    animation: none !important;
   }
 }
 

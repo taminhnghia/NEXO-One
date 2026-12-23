@@ -167,7 +167,7 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
         <div className="no-print lg:hidden fixed inset-0 z-50 flex">
           {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-[#081B33]/55 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-[#081B33]/55 backdrop-blur-[2px] nexo-backdrop-enter"
             onClick={onClose}
             aria-hidden="true"
           />
@@ -177,16 +177,16 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="Menu điều hướng di động"
-            className="relative ml-auto w-[88%] max-w-[360px] h-full bg-white shadow-xl flex flex-col"
+            className="relative ml-auto w-[88%] max-w-[360px] h-full bg-white shadow-2xl flex flex-col nexo-drawer-enter"
           >
             {/* Drawer Header */}
-            <div className="h-16 px-4 flex items-center justify-between border-b border-[#E4E7EC] shrink-0">
-              <Link to="/" onClick={onClose} aria-label="NEXO ONE Trang chủ">
+            <div className="h-[60px] px-4 flex items-center justify-between border-b border-[#E4E7EC] shrink-0">
+              <Link to="/" onClick={onClose} aria-label="NEXO ONE Trang chủ" className="transition-transform duration-200 active:scale-[0.98]">
                 <NexoLogo variant="horizontal" theme="light" />
               </Link>
               <button
                 onClick={onClose}
-                className="p-2 -mr-2 text-[#344054] hover:bg-[#F7F9FC] rounded-md"
+                className="p-2 -mr-2 text-[#344054] hover:text-[#081B33] hover:bg-[#EFF5FF] rounded-md transition-colors"
                 aria-label="Đóng menu di động"
               >
                 <X className="w-5 h-5" />
@@ -194,13 +194,13 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
             </div>
 
             {/* Quick Search & Primary CTAs */}
-            <div className="p-4 border-b border-[#E4E7EC] space-y-3 shrink-0 bg-[#F7F9FC]/70">
+            <div className="p-3.5 border-b border-[#E4E7EC] space-y-2.5 shrink-0 bg-[#F7F9FC]/80">
               <button
                 onClick={() => {
                   onClose();
                   onOpenSearch();
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 bg-white border border-[#E4E7EC] rounded-lg text-xs text-[#667085] hover:border-[#155EEF] text-left"
+                className="w-full flex items-center gap-2.5 px-3 py-2 bg-white border border-[#E4E7EC] rounded-lg text-xs text-[#667085] hover:border-[#155EEF] transition-colors text-left"
               >
                 <Search className="w-4 h-4 text-[#155EEF] shrink-0" />
                 <span className="truncate">Tìm dịch vụ, tên miền, 25 ngành nghề...</span>
@@ -210,7 +210,7 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
                 <Link
                   to={accountHref}
                   onClick={onClose}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#081B33] bg-white border border-[#E4E7EC] rounded-md hover:border-[#155EEF]"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#081B33] bg-white border border-[#E4E7EC] rounded-md hover:border-[#155EEF] transition-colors"
                 >
                   <User className="w-3.5 h-3.5 text-[#155EEF] shrink-0" />
                   <span className="truncate">{accountLabel}</span>
@@ -218,53 +218,61 @@ export const MobilePublicNav: React.FC<MobilePublicNavProps> = ({
                 <Link
                   to="/solution-builder"
                   onClick={onClose}
-                  className="inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md"
+                  className="group inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-semibold text-white bg-gradient-to-r from-[#155EEF] to-[#2970FF] hover:brightness-105 rounded-md transition-all"
                 >
                   <span>Xây giải pháp</span>
-                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
               </div>
             </div>
 
             {/* Scrollable Accordion Menu Groups */}
-            <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1.5">
+            <nav className="flex-1 overflow-y-auto px-3 py-2.5 space-y-1.5">
               {MOBILE_NAV_GROUPS.map((group) => {
                 const Icon = group.icon;
                 const isExpanded = expandedGroup === group.id;
                 return (
                   <div
                     key={group.id}
-                    className="border border-[#E4E7EC] rounded-lg overflow-hidden bg-white"
+                    className={`border rounded-lg overflow-hidden bg-white transition-colors ${
+                      isExpanded ? 'border-[#155EEF]/40 shadow-[0_4px_14px_-8px_rgba(21,94,239,0.22)]' : 'border-[#E4E7EC]'
+                    }`}
                   >
                     <button
                       type="button"
                       onClick={() => setExpandedGroup(isExpanded ? '' : group.id)}
                       aria-expanded={isExpanded}
-                      className="w-full px-3.5 py-3 flex items-center justify-between gap-2 text-left text-sm font-semibold text-[#081B33] hover:bg-[#F7F9FC]"
+                      className="w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left text-[13px] font-semibold text-[#081B33] hover:bg-[#F7F9FC] transition-colors"
                     >
                       <span className="inline-flex items-center gap-2.5 min-w-0">
-                        <Icon className="w-4 h-4 text-[#155EEF] shrink-0" />
+                        <span
+                          className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition-colors ${
+                            isExpanded ? 'bg-[#155EEF] text-white' : 'bg-[#EFF5FF] text-[#155EEF]'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                        </span>
                         <span className="truncate">{group.title}</span>
                       </span>
                       <ChevronDown
-                        className={`w-4 h-4 text-[#667085] shrink-0 transition-transform duration-150 ${
+                        className={`w-4 h-4 text-[#667085] shrink-0 transition-transform duration-200 ${
                           isExpanded ? 'rotate-180 text-[#155EEF]' : ''
                         }`}
                       />
                     </button>
 
                     {isExpanded && (
-                      <div className="border-t border-[#E4E7EC] bg-[#F7F9FC]/60 py-1.5 px-2 space-y-0.5">
+                      <div className="border-t border-[#E4E7EC] bg-[#F7F9FC]/70 py-1 px-2 space-y-0.5 nexo-accordion-enter">
                         {group.links.map((link) => (
                           <NavLink
                             key={link.to}
                             to={link.to}
                             onClick={onClose}
                             className={({ isActive }) =>
-                              `block px-3 py-2 text-[13px] rounded-md transition-colors ${
+                              `block px-3 py-1.5 text-[13px] rounded-md transition-all ${
                                 isActive
-                                  ? 'bg-[#EFF5FF] text-[#155EEF] font-semibold'
-                                  : 'text-[#344054] hover:bg-white hover:text-[#155EEF]'
+                                  ? 'bg-[#EFF5FF] text-[#155EEF] font-semibold translate-x-0.5'
+                                  : 'text-[#344054] hover:bg-white hover:text-[#155EEF] hover:translate-x-0.5'
                               }`
                             }
                           >

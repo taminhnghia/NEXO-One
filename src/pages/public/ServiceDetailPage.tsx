@@ -5,6 +5,7 @@ import { useNexoStore } from '../../stores/useNexoStore';
 import { v11Actions } from '../../stores/useV11Store';
 import { calculateConfiguredUnitPrice } from '../../utils/pricing';
 import { formatMoney, genId } from '../../utils/format';
+import { INDUSTRY_SOLUTIONS_25, INTEGRATION_REGISTRY } from '../../data/ecosystemV2';
 import type { BillingCycle, CartItem } from '../../types';
 
 export const ServiceDetailPage: React.FC = () => {
@@ -131,6 +132,30 @@ export const ServiceDetailPage: React.FC = () => {
   const related = db.products
     .filter((p) => p.categoryId === product.categoryId && p.id !== product.id)
     .slice(0, 3);
+
+  const crossCategoryMap: Record<string, string[]> = {
+    'CAT-01': ['CAT-02', 'CAT-03', 'CAT-04'],
+    'CAT-02': ['CAT-01', 'CAT-03', 'CAT-04'],
+    'CAT-03': ['CAT-01', 'CAT-04', 'CAT-06'],
+    'CAT-04': ['CAT-02', 'CAT-08', 'CAT-07'],
+    'CAT-05': ['CAT-06', 'CAT-07', 'CAT-02'],
+    'CAT-06': ['CAT-07', 'CAT-08', 'CAT-03'],
+    'CAT-07': ['CAT-06', 'CAT-08', 'CAT-04'],
+    'CAT-08': ['CAT-04', 'CAT-09', 'CAT-07'],
+    'CAT-09': ['CAT-04', 'CAT-08', 'CAT-10'],
+    'CAT-10': ['CAT-08', 'CAT-06', 'CAT-07'],
+    'CAT-11': ['CAT-02', 'CAT-06', 'CAT-07'],
+    'CAT-12': ['CAT-04', 'CAT-08', 'CAT-09'],
+  };
+  const complementaryCats = crossCategoryMap[product.categoryId] || ['CAT-01', 'CAT-04', 'CAT-07'];
+  const crossServices = complementaryCats
+    .map((catId) => db.products.find((p) => p.categoryId === catId && p.isPublished && p.id !== product.id))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p))
+    .slice(0, 3);
+  const matchedIndustries = INDUSTRY_SOLUTIONS_25.filter((ind) =>
+    ind.recommendedProductIds.includes(product.id)
+  ).slice(0, 4);
+  const featuredEcoLinks = INTEGRATION_REGISTRY.filter((e) => e.publicWebsiteUrl).slice(0, 3);
 
   const canSwitchCycle =
     product.serviceType !== 'PROJECT' &&
@@ -496,20 +521,20 @@ export const ServiceDetailPage: React.FC = () => {
 
       {/* Related */}
       {related.length > 0 && (
-        <section className="mt-14 pt-8 border-t border-[#E4E7EC]">
-          <h2 className="text-lg font-bold text-[#101828] mb-4">Dịch vụ liên quan</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <section className="mt-10 pt-6 border-t border-[#E4E7EC]">
+          <h2 className="text-lg font-bold text-[#101828] mb-3">Dịch vụ cùng nhóm</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             {related.map((r) => (
               <Link
                 key={r.id}
                 to={`/services/${category?.slug || 'all'}/${r.slug}`}
-                className="bg-white border border-[#E4E7EC] rounded-lg p-5 hover:border-[#155EEF] transition-colors flex flex-col justify-between"
+                className="nexo-card-lift bg-white border border-[#E4E7EC] rounded-lg p-4 hover:border-[#155EEF] flex flex-col justify-between"
               >
                 <div>
                   <p className="text-xs text-[#667085]">{r.subcategory}</p>
                   <h3 className="text-sm font-bold text-[#101828] mt-1">{r.name}</h3>
                 </div>
-                <p className="text-xs font-semibold text-[#155EEF] mt-3 inline-flex items-center gap-1">
+                <p className="text-xs font-semibold text-[#155EEF] mt-2.5 inline-flex items-center gap-1">
                   Xem chi tiết <ArrowRight className="w-3.5 h-3.5" />
                 </p>
               </Link>
@@ -517,6 +542,72 @@ export const ServiceDetailPage: React.FC = () => {
           </div>
         </section>
       )}
+
+      {/* Cross-service & ecosystem interlinking */}
+      <section className="mt-8 pt-6 border-t border-[#E4E7EC] grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-6 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-[#101828]">Thường kết hợp cùng (Cross-sell)</h2>
+            <Link to="/solution-builder" className="text-xs font-semibold text-[#155EEF] hover:underline">
+              Ghép combo →
+            </Link>
+          </div>
+          <div className="space-y-2.5">
+            {crossServices.map((cs) => {
+              const csCat = db.categories.find((c) => c.id === cs.categoryId);
+              return (
+                <Link
+                  key={cs.id}
+                  to={`/services/${csCat?.slug || 'all'}/${cs.slug}`}
+                  className="nexo-card-lift bg-white border border-[#E4E7EC] hover:border-[#155EEF] rounded-lg p-3.5 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-[#155EEF] font-medium truncate">{csCat?.name || cs.subcategory}</p>
+                    <p className="text-sm font-semibold text-[#081B33] truncate">{cs.name}</p>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-[#155EEF] shrink-0" />
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="lg:col-span-6 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-[#101828]">Hệ sinh thái &amp; Ngành nghề ứng dụng</h2>
+            <Link to="/ecosystem" className="text-xs font-semibold text-[#155EEF] hover:underline">
+              Xem tất cả →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {featuredEcoLinks.map((eco) => (
+              <Link
+                key={eco.id}
+                to={`/ecosystem/${eco.slug}`}
+                className="nexo-card-lift bg-[#F7F9FC] border border-[#E4E7EC] hover:border-[#155EEF] rounded-lg p-3"
+              >
+                <p className="text-xs font-bold text-[#081B33]">{eco.name}</p>
+                <p className="text-[11px] font-mono text-[#667085] mt-0.5 truncate">
+                  {eco.publicWebsiteUrl?.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+                </p>
+              </Link>
+            ))}
+          </div>
+          {matchedIndustries.length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {matchedIndustries.map((ind) => (
+                <Link
+                  key={ind.id}
+                  to={`/industries/${ind.slug}`}
+                  className="px-2.5 py-1 text-xs font-medium text-[#081B33] bg-white border border-[#E4E7EC] hover:border-[#155EEF] hover:text-[#155EEF] rounded-md transition-colors"
+                >
+                  Ngành {ind.name} →
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 };
