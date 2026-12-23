@@ -1,11 +1,11 @@
 /**
- * NEXO ONE V3.9.5 — Unified Payment, Finance, Billing & Reconciliation Core Contract
+ * NEXO ONE V3.9.6 — Unified Payment, Finance, Billing & Reconciliation Core Contract
  *
  * ZERO secrets in this module. Safe to import from both client and server.
  * All defaults are FAIL-CLOSED for Pre-Commercial Production safety.
  */
 
-export const PAYMENT_PLATFORM_VERSION = 'V3.9.5';
+export const PAYMENT_PLATFORM_VERSION = 'V3.9.6';
 
 export type PaymentProviderId =
   | 'PAYOS'
@@ -38,6 +38,10 @@ export type PaymentMasterDataStatus =
 
 export type PaymentStatus =
   | 'CREATED'
+  | 'PROVIDER_REQUEST_PENDING'
+  | 'PROVIDER_REQUEST_PROCESSING'
+  | 'PROVIDER_REQUEST_FAILED'
+  | 'RECONCILIATION_REQUIRED'
   | 'PENDING'
   | 'PROCESSING'
   | 'PARTIALLY_PAID'
@@ -49,6 +53,24 @@ export type PaymentStatus =
   | 'PARTIALLY_REFUNDED'
   | 'REFUNDED'
   | 'DISPUTED';
+
+export type BillingObligationType =
+  | 'initial_payment'
+  | 'deposit'
+  | 'milestone'
+  | 'remaining_balance'
+  | 'renewal'
+  | 'approved_invoice'
+  | 'approved_partial_payment';
+
+export type FinanceWorkflowMaturity =
+  | 'UI_ONLY'
+  | 'ENGINE_ONLY'
+  | 'API_IMPLEMENTED'
+  | 'DATABASE_CONNECTED'
+  | 'WORKFLOW_VERIFIED'
+  | 'LIVE_VERIFIED'
+  | 'BLOCKED';
 
 export type PaymentTermType =
   | 'FULL_PAYMENT'
@@ -114,7 +136,7 @@ export type PaymentAutomationEvent =
   | 'RECONCILIATION_REQUIRED'
   | 'SUBSCRIPTION_RENEWAL_DUE';
 
-export type PaymentEnvironmentMode = 'sandbox' | 'live';
+export type PaymentEnvironmentMode = 'mock' | 'sandbox' | 'live';
 
 export interface PaymentFeatureFlags {
   PAYMENT_ENABLED: boolean;
@@ -385,13 +407,17 @@ export const VALID_PROVIDER_IDS: ReadonlySet<PaymentProviderId> = new Set<Paymen
 
 /** Explicit Payment Intent State Machine (separated from order/fulfillment/activation/commission statuses). */
 export const VALID_PAYMENT_TRANSITIONS: Record<PaymentStatus, ReadonlySet<PaymentStatus>> = {
-  CREATED: new Set<PaymentStatus>(['PENDING', 'PROCESSING', 'CANCELLED', 'EXPIRED', 'FAILED']),
-  PENDING: new Set<PaymentStatus>(['PROCESSING', 'PARTIALLY_PAID', 'PAID', 'FAILED', 'EXPIRED', 'CANCELLED']),
-  PROCESSING: new Set<PaymentStatus>(['PARTIALLY_PAID', 'PAID', 'FAILED', 'EXPIRED', 'DISPUTED']),
+  CREATED: new Set<PaymentStatus>(['PROVIDER_REQUEST_PENDING', 'PENDING', 'PROCESSING', 'CANCELLED', 'EXPIRED', 'FAILED']),
+  PROVIDER_REQUEST_PENDING: new Set<PaymentStatus>(['PROVIDER_REQUEST_PROCESSING', 'CANCELLED', 'EXPIRED', 'FAILED']),
+  PROVIDER_REQUEST_PROCESSING: new Set<PaymentStatus>(['PENDING', 'PROVIDER_REQUEST_FAILED', 'RECONCILIATION_REQUIRED', 'FAILED']),
+  PROVIDER_REQUEST_FAILED: new Set<PaymentStatus>(['PROVIDER_REQUEST_PENDING', 'RECONCILIATION_REQUIRED', 'FAILED', 'CANCELLED']),
+  RECONCILIATION_REQUIRED: new Set<PaymentStatus>(['PENDING', 'PARTIALLY_PAID', 'PAID', 'FAILED', 'CANCELLED']),
+  PENDING: new Set<PaymentStatus>(['PROCESSING', 'PARTIALLY_PAID', 'PAID', 'FAILED', 'EXPIRED', 'CANCELLED', 'RECONCILIATION_REQUIRED']),
+  PROCESSING: new Set<PaymentStatus>(['PARTIALLY_PAID', 'PAID', 'FAILED', 'EXPIRED', 'DISPUTED', 'RECONCILIATION_REQUIRED']),
   PARTIALLY_PAID: new Set<PaymentStatus>(['PARTIALLY_PAID', 'PAID', 'REFUND_PENDING', 'PARTIALLY_REFUNDED', 'REFUNDED', 'DISPUTED']),
   PAID: new Set<PaymentStatus>(['REFUND_PENDING', 'PARTIALLY_REFUNDED', 'REFUNDED', 'DISPUTED']),
-  FAILED: new Set<PaymentStatus>(['PENDING', 'CANCELLED']),
-  EXPIRED: new Set<PaymentStatus>(['PARTIALLY_PAID', 'PAID']), // late verified payment support
+  FAILED: new Set<PaymentStatus>(['PROVIDER_REQUEST_PENDING', 'PENDING', 'CANCELLED']),
+  EXPIRED: new Set<PaymentStatus>(['PARTIALLY_PAID', 'PAID', 'RECONCILIATION_REQUIRED']), // late verified payment support
   CANCELLED: new Set<PaymentStatus>([]),
   REFUND_PENDING: new Set<PaymentStatus>(['PARTIALLY_REFUNDED', 'REFUNDED', 'PAID', 'FAILED']),
   PARTIALLY_REFUNDED: new Set<PaymentStatus>(['REFUND_PENDING', 'REFUNDED', 'DISPUTED']),
@@ -741,22 +767,28 @@ export const PAYMENT_I18N: Record<
   },
 };
 
-export const ADMIN_FINANCE_NAV_ITEMS: readonly { id: string; code: string; label: string }[] = Object.freeze([
-  { id: 'overview', code: '01', label: 'Finance Overview' },
-  { id: 'transactions', code: '02', label: 'Payment Transactions' },
-  { id: 'intents', code: '03', label: 'Payment Intents' },
-  { id: 'providers', code: '04', label: 'Payment Providers' },
-  { id: 'merchants', code: '05', label: 'Merchant Accounts' },
-  { id: 'bank_accounts', code: '06', label: 'Bank Accounts' },
-  { id: 'documents', code: '07', label: 'Billing Documents' },
-  { id: 'receivables', code: '08', label: 'Accounts Receivable' },
-  { id: 'credit', code: '09', label: 'Credit Management' },
-  { id: 'allocations', code: '10', label: 'Payment Allocations' },
-  { id: 'reconciliation', code: '11', label: 'Reconciliation' },
-  { id: 'refunds', code: '12', label: 'Refund Management' },
-  { id: 'commissions', code: '13', label: 'Partner Commissions' },
-  { id: 'payables', code: '14', label: 'Supplier Payables' },
-  { id: 'reports', code: '15', label: 'Financial Reports' },
-  { id: 'audit', code: '16', label: 'Payment Audit Logs' },
-  { id: 'settings', code: '17', label: 'Finance Settings' },
+export const ADMIN_FINANCE_NAV_ITEMS: readonly {
+  id: string;
+  code: string;
+  label: string;
+  maturity: FinanceWorkflowMaturity;
+  note: string;
+}[] = Object.freeze([
+  { id: 'overview', code: '01', label: 'Finance Overview', maturity: 'API_IMPLEMENTED', note: 'Currency-separated server aggregations (no fixed-200 cap).' },
+  { id: 'transactions', code: '02', label: 'Payment Transactions', maturity: 'API_IMPLEMENTED', note: 'Verified ledger transactions with pagination & org scoping.' },
+  { id: 'intents', code: '03', label: 'Payment Intents', maturity: 'API_IMPLEMENTED', note: 'Includes providerOrderCode mapping & recovery states.' },
+  { id: 'providers', code: '04', label: 'Payment Providers', maturity: 'API_IMPLEMENTED', note: 'Safe status descriptors; payOS mock/live strictly isolated.' },
+  { id: 'merchants', code: '05', label: 'Merchant Accounts', maturity: 'DATABASE_CONNECTED', note: 'Draft rules & server-controlled merchant account records.' },
+  { id: 'bank_accounts', code: '06', label: 'Bank Accounts', maturity: 'API_IMPLEMENTED', note: 'Admin approval workflow before QR/bank instructions show.' },
+  { id: 'documents', code: '07', label: 'Billing Documents', maturity: 'API_IMPLEMENTED', note: 'Canonical billing obligations (non-tax-invoice until certified).' },
+  { id: 'receivables', code: '08', label: 'Accounts Receivable', maturity: 'ENGINE_ONLY', note: 'Aging buckets engine ready; live DB verification pending.' },
+  { id: 'credit', code: '09', label: 'Credit Management', maturity: 'ENGINE_ONLY', note: 'Credit limit policy validator implemented; live approval pending.' },
+  { id: 'allocations', code: '10', label: 'Payment Allocations', maturity: 'API_IMPLEMENTED', note: 'Atomic allocation & overpayment exception tracking.' },
+  { id: 'reconciliation', code: '11', label: 'Reconciliation', maturity: 'API_IMPLEMENTED', note: 'Persistent batch import, duplicate check, maker-checker approval.' },
+  { id: 'refunds', code: '12', label: 'Refund Management', maturity: 'API_IMPLEMENTED', note: 'Request creation, verified evidence record, maker-checker reversal.' },
+  { id: 'commissions', code: '13', label: 'Partner Commissions', maturity: 'ENGINE_ONLY', note: 'Accrual/reversal engine implemented; real payout locked false.' },
+  { id: 'payables', code: '14', label: 'Supplier Payables', maturity: 'ENGINE_ONLY', note: 'INTERNAL_LEDGER_ONLY calculation; auto settlement locked false.' },
+  { id: 'reports', code: '15', label: 'Financial Reports', maturity: 'API_IMPLEMENTED', note: 'Excludes mock, sandbox & pilot records from commercial KPIs.' },
+  { id: 'audit', code: '16', label: 'Payment Audit Logs', maturity: 'API_IMPLEMENTED', note: 'Immutable append-only financialAuditLogs inspection.' },
+  { id: 'settings', code: '17', label: 'Finance Settings', maturity: 'API_IMPLEMENTED', note: 'Feature flags & 10-step Owner Payment Setup Wizard.' },
 ]);

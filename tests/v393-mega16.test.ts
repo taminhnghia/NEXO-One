@@ -218,7 +218,7 @@ describe('Mega 16 (V3.9.3) — T51 to T60 Behavioral Acceptance Suite', () => {
     expect(fs.existsSync(path.resolve(process.cwd(), 'public/assets/aistudio'))).toBe(false);
   });
 
-  it('reports honest CONFIGURED_NOT_VERIFIED / writeVerified: false and V3.9.5 on /api/health', async () => {
+  it('reports honest CONFIGURED_NOT_VERIFIED / writeVerified: false and V3.9.6 on /api/health', async () => {
     let body: Record<string, unknown> = {};
     const req = { method: 'GET', query: {} } as Parameters<typeof healthHandler>[0];
     const res = {
@@ -230,8 +230,8 @@ describe('Mega 16 (V3.9.3) — T51 to T60 Behavioral Acceptance Suite', () => {
       },
     } as unknown as Parameters<typeof healthHandler>[1];
     await healthHandler(req, res);
-    expect(body.version).toBe('V3.9.5');
-    expect(CLIENT_ENV.version).toBe('V3.9.5');
+    expect(body.version).toBe('V3.9.6');
+    expect(CLIENT_ENV.version).toBe('V3.9.6');
     const meta = body.databaseMeta as Record<string, unknown>;
     expect(meta.writeVerified).toBe(false);
     expect(body.databaseState).not.toBe('CONNECTED');

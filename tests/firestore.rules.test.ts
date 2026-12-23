@@ -552,5 +552,26 @@ describe.skipIf(!HAS_EMULATOR)(
       );
       await assertFails(deleteDoc(doc(superAdmin, 'financialAuditLogs/fa-1')));
     });
+
+    it('11. V3.9.6 payment integrity collections (providerOrderCodes, refundEvidence, bankStatementTransactions, ecosystemConsents) deny client writes', async () => {
+      const guest = getDb(testEnv.unauthenticatedContext());
+      const alice = getDb(
+        testEnv.authenticatedContext('alice', { email: 'alice@example.com', email_verified: true })
+      );
+      const superAdmin = getDb(
+        testEnv.authenticatedContext('super', { email: SUPER_ADMIN_EMAIL, email_verified: true })
+      );
+
+      await assertFails(getDoc(doc(guest, 'providerOrderCodes/PAYOS_live_123')));
+      await assertFails(getDoc(doc(alice, 'providerOrderCodes/PAYOS_live_123')));
+      await assertFails(getDoc(doc(superAdmin, 'providerOrderCodes/PAYOS_live_123')));
+      await assertFails(setDoc(doc(superAdmin, 'providerOrderCodes/PAYOS_live_123'), { paymentIntentId: 'pi-1' }));
+
+      await assertFails(setDoc(doc(alice, 'refundEvidence/ev-1'), { bankReference: 'FAKE' }));
+      await assertFails(setDoc(doc(superAdmin, 'refundEvidence/ev-1'), { bankReference: 'MANUAL' }));
+      await assertFails(setDoc(doc(alice, 'bankStatementTransactions/tx-1'), { amount: 1000 }));
+      await assertFails(setDoc(doc(superAdmin, 'ecosystemConsents/bizbox_org-a'), { status: 'ACTIVE' }));
+      await assertFails(setDoc(doc(alice, 'financeSummaries/vnd'), { verifiedCashCollected: 999999 }));
+    });
   }
 );

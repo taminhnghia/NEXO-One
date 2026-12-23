@@ -309,8 +309,8 @@ describe('Mega 15 §06 & §16 — Honest DB Probe Classification & Pilot Isolati
     expect(agg.excludedPilotOrInvalidCount).toBe(3);
   });
 
-  it('maintains V3.9.5 policy locks, noindex/nofollow, and Vercel /api/ <= 12', () => {
-    expect(CLIENT_ENV.version).toBe('V3.9.5');
+  it('maintains V3.9.6 policy locks, noindex/nofollow, and Vercel /api/ <= 12', () => {
+    expect(CLIENT_ENV.version).toBe('V3.9.6');
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
     expect(html).toContain('noindex, nofollow');
     const apiDir = path.resolve(process.cwd(), 'api');

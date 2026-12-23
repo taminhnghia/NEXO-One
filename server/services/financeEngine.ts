@@ -1,6 +1,9 @@
+import crypto from 'node:crypto';
 import {
   isValidMinorUnitAmount,
+  type BillingObligationType,
   type JournalEntryType,
+  type PaymentEnvironmentMode,
   type PaymentProviderId,
   type PaymentStatus,
   type ReconciliationStatus,
@@ -8,7 +11,7 @@ import {
 } from '../../src/data/paymentCore.js';
 
 /**
- * Pure Operational Finance & Accounting Engines (V3.9.5 Mega Prompt 18)
+ * Pure Operational Finance & Accounting Engines (V3.9.6 Mega Prompt 19)
  *
  * Strictly integer minor-unit arithmetic (VND = integer VND).
  * Never mixes currencies without an approved conversion policy.
@@ -653,6 +656,7 @@ export function computeMarketplacePayable(params: {
 }
 
 export interface FinanceKpiRecord {
+  orderId?: string;
   currency: string;
   grossOrderValue?: number;
   billedAmount?: number;
@@ -666,6 +670,7 @@ export interface FinanceKpiRecord {
   recurringBilled?: number;
   paymentStatus?: PaymentStatus;
   providerId?: PaymentProviderId;
+  environment?: PaymentEnvironmentMode;
   isPilot?: boolean;
   reconciled?: boolean;
 }
@@ -686,14 +691,17 @@ export function aggregateFinanceKpisByCurrency(records: readonly FinanceKpiRecor
       commissionAccrual: number;
       supplierPayables: number;
       recurringBilledAmount: number;
+      reconciledCount: number;
       paymentSuccessRate: number | null;
       paymentFailureRate: number | null;
       reconciliationCompletionRate: number | null;
       excludedPilotCount: number;
+      excludedTestEnvCount: number;
+      uniqueOrderCount: number;
     }
   > = {};
 
-  const counters: Record<string, { paid: number; failed: number; total: number; reconciled: number }> = {};
+  const counters: Record<string, { paid: number; failed: number; total: number; reconciled: number; seenOrders: Set<string> }> = {};
 
   for (const r of records) {
     const cur = (r.currency || '').trim().toUpperCase();
@@ -712,20 +720,37 @@ export function aggregateFinanceKpisByCurrency(records: readonly FinanceKpiRecor
         commissionAccrual: 0,
         supplierPayables: 0,
         recurringBilledAmount: 0,
+        reconciledCount: 0,
         paymentSuccessRate: null,
         paymentFailureRate: null,
         reconciliationCompletionRate: null,
         excludedPilotCount: 0,
+        excludedTestEnvCount: 0,
+        uniqueOrderCount: 0,
       };
-      counters[cur] = { paid: 0, failed: 0, total: 0, reconciled: 0 };
+      counters[cur] = { paid: 0, failed: 0, total: 0, reconciled: 0, seenOrders: new Set<string>() };
     }
     if (r.isPilot) {
       buckets[cur].excludedPilotCount += 1;
       continue;
     }
+    if (r.environment === 'mock' || r.environment === 'sandbox') {
+      buckets[cur].excludedTestEnvCount += 1;
+      continue;
+    }
     const b = buckets[cur];
     const c = counters[cur];
-    b.grossOrderValue += Math.max(0, r.grossOrderValue ?? 0);
+
+    // Prevent double-counting order value when an order has multiple payment intents (retries/installments)
+    if (r.orderId) {
+      if (!c.seenOrders.has(r.orderId)) {
+        c.seenOrders.add(r.orderId);
+        b.grossOrderValue += Math.max(0, r.grossOrderValue ?? 0);
+      }
+    } else {
+      b.grossOrderValue += Math.max(0, r.grossOrderValue ?? 0);
+    }
+
     b.totalBilled += Math.max(0, r.billedAmount ?? 0);
     b.verifiedCashCollected += Math.max(0, r.verifiedCashCollected ?? 0);
     b.outstandingReceivables += Math.max(0, r.outstandingReceivable ?? 0);
@@ -739,16 +764,20 @@ export function aggregateFinanceKpisByCurrency(records: readonly FinanceKpiRecor
       c.total += 1;
       if (r.paymentStatus === 'PAID' || r.paymentStatus === 'PARTIALLY_PAID') c.paid += 1;
       if (r.paymentStatus === 'FAILED' || r.paymentStatus === 'EXPIRED') c.failed += 1;
-      if (r.reconciled) c.reconciled += 1;
+      if (r.reconciled === true) {
+        c.reconciled += 1;
+        b.reconciledCount += 1;
+      }
     }
   }
 
   for (const [cur, b] of Object.entries(buckets)) {
     b.netCollectedCash = Math.max(0, b.verifiedCashCollected - b.refundAmount);
     const c = counters[cur];
+    b.uniqueOrderCount = c.seenOrders.size;
     b.paymentSuccessRate = c.total > 0 ? Number(((c.paid / c.total) * 100).toFixed(2)) : null;
     b.paymentFailureRate = c.total > 0 ? Number(((c.failed / c.total) * 100).toFixed(2)) : null;
-    b.reconciliationCompletionRate = c.total > 0 ? Number(((c.reconciled / c.total) * 100).toFixed(2)) : null;
+    b.reconciliationCompletionRate = c.paid > 0 ? Number(((c.reconciled / c.paid) * 100).toFixed(2)) : null;
   }
 
   return {
@@ -773,4 +802,346 @@ export function canActivateServiceFromPayment(params: {
     params.orderConfirmed === true &&
     params.fulfillmentApproved === true
   );
+}
+
+// =====================================================================
+// V3.9.6 MEGA PROMPT 19 — PAYMENT INTEGRITY PURE ENGINES
+// =====================================================================
+
+export interface CanonicalBillingObligationInput {
+  orderId: string;
+  orderStatus?: string;
+  currency: string;
+  obligationType: BillingObligationType;
+  invoiceId?: string | null;
+  invoiceStatus?: string | null;
+  invoiceAmountRemaining?: number | null;
+  milestoneId?: string | null;
+  milestoneApproved?: boolean;
+  milestoneAmountRemaining?: number | null;
+  pricingSnapshotApproved?: boolean;
+  approvedOrderTotal?: number | null;
+  depositAmount?: number | null;
+  verifiedPaidAmount?: number;
+  activePendingAmount?: number;
+  partialPaymentApproved?: boolean;
+  approvedPartialAmount?: number | null;
+  renewalDue?: boolean;
+  renewalAmount?: number | null;
+}
+
+export interface CanonicalBillingObligationResult {
+  valid: boolean;
+  obligationId: string;
+  obligationType: BillingObligationType;
+  payableAmount: number;
+  currency: string;
+  source: 'invoice' | 'milestone' | 'order_approved_total' | 'deposit' | 'renewal' | 'partial_approved';
+  reason?: string;
+}
+
+/**
+ * Canonical Billing Obligation Resolver (V3.9.6 P0):
+ * Computes payable amount STRICTLY from server-approved commercial records.
+ * Rejects unapproved pricing snapshots, draft invoices, zero/negative balances,
+ * unapproved partial payments, and amounts already covered by pending intents.
+ */
+export function resolveCanonicalBillingObligation(
+  input: CanonicalBillingObligationInput
+): CanonicalBillingObligationResult {
+  const cur = (input.currency || '').trim().toUpperCase();
+  const baseFail = (reason: string): CanonicalBillingObligationResult => ({
+    valid: false,
+    obligationId: '',
+    obligationType: input.obligationType,
+    payableAmount: 0,
+    currency: cur,
+    source: 'order_approved_total',
+    reason,
+  });
+
+  if (!input.orderId.trim()) return baseFail('Thiếu mã đơn hàng.');
+  if (!cur) return baseFail('Thiếu mã tiền tệ chuẩn.');
+  const blockedStatuses = ['CANCELLED', 'VOID', 'DRAFT', 'REJECTED'];
+  if (input.orderStatus && blockedStatuses.includes(input.orderStatus.toUpperCase())) {
+    return baseFail(`Đơn hàng ở trạng thái ${input.orderStatus} không thể tạo nghĩa vụ thanh toán.`);
+  }
+
+  const paid = Math.max(0, Math.round(input.verifiedPaidAmount ?? 0));
+  const pending = Math.max(0, Math.round(input.activePendingAmount ?? 0));
+
+  if (input.obligationType === 'approved_invoice') {
+    if (!input.invoiceId) return baseFail('Thiếu invoiceId cho nghĩa vụ thanh toán hóa đơn.');
+    if ((input.invoiceStatus || '').toUpperCase() !== 'ISSUED' && (input.invoiceStatus || '').toUpperCase() !== 'PARTIALLY_PAID') {
+      return baseFail('Hóa đơn chưa ở trạng thái được phát hành (ISSUED / PARTIALLY_PAID).');
+    }
+    const rem = Math.round(input.invoiceAmountRemaining ?? 0) - pending;
+    if (!isValidMinorUnitAmount(rem, cur, false)) {
+      return baseFail('Hóa đơn không còn số dư hợp lệ để thanh toán.');
+    }
+    return {
+      valid: true,
+      obligationId: `obl_inv_${input.invoiceId}`,
+      obligationType: 'approved_invoice',
+      payableAmount: rem,
+      currency: cur,
+      source: 'invoice',
+    };
+  }
+
+  if (input.obligationType === 'milestone') {
+    if (!input.milestoneId || !input.milestoneApproved) {
+      return baseFail('Mốc thanh toán (milestone) chưa được phê duyệt.');
+    }
+    const rem = Math.round(input.milestoneAmountRemaining ?? 0) - pending;
+    if (!isValidMinorUnitAmount(rem, cur, false)) {
+      return baseFail('Mốc thanh toán không còn số dư hợp lệ.');
+    }
+    return {
+      valid: true,
+      obligationId: `obl_ms_${input.milestoneId}`,
+      obligationType: 'milestone',
+      payableAmount: rem,
+      currency: cur,
+      source: 'milestone',
+    };
+  }
+
+  if (input.obligationType === 'renewal') {
+    if (!input.renewalDue) return baseFail('Gói đăng ký chưa đến kỳ gia hạn được duyệt.');
+    const amt = Math.round(input.renewalAmount ?? 0) - pending;
+    if (!isValidMinorUnitAmount(amt, cur, false)) {
+      return baseFail('Số tiền gia hạn không hợp lệ.');
+    }
+    return {
+      valid: true,
+      obligationId: `obl_ren_${input.orderId}`,
+      obligationType: 'renewal',
+      payableAmount: amt,
+      currency: cur,
+      source: 'renewal',
+    };
+  }
+
+  if (!input.pricingSnapshotApproved) {
+    return baseFail('Đơn hàng chưa có bản chụp giá (pricing snapshot) được phê duyệt chính thức.');
+  }
+
+  const approvedTotal = Math.round(input.approvedOrderTotal ?? 0);
+  if (!isValidMinorUnitAmount(approvedTotal, cur, false)) {
+    return baseFail('Tổng giá trị đơn hàng đã duyệt không hợp lệ.');
+  }
+
+  const orderRemaining = Math.max(0, approvedTotal - paid - pending);
+
+  if (input.obligationType === 'deposit') {
+    const dep = Math.round(input.depositAmount ?? 0);
+    if (!isValidMinorUnitAmount(dep, cur, false) || dep > orderRemaining) {
+      return baseFail('Khoản đặt cọc không hợp lệ hoặc vượt quá số dư còn lại.');
+    }
+    return {
+      valid: true,
+      obligationId: `obl_dep_${input.orderId}`,
+      obligationType: 'deposit',
+      payableAmount: dep,
+      currency: cur,
+      source: 'deposit',
+    };
+  }
+
+  if (input.obligationType === 'approved_partial_payment') {
+    if (!input.partialPaymentApproved) {
+      return baseFail('Thanh toán một phần chưa được bộ phận tài chính phê duyệt.');
+    }
+    const part = Math.round(input.approvedPartialAmount ?? 0);
+    if (!isValidMinorUnitAmount(part, cur, false) || part > orderRemaining) {
+      return baseFail('Số tiền thanh toán một phần vượt quá số dư còn lại hoặc không hợp lệ.');
+    }
+    return {
+      valid: true,
+      obligationId: `obl_part_${input.orderId}_${part}`,
+      obligationType: 'approved_partial_payment',
+      payableAmount: part,
+      currency: cur,
+      source: 'partial_approved',
+    };
+  }
+
+  // initial_payment or remaining_balance
+  if (!isValidMinorUnitAmount(orderRemaining, cur, false)) {
+    return baseFail('Đơn hàng đã được thanh toán đủ hoặc đang có yêu cầu thanh toán chờ xử lý.');
+  }
+
+  return {
+    valid: true,
+    obligationId: `obl_${input.obligationType}_${input.orderId}`,
+    obligationType: input.obligationType,
+    payableAmount: orderRemaining,
+    currency: cur,
+    source: 'order_approved_total',
+  };
+}
+
+export interface ScopedIdempotencyParams {
+  environment: PaymentEnvironmentMode;
+  providerId: PaymentProviderId;
+  merchantAccountId: string;
+  organizationId: string | null;
+  customerId: string;
+  orderId: string;
+  obligationId: string;
+  operationType: string;
+  idempotencyKey: string;
+  amount: number;
+  currency: string;
+}
+
+/**
+ * Computes a deterministic request payload fingerprint so reusing an idempotencyKey
+ * with different business parameters fails loudly with 409 IDEMPOTENCY_PAYLOAD_MISMATCH.
+ */
+export function buildScopedIdempotencyFingerprint(params: ScopedIdempotencyParams): string {
+  const canonical = JSON.stringify({
+    env: params.environment,
+    provider: params.providerId,
+    merchant: params.merchantAccountId,
+    org: params.organizationId || 'personal',
+    customer: params.customerId,
+    order: params.orderId,
+    obligation: params.obligationId,
+    op: params.operationType,
+    amount: params.amount,
+    currency: params.currency.toUpperCase(),
+  });
+  return crypto.createHash('sha256').update(canonical, 'utf8').digest('hex');
+}
+
+export function computeScopedIdempotencyKey(params: {
+  environment: PaymentEnvironmentMode;
+  providerId: PaymentProviderId;
+  merchantAccountId: string;
+  organizationId: string | null;
+  customerId: string;
+  operationType: string;
+  idempotencyKey: string;
+}): string {
+  const raw = [
+    params.environment,
+    params.providerId,
+    params.merchantAccountId,
+    params.organizationId || 'personal',
+    params.customerId,
+    params.operationType,
+    params.idempotencyKey.trim(),
+  ].join('::');
+  return `pidem_${crypto.createHash('sha256').update(raw, 'utf8').digest('hex')}`;
+}
+
+export interface ProviderCreationLeaseState {
+  paymentStatus: PaymentStatus;
+  attemptCount: number;
+  maxAttempts: number;
+  leaseOwner?: string | null;
+  leaseExpiresAtMs?: number | null;
+  lastErrorUncertain?: boolean;
+  nowMs?: number;
+}
+
+export function evaluateProviderCreationLease(state: ProviderCreationLeaseState): {
+  action: 'PROCEED_CREATE' | 'QUERY_FIRST' | 'WAIT_LEASE' | 'TERMINAL_MAX_RETRIES' | 'ALREADY_CREATED';
+  reason: string;
+} {
+  const now = state.nowMs ?? Date.now();
+  if (
+    state.paymentStatus === 'PENDING' ||
+    state.paymentStatus === 'PAID' ||
+    state.paymentStatus === 'PARTIALLY_PAID'
+  ) {
+    return { action: 'ALREADY_CREATED', reason: 'Liên kết thanh toán đã được tạo hoặc thanh toán.' };
+  }
+  if (state.leaseOwner && state.leaseExpiresAtMs && state.leaseExpiresAtMs > now) {
+    return { action: 'WAIT_LEASE', reason: 'Một tiến trình khác đang giữ khóa xử lý tạo liên kết.' };
+  }
+  if (state.lastErrorUncertain || state.paymentStatus === 'RECONCILIATION_REQUIRED') {
+    return { action: 'QUERY_FIRST', reason: 'Lần gọi trước không chắc chắn kết quả; bắt buộc truy vấn nhà cung cấp trước khi thử lại.' };
+  }
+  if (state.attemptCount >= state.maxAttempts) {
+    return { action: 'TERMINAL_MAX_RETRIES', reason: 'Đã vượt quá số lần thử tạo liên kết cho phép; cần kiểm tra thủ công.' };
+  }
+  return { action: 'PROCEED_CREATE', reason: 'Hợp lệ để nhận lease và gọi nhà cung cấp.' };
+}
+
+/**
+ * Real HMAC-SHA256 verification for ecosystem payment requests (BizBox / partner apps).
+ * Enforces timestamp skew, non-empty secret, canonical envelope, and timingSafeEqual.
+ */
+export function verifyEcosystemHmacEnvelope(params: {
+  appId: string;
+  organizationId: string;
+  correlationId: string;
+  idempotencyKey: string;
+  timestampIso: string;
+  rawPayload: string;
+  signature: string;
+  sharedSecret: string;
+  maxSkewSeconds?: number;
+  nowMs?: number;
+}): { valid: boolean; code: string; reason?: string } {
+  const secret = (params.sharedSecret || '').trim();
+  if (!secret) {
+    return { valid: false, code: 'ECOSYSTEM_SECRET_NOT_CONFIGURED', reason: 'Ecosystem HMAC secret is not configured.' };
+  }
+  if (!params.appId || !params.organizationId || !params.correlationId || !params.idempotencyKey || !params.timestampIso) {
+    return { valid: false, code: 'INVALID_ENVELOPE', reason: 'Missing required ecosystem authentication headers.' };
+  }
+  const tsMs = Date.parse(params.timestampIso);
+  if (Number.isNaN(tsMs)) {
+    return { valid: false, code: 'INVALID_TIMESTAMP', reason: 'Invalid ecosystem timestamp header.' };
+  }
+  const maxSkewMs = (params.maxSkewSeconds ?? 300) * 1000;
+  const nowMs = params.nowMs ?? Date.now();
+  if (Math.abs(nowMs - tsMs) > maxSkewMs) {
+    return { valid: false, code: 'TIMESTAMP_OUT_OF_RANGE', reason: 'Ecosystem request timestamp exceeded replay window.' };
+  }
+  const sig = (params.signature || '').trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(sig)) {
+    return { valid: false, code: 'INVALID_SIGNATURE', reason: 'Malformed ecosystem HMAC-SHA256 signature.' };
+  }
+  const canonical = `${params.appId}.${params.organizationId}.${params.correlationId}.${params.idempotencyKey}.${params.timestampIso}.${params.rawPayload}`;
+  const expected = crypto.createHmac('sha256', secret).update(canonical, 'utf8').digest('hex').toLowerCase();
+  const a = Buffer.from(sig, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return { valid: false, code: 'INVALID_SIGNATURE', reason: 'Ecosystem HMAC signature mismatch.' };
+  }
+  return { valid: true, code: 'OK' };
+}
+
+/**
+ * Generates an append-only reversal journal entry for confirmed refunds.
+ */
+export function buildReversalJournalEntry(params: {
+  journalId: string;
+  originalReferenceId: string;
+  organizationId: string | null;
+  amount: number;
+  currency: string;
+  isPilot?: boolean;
+  createdBy: string;
+  reason: string;
+}): JournalEntryRecord {
+  return buildBalancedJournalEntry({
+    journalId: params.journalId,
+    entryType: 'REFUND_CONFIRMED',
+    organizationId: params.organizationId,
+    referenceId: params.originalReferenceId,
+    currency: params.currency,
+    description: `Refund reversal: ${params.reason}`,
+    isPilot: params.isPilot,
+    createdBy: params.createdBy,
+    lines: [
+      { accountCode: '1310', accountName: 'Accounts Receivable / Refund Clearing', debit: params.amount, credit: 0, currency: params.currency },
+      { accountCode: '1121', accountName: 'Cash / Provider Clearing', debit: 0, credit: params.amount, currency: params.currency },
+    ],
+  });
 }

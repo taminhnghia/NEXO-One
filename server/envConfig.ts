@@ -182,14 +182,24 @@ export function getServerFeatureFlags(): FeatureFlagStateMap {
     flags[key] = status;
   };
 
+  const payFlags = getServerPaymentFeatureFlags();
   overrideFlag('auth_facebook', ints.facebookOauthConfigured ? 'enabled' : 'not_configured');
   overrideFlag('ai_advisor_gemini', ints.geminiConfigured ? 'enabled' : 'not_configured');
-  overrideFlag('online_payment_vnpay', ints.vnpayConfigured ? 'enabled' : 'not_configured');
-  overrideFlag('online_payment_payos', ints.payosConfigured ? 'enabled' : 'not_configured');
+  overrideFlag(
+    'online_payment_vnpay',
+    ints.vnpayConfigured ? (payFlags.LIVE_PAYMENT_ENABLED || payFlags.PAYMENT_SANDBOX_ENABLED ? 'enabled' : 'disabled') : 'not_configured'
+  );
+  overrideFlag(
+    'online_payment_payos',
+    ints.payosConfigured ? (payFlags.LIVE_PAYMENT_ENABLED || payFlags.PAYMENT_SANDBOX_ENABLED ? 'enabled' : 'disabled') : 'not_configured'
+  );
   overrideFlag('tax_invoice_einvoice', ints.einvoiceConfigured ? 'enabled' : 'not_configured');
   overrideFlag('email_notifications_smtp', ints.emailProviderConfigured ? 'enabled' : 'not_configured');
   overrideFlag('domain_registrar_live', ints.registrarConfigured ? 'enabled' : 'not_configured');
-  overrideFlag('bank_transfer_manual', ints.companyBankConfigured ? 'enabled' : 'not_configured');
+  overrideFlag(
+    'bank_transfer_manual',
+    ints.companyBankConfigured ? (payFlags.PAYMENT_ENABLED ? 'enabled' : 'disabled') : 'not_configured'
+  );
   overrideFlag(
     'seo_public_indexing',
     mode === 'commercial' && env === 'production' ? 'enabled' : 'disabled'
@@ -207,7 +217,7 @@ export function getPublicRuntimeConfig() {
 
   return {
     appName: 'NEXO ONE',
-    version: 'V3.9.5',
+    version: 'V3.9.6',
     appEnv,
     businessMode,
     appUrl: getServerAppUrl(),

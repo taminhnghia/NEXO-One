@@ -749,5 +749,47 @@ service cloud.firestore {
       allow get, list: if isAdmin();
       allow create, update, delete: if false; // Immutable server audit trail
     }
+
+    // ---------------------------------------------------------
+    // 22. V3.9.6 PAYMENT INTEGRITY & RECOVERY COLLECTIONS (DRAFT)
+    // Strictly server-only; never writable directly by browser clients.
+    // ---------------------------------------------------------
+    match /providerOrderCodes/{mappingId} {
+      allow read, write: if false;
+    }
+
+    match /billingObligations/{obligationId} {
+      allow get: if isValidId(obligationId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().customerId == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    match /bankStatementTransactions/{txHash} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /refundEvidence/{evidenceId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /financeSummaries/{summaryId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /ecosystemApps/{appId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /ecosystemConsents/{consentId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
   }
 }

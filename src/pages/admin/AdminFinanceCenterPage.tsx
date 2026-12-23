@@ -8,11 +8,14 @@ import {
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
 import {
   ADMIN_FINANCE_NAV_ITEMS,
   ECOSYSTEM_PAYMENT_APPS,
   OWNER_PAYMENT_SETUP_STEPS_VI,
+  PAYMENT_PLATFORM_VERSION,
   PAYMENT_PROVIDER_DESCRIPTORS,
+  type FinanceWorkflowMaturity,
   type PaymentFeatureFlags,
   type ProviderCapabilities,
   type ProviderStatus,
@@ -35,9 +38,49 @@ interface SafeProviderItem {
 
 interface PaymentFlagsResponse {
   ok: boolean;
-  version: string;
-  flags: PaymentFeatureFlags;
-  providers: SafeProviderItem[];
+  data?: {
+    version: string;
+    flags: PaymentFeatureFlags;
+    providers: SafeProviderItem[];
+  };
+  version?: string;
+  flags?: PaymentFeatureFlags;
+  providers?: SafeProviderItem[];
+}
+
+interface IntentRow {
+  paymentIntentId: string;
+  merchantReference: string;
+  orderId: string;
+  providerId: string;
+  environment: string;
+  amount: number;
+  amountPaid: number;
+  currency: string;
+  paymentStatus: string;
+  reconciled: boolean;
+  createdAt: string;
+}
+
+interface TransactionRow {
+  transactionId: string;
+  paymentIntentId: string;
+  orderId: string;
+  providerId: string;
+  amount: number;
+  currency: string;
+  type: string;
+  status: string;
+  createdAt: string;
+}
+
+interface AuditRow {
+  auditId: string;
+  actorUid: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  createdAt: string;
 }
 
 function statusColor(status: ProviderStatus) {
@@ -55,14 +98,46 @@ function statusColor(status: ProviderStatus) {
   }
 }
 
+function maturityBadgeClass(maturity: FinanceWorkflowMaturity) {
+  switch (maturity) {
+    case 'LIVE_VERIFIED':
+    case 'WORKFLOW_VERIFIED':
+      return 'bg-emerald-50 text-[#16A34A] border-emerald-200';
+    case 'DATABASE_CONNECTED':
+    case 'API_IMPLEMENTED':
+      return 'bg-blue-50 text-[#155EEF] border-blue-200';
+    case 'ENGINE_ONLY':
+      return 'bg-amber-50 text-[#D97706] border-amber-200';
+    case 'BLOCKED':
+      return 'bg-red-50 text-[#DC2626] border-red-200';
+    default:
+      return 'bg-slate-100 text-[#475467] border-slate-200';
+  }
+}
+
 export const AdminFinanceCenterPage: React.FC = () => {
+  const { firebaseUser } = useAuth();
   const [activeTab, setActiveTab] = useState<string>('overview');
   const [loading, setLoading] = useState<boolean>(true);
   const [flags, setFlags] = useState<PaymentFeatureFlags | null>(null);
   const [providers, setProviders] = useState<SafeProviderItem[]>([]);
+  const [kpiSummary, setKpiSummary] = useState<Record<string, Record<string, number | null>> | null>(null);
+  const [intents, setIntents] = useState<IntentRow[]>([]);
+  const [transactions, setTransactions] = useState<TransactionRow[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditRow[]>([]);
   const [csvText, setCsvText] = useState('txId,txDate,amount,currency,reference\nTX001,2026-12-23,500000,VND,NXO-SAMPLE01');
   const [reconcileResult, setReconcileResult] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
+  const [tabNotice, setTabNotice] = useState<string | null>(null);
+
+  const getAuthHeaders = useCallback(async (): Promise<Record<string, string>> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (firebaseUser) {
+      const token = await firebaseUser.getIdToken();
+      headers.Authorization = `Bearer ${token}`;
+    }
+    return headers;
+  }, [firebaseUser]);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -71,39 +146,103 @@ export const AdminFinanceCenterPage: React.FC = () => {
       const res = await fetch('/api/ops?action=payment_flags', { cache: 'no-store' });
       if (res.ok) {
         const json = (await res.json()) as PaymentFlagsResponse;
-        setFlags(json.flags);
-        setProviders(json.providers || []);
+        const payload = json.data || json;
+        setFlags(payload.flags || null);
+        setProviders(payload.providers || []);
       } else {
         setApiError(`Không tải được trạng thái thanh toán (${res.status}).`);
+      }
+
+      if (firebaseUser) {
+        const headers = await getAuthHeaders();
+        const kpiRes = await fetch('/api/ops?action=payment_finance_kpis', { headers, cache: 'no-store' });
+        if (kpiRes.ok) {
+          const kj = await kpiRes.json();
+          setKpiSummary(kj?.data?.kpis?.byCurrency || null);
+        }
       }
     } catch {
       setApiError('Không thể kết nối tới /api/ops?action=payment_flags.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [firebaseUser, getAuthHeaders]);
+
+  const loadTabData = useCallback(
+    async (tab: string) => {
+      setTabNotice(null);
+      if (!firebaseUser) {
+        if (['intents', 'transactions', 'audit'].includes(tab)) {
+          setTabNotice('Vui lòng đăng nhập tài khoản Finance Admin để tải dữ liệu từ máy chủ.');
+        }
+        return;
+      }
+      const headers = await getAuthHeaders();
+      try {
+        if (tab === 'intents') {
+          const res = await fetch('/api/ops?action=payment_intents_list&limit=25', { headers, cache: 'no-store' });
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            setTabNotice(json?.message || json?.error || `Không tải được Payment Intents (${res.status}).`);
+            setIntents([]);
+            return;
+          }
+          setIntents(json?.data?.items || []);
+        } else if (tab === 'transactions') {
+          const res = await fetch('/api/ops?action=payment_transactions_list&limit=25', { headers, cache: 'no-store' });
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            setTabNotice(json?.message || json?.error || `Không tải được giao dịch (${res.status}).`);
+            setTransactions([]);
+            return;
+          }
+          setTransactions(json?.data?.items || []);
+        } else if (tab === 'audit') {
+          const res = await fetch('/api/ops?action=payment_audit_logs&limit=30', { headers, cache: 'no-store' });
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            setTabNotice(json?.message || json?.error || `Không tải được Financial Audit Logs (${res.status}).`);
+            setAuditLogs([]);
+            return;
+          }
+          setAuditLogs(json?.data?.items || []);
+        }
+      } catch {
+        setTabNotice('Lỗi kết nối khi tải dữ liệu từ máy chủ.');
+      }
+    },
+    [firebaseUser, getAuthHeaders]
+  );
 
   useEffect(() => {
     loadData().catch(() => {});
   }, [loadData]);
 
+  useEffect(() => {
+    if (['intents', 'transactions', 'audit'].includes(activeTab)) {
+      loadTabData(activeTab).catch(() => {});
+    }
+  }, [activeTab, loadTabData]);
+
   const handleCsvDryRun = async () => {
     setReconcileResult(null);
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch('/api/ops?action=payment_reconcile_csv', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ csvText }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setReconcileResult(
-          `Dry-run bị từ chối (${res.status}): ${json?.error?.message || 'Cần đăng nhập Finance Admin và cấu hình Admin DB.'}`
+          `Dry-run bị từ chối (${res.status}): ${json?.message || json?.error || 'Cần đăng nhập Finance Admin và cấu hình Admin DB.'}`
         );
         return;
       }
+      const d = json?.data || json;
       setReconcileResult(
-        `Dry-run OK: ${json.rowsParsed ?? 0} dòng, ${json.matchedCount ?? 0} khớp đề xuất, ${json.reviewRequiredCount ?? 0} cần rà soát thủ công.`
+        `Dry-run OK: ${d.rowsParsed ?? 0} dòng, ${d.matchedCount ?? 0} khớp đề xuất, ${d.reviewRequiredCount ?? 0} cần rà soát thủ công. (Unbounded duplicate check: ${d.unboundedDuplicateCheck ? 'ON' : 'OFF'})`
       );
     } catch {
       setReconcileResult('Không thể gọi API đối soát CSV.');
@@ -120,22 +259,28 @@ export const AdminFinanceCenterPage: React.FC = () => {
           missingEnvKeys: d.requiredEnvKeys,
         }));
 
+  const currentNavMeta = ADMIN_FINANCE_NAV_ITEMS.find((x) => x.id === activeTab);
+  const vndKpi = kpiSummary?.VND || null;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[#155EEF] inline-flex items-center gap-1.5">
-            <CreditCard className="w-4 h-4" /> Unified Payment, Finance & Reconciliation Center · V3.9.5
+            <CreditCard className="w-4 h-4" /> Unified Payment, Finance & Reconciliation Center · {PAYMENT_PLATFORM_VERSION}
           </p>
           <h1 className="text-2xl font-bold text-[#081B33] dark:text-white mt-1">
             Trung tâm Tài chính & Thanh toán (Admin)
           </h1>
           <p className="text-xs text-[#667085] mt-1">
-            Trạng thái: <strong>IMPLEMENTED - PAYMENT ACCEPTANCE PENDING</strong>. Mọi giao dịch live, hoàn tiền tự động, payout và quyết toán đều đang bị khóa.
+            Trạng thái: <strong>IMPLEMENTED - LIVE PAYMENT ACCEPTANCE PENDING</strong>. Mọi giao dịch live, hoàn tiền tự động, payout và quyết toán đều đang bị khóa.
           </p>
         </div>
         <button
-          onClick={loadData}
+          onClick={() => {
+            loadData().catch(() => {});
+            if (['intents', 'transactions', 'audit'].includes(activeTab)) loadTabData(activeTab).catch(() => {});
+          }}
           disabled={loading}
           className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#155EEF] hover:bg-[#2970FF] rounded-md disabled:opacity-60"
         >
@@ -147,7 +292,7 @@ export const AdminFinanceCenterPage: React.FC = () => {
       <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-[#92400E] flex items-start gap-2.5">
         <Lock className="w-4 h-4 shrink-0 mt-0.5" />
         <div>
-          <strong>Chế độ an toàn Pre-Commercial:</strong> Số liệu tài chính thực chỉ hiển thị khi server Firestore đã kết nối và xác thực quyền. Không có giao dịch giả lập hay số 0 sai lệch.
+          <strong>Chế độ an toàn Pre-Commercial:</strong> KPI thương mại tự động loại trừ dữ liệu <span className="font-mono">pilot</span>, <span className="font-mono">mock</span> và <span className="font-mono">sandbox</span>. Không hiển thị số 0 giả khi chưa có DB live.
         </div>
       </div>
 
@@ -155,23 +300,33 @@ export const AdminFinanceCenterPage: React.FC = () => {
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-[#DC2626]">{apiError}</div>
       )}
 
-      {/* 17-item Finance Navigation */}
+      {/* 17-item Finance Navigation with honest maturity labels */}
       <div className="flex flex-wrap gap-1.5 border-b border-[#E4E7EC] dark:border-slate-800 pb-3">
         {ADMIN_FINANCE_NAV_ITEMS.map((item) => (
           <button
             key={item.id}
             onClick={() => setActiveTab(item.id)}
-            className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
+            title={`${item.maturity}: ${item.note}`}
+            className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap inline-flex items-center gap-1.5 ${
               activeTab === item.id
                 ? 'bg-[#081B33] text-white'
                 : 'bg-[#F7F9FC] dark:bg-slate-800 text-[#475467] dark:text-slate-300 hover:bg-[#EFF4FF]'
             }`}
           >
-            <span className="font-mono opacity-70 mr-1">{item.code}</span>
+            <span className="font-mono opacity-70">{item.code}</span>
             {item.label}
           </button>
         ))}
       </div>
+
+      {currentNavMeta && (
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <span className={`px-2 py-0.5 rounded border font-mono font-semibold ${maturityBadgeClass(currentNavMeta.maturity)}`}>
+            {currentNavMeta.maturity}
+          </span>
+          <span className="text-[#667085]">{currentNavMeta.note}</span>
+        </div>
+      )}
 
       {/* Feature Flag Status Grid */}
       {(activeTab === 'overview' || activeTab === 'settings') && (
@@ -198,27 +353,27 @@ export const AdminFinanceCenterPage: React.FC = () => {
       {activeTab === 'overview' && (
         <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5 space-y-4">
           <h2 className="text-sm font-bold text-[#081B33] dark:text-white inline-flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#155EEF]" /> Tổng quan Tài chính (Tách biệt tiền tệ · Không giả số liệu)
+            <ShieldCheck className="w-4 h-4 text-[#155EEF]" /> Tổng quan Tài chính (Tách biệt tiền tệ · Không đếm trùng đơn hàng)
           </h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
             {[
-              'Gross Order Value',
-              'Total Billed',
-              'Verified Cash Collected',
-              'Outstanding Receivables',
-              'Overdue Receivables',
-              'Refund Amount',
-              'Net Collected Cash',
-              'Provider Fees',
-              'Commission Accrual',
-              'Supplier Payables',
-              'Recurring Billed',
-              'Reconciliation Rate',
-            ].map((kpi) => (
-              <div key={kpi} className="border border-[#E4E7EC] dark:border-slate-800 rounded-md p-3">
-                <p className="text-[#667085]">{kpi}</p>
-                <p className="font-mono font-semibold text-[#081B33] dark:text-white mt-1">UNAVAILABLE</p>
-                <p className="text-[10px] text-[#98A2B3] mt-0.5">Chưa có kết nối DB live đã xác thực</p>
+              ['Gross Order Value', vndKpi?.grossOrderValue],
+              ['Total Billed', vndKpi?.totalBilled],
+              ['Verified Cash Collected', vndKpi?.verifiedCashCollected],
+              ['Outstanding Receivables', vndKpi?.outstandingReceivables],
+              ['Overdue Receivables', vndKpi?.overdueReceivables],
+              ['Refund Amount', vndKpi?.refundAmount],
+              ['Net Collected Cash', vndKpi?.netCollectedCash],
+              ['Reconciled Count', vndKpi?.reconciledCount],
+            ].map(([label, val]) => (
+              <div key={String(label)} className="border border-[#E4E7EC] dark:border-slate-800 rounded-md p-3">
+                <p className="text-[#667085]">{String(label)}</p>
+                <p className="font-mono font-semibold text-[#081B33] dark:text-white mt-1">
+                  {typeof val === 'number' ? `${val.toLocaleString('vi-VN')} ${label === 'Reconciled Count' ? '' : 'VND'}` : 'UNAVAILABLE'}
+                </p>
+                <p className="text-[10px] text-[#98A2B3] mt-0.5">
+                  {vndKpi ? 'Dữ liệu live đã loại trừ pilot/mock/sandbox' : 'Chưa có kết nối DB live đã xác thực'}
+                </p>
               </div>
             ))}
           </div>
@@ -233,7 +388,7 @@ export const AdminFinanceCenterPage: React.FC = () => {
               Ma trận Cổng thanh toán & Năng lực thực tế (P0 / P1 / P2)
             </h2>
             <p className="text-[11px] text-[#667085] mt-0.5">
-              Không bao giờ đánh dấu LIVE_VERIFIED chỉ vì có biến môi trường. Không lộ merchant secret.
+              payOS không có sandbox domain riêng; môi trường mock/sandbox sử dụng MockPayOsAdapter cục bộ.
             </p>
           </div>
           <table className="w-full text-xs text-left min-w-[900px]">
@@ -273,14 +428,114 @@ export const AdminFinanceCenterPage: React.FC = () => {
         </section>
       )}
 
+      {/* Live API Tabs: Intents, Transactions, Audit Logs */}
+      {activeTab === 'intents' && (
+        <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4 space-y-3 overflow-x-auto">
+          <h2 className="text-sm font-bold text-[#081B33] dark:text-white">Payment Intents (DTO an toàn · Đã ẩn idempotencyKey)</h2>
+          {tabNotice && <p className="text-xs text-[#D97706]">{tabNotice}</p>}
+          {intents.length === 0 && !tabNotice ? (
+            <p className="text-xs text-[#667085]">Chưa có bản ghi PaymentIntent nào.</p>
+          ) : (
+            <table className="w-full text-xs text-left min-w-[760px]">
+              <thead className="bg-[#F7F9FC] dark:bg-slate-800 text-[#667085]">
+                <tr>
+                  <th className="p-2">Mã tham chiếu</th>
+                  <th className="p-2">Đơn hàng</th>
+                  <th className="p-2">Kênh / Env</th>
+                  <th className="p-2">Số tiền / Đã thu</th>
+                  <th className="p-2">Trạng thái</th>
+                  <th className="p-2">Đối soát</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
+                {intents.map((i) => (
+                  <tr key={i.paymentIntentId}>
+                    <td className="p-2 font-mono">{i.merchantReference}</td>
+                    <td className="p-2 font-mono">{i.orderId}</td>
+                    <td className="p-2 font-mono">{i.providerId} · {i.environment}</td>
+                    <td className="p-2 font-mono">{i.amount.toLocaleString('vi-VN')} / {i.amountPaid.toLocaleString('vi-VN')} {i.currency}</td>
+                    <td className="p-2 font-mono font-semibold">{i.paymentStatus}</td>
+                    <td className="p-2 font-mono">{i.reconciled ? 'RECONCILED' : 'PENDING'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+
+      {activeTab === 'transactions' && (
+        <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4 space-y-3 overflow-x-auto">
+          <h2 className="text-sm font-bold text-[#081B33] dark:text-white">Verified Payment Transactions</h2>
+          {tabNotice && <p className="text-xs text-[#D97706]">{tabNotice}</p>}
+          {transactions.length === 0 && !tabNotice ? (
+            <p className="text-xs text-[#667085]">Chưa có giao dịch đã xác minh nào.</p>
+          ) : (
+            <table className="w-full text-xs text-left min-w-[760px]">
+              <thead className="bg-[#F7F9FC] dark:bg-slate-800 text-[#667085]">
+                <tr>
+                  <th className="p-2">Tx ID</th>
+                  <th className="p-2">Intent</th>
+                  <th className="p-2">Loại</th>
+                  <th className="p-2">Số tiền</th>
+                  <th className="p-2">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
+                {transactions.map((t) => (
+                  <tr key={t.transactionId}>
+                    <td className="p-2 font-mono">{t.transactionId}</td>
+                    <td className="p-2 font-mono">{t.paymentIntentId}</td>
+                    <td className="p-2 font-mono">{t.type}</td>
+                    <td className="p-2 font-mono">{t.amount.toLocaleString('vi-VN')} {t.currency}</td>
+                    <td className="p-2 font-mono font-semibold">{t.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+
+      {activeTab === 'audit' && (
+        <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4 space-y-3 overflow-x-auto">
+          <h2 className="text-sm font-bold text-[#081B33] dark:text-white">Financial Audit Logs (Immutable · Redacted)</h2>
+          {tabNotice && <p className="text-xs text-[#D97706]">{tabNotice}</p>}
+          {auditLogs.length === 0 && !tabNotice ? (
+            <p className="text-xs text-[#667085]">Chưa có nhật ký kiểm toán tài chính nào.</p>
+          ) : (
+            <table className="w-full text-xs text-left min-w-[720px]">
+              <thead className="bg-[#F7F9FC] dark:bg-slate-800 text-[#667085]">
+                <tr>
+                  <th className="p-2">Thời gian</th>
+                  <th className="p-2">Hành động</th>
+                  <th className="p-2">Actor</th>
+                  <th className="p-2">Đối tượng</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
+                {auditLogs.map((a) => (
+                  <tr key={a.auditId}>
+                    <td className="p-2 font-mono text-[11px]">{new Date(a.createdAt).toLocaleString('vi-VN')}</td>
+                    <td className="p-2 font-mono font-semibold">{a.action}</td>
+                    <td className="p-2 font-mono">{a.actorUid}</td>
+                    <td className="p-2 font-mono">{a.entityType}:{a.entityId}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
+      )}
+
       {/* CSV Reconciliation Dry-Run Tool */}
       {activeTab === 'reconciliation' && (
         <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-5 space-y-3">
           <h2 className="text-sm font-bold text-[#081B33] dark:text-white inline-flex items-center gap-2">
-            <FileSpreadsheet className="w-4 h-4 text-[#155EEF]" /> Đối soát sao kê ngân hàng CSV (Dry-Run & Preview)
+            <FileSpreadsheet className="w-4 h-4 text-[#155EEF]" /> Đối soát sao kê ngân hàng CSV (Dry-Run & Unbounded Duplicate Check)
           </h2>
           <p className="text-xs text-[#667085]">
-            Cột bắt buộc: <span className="font-mono">txId,txDate,amount,currency,reference</span>. Không tự động phê duyệt các dòng khớp mơ hồ hoặc sai số tiền.
+            Cột bắt buộc: <span className="font-mono">txId,txDate,amount,currency,reference</span>. Phê duyệt lô đối soát bắt buộc maker-checker qua API server.
           </p>
           <textarea
             value={csvText}
@@ -307,10 +562,10 @@ export const AdminFinanceCenterPage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-4 space-y-2">
             <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
-              Hệ sinh thái sẵn sàng tích hợp Payment API v1
+              Hệ sinh thái sẵn sàng tích hợp Payment API v1 (HMAC-SHA256)
             </h2>
             <p className="text-[11px] text-[#667085]">
-              Chưa kích hoạt live sang các repo khác. Mọi yêu cầu phải có chữ ký, correlationId, idempotencyKey và xác nhận đồng ý hợp đồng.
+              Mọi yêu cầu từ BizBox hoặc ứng dụng hệ sinh thái bắt buộc có chữ ký HMAC-SHA256 hợp lệ, timestamp chống replay, idempotencyKey và ủy quyền tổ chức đã lưu trên máy chủ.
             </p>
             <div className="grid grid-cols-2 gap-2 text-xs pt-1">
               {ECOSYSTEM_PAYMENT_APPS.map((app) => (
@@ -341,15 +596,15 @@ export const AdminFinanceCenterPage: React.FC = () => {
         </div>
       )}
 
-      {/* Honest placeholder for DB-backed ledger tabs */}
-      {!['overview', 'providers', 'reconciliation', 'settings'].includes(activeTab) && (
+      {/* Honest state for other DB-backed ledger tabs */}
+      {!['overview', 'providers', 'intents', 'transactions', 'reconciliation', 'audit', 'settings'].includes(activeTab) && (
         <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg p-6 text-center space-y-2">
           <AlertTriangle className="w-6 h-6 text-[#D97706] mx-auto" />
           <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
-            Phân hệ: {ADMIN_FINANCE_NAV_ITEMS.find((x) => x.id === activeTab)?.label}
+            Phân hệ: {currentNavMeta?.label}
           </h2>
           <p className="text-xs text-[#667085] max-w-xl mx-auto">
-            Collection Firestore server-controlled và authorization đã được thiết lập (chặn mọi thao tác ghi từ trình khách, bắt buộc maker-checker cho hoàn tiền và điều chỉnh sổ cái). Chưa có bản ghi live vì Firebase Admin DB chưa được xác minh trong môi trường này.
+            {currentNavMeta?.note}
           </p>
           <p className="text-[11px] font-mono text-[#16A34A] inline-flex items-center gap-1">
             <CheckCircle2 className="w-3.5 h-3.5" /> Zero fake ledger rows displayed

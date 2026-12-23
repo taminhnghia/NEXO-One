@@ -1,19 +1,16 @@
-# FINANCIAL JOURNAL GUIDE — NEXO ONE V3.9.5
+# FINANCIAL JOURNAL GUIDE — V3.9.6
 
-The NEXO ONE financial subledger (`financialJournalEntries`) is strictly **append-only**, **single-currency per entry**, and **balanced (`totalDebit === totalCredit > 0`)**.
+All ledger postings in `financialJournalEntries` are **append-only**, **single-currency**, **integer minor-unit**, and **strictly balanced** (`totalDebit === totalCredit`).
 
-## Core Rules
-- Use integer minor units only (`VND`, `JPY` = 0 decimals; `USD`, `EUR` = 2 decimals).
-- Never mix currencies inside a single journal entry (`MIXED_CURRENCY_FORBIDDEN`).
-- Never delete or mutate posted entries — corrections use reversing/adjustment journal entries.
-- Pilot records carry `isPilot: true` and are excluded from commercial KPI aggregations.
+## Standard Entries
+- **Verified Payment (`PAYMENT_RECEIVED`)**:
+  - Debit `1121` — Cash / Provider Clearing
+  - Credit `1310` — Accounts Receivable
+- **Confirmed Refund Reversal (`REFUND_CONFIRMED`)**:
+  - Debit `1310` — Accounts Receivable / Refund Clearing
+  - Credit `1121` — Cash / Provider Clearing
 
-## Standard Entry Example (`PAYMENT_RECEIVED`)
-| Account Code | Account Name | Debit | Credit |
-|---|---|---|---|
-| `1121` | Cash / Provider Clearing | `amount` | `0` |
-| `1310` | Accounts Receivable | `0` | `amount` |
-
-## Commission & Marketplace Settlement
-- Partner commissions accrue proportionally from verified net payments (`computeProportionalCommission`) and reverse proportionally on verified refunds, while keeping `payoutStatus = 'DISABLED_PRECOMMERCIAL'`.
-- Marketplace supplier payables (`computeMarketplacePayable`) are recorded as `INTERNAL_LEDGER_ONLY` — no escrow or automatic split payouts are performed.
+## Rules
+- Never mutate or delete existing journal entries (enforced in `DRAFT_firestore.rules` even for `super_admin`).
+- Corrections and refunds must append new balanced reversal entries.
+- Pilot, mock, and sandbox entries are flagged (`isPilot` / `environment`) and excluded from commercial KPI totals.

@@ -72,6 +72,11 @@ const MarketplacePage = lazyNamed(() => import('./pages/public/MarketplacePages'
 const CartPage = lazyNamed(() => import('./pages/public/CartCheckoutPages'), 'CartPage');
 const CheckoutPage = lazyNamed(() => import('./pages/public/CartCheckoutPages'), 'CheckoutPage');
 const OrderSuccessPage = lazyNamed(() => import('./pages/public/CartCheckoutPages'), 'OrderSuccessPage');
+const PaymentPendingPage = lazyNamed(() => import('./pages/public/PaymentResultPages'), 'PaymentPendingPage');
+const PaymentSuccessPage = lazyNamed(() => import('./pages/public/PaymentResultPages'), 'PaymentSuccessPage');
+const PaymentFailedPage = lazyNamed(() => import('./pages/public/PaymentResultPages'), 'PaymentFailedPage');
+const PaymentCancelledPage = lazyNamed(() => import('./pages/public/PaymentResultPages'), 'PaymentCancelledPage');
+const PaymentExpiredPage = lazyNamed(() => import('./pages/public/PaymentResultPages'), 'PaymentExpiredPage');
 const QuoteRequestPage = lazyNamed(() => import('./pages/public/CartCheckoutPages'), 'QuoteRequestPage');
 const AuthDemoPage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'), 'AuthDemoPage');
 const BlogDetailPage = lazyNamed(() => import('./pages/public/ResourcesSupportPages'), 'BlogDetailPage');
@@ -464,6 +469,11 @@ export function App() {
             <Route path="/cart" element={<CartPage />} />
             <Route path="/checkout" element={<CheckoutPage />} />
             <Route path="/order-success" element={<OrderSuccessPage />} />
+            <Route path="/payment/pending" element={<PaymentPendingPage />} />
+            <Route path="/payment/success" element={<PaymentSuccessPage />} />
+            <Route path="/payment/failed" element={<PaymentFailedPage />} />
+            <Route path="/payment/cancelled" element={<PaymentCancelledPage />} />
+            <Route path="/payment/expired" element={<PaymentExpiredPage />} />
             <Route path="/quote" element={<QuoteRequestPage />} />
             <Route path="/quick-register" element={<QuickRegisterPage />} />
             <Route path="/quick-register/:id" element={<QuickRegisterPage />} />

@@ -67,3 +67,58 @@ export function verifyOrderReceiptToken(token: string | undefined | null): Order
     return null;
   }
 }
+
+export interface PaymentAccessPayload {
+  paymentIntentId: string;
+  orderId: string;
+  organizationId: string | null;
+  scope: 'payment_read';
+  exp: number;
+}
+
+export function createPaymentAccessToken(
+  params: { paymentIntentId: string; orderId: string; organizationId?: string | null },
+  ttlHours = 24
+): string | null {
+  const secret = getConfiguredReceiptSecret();
+  if (!secret) return null;
+  const payload: PaymentAccessPayload = {
+    paymentIntentId: params.paymentIntentId,
+    orderId: params.orderId,
+    organizationId: params.organizationId ?? null,
+    scope: 'payment_read',
+    exp: Date.now() + ttlHours * 3600_000,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+export function verifyPaymentAccessToken(token: string | undefined | null): PaymentAccessPayload | null {
+  if (!token || typeof token !== 'string') return null;
+  const secret = getConfiguredReceiptSecret();
+  if (!secret) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  if (!encoded || !sig) return null;
+  const expected = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  try {
+    const a = Buffer.from(sig, 'utf8');
+    const b = Buffer.from(expected, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const decoded = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as PaymentAccessPayload;
+    if (
+      decoded.scope !== 'payment_read' ||
+      !decoded.paymentIntentId ||
+      !decoded.orderId ||
+      typeof decoded.exp !== 'number'
+    ) {
+      return null;
+    }
+    if (Date.now() > decoded.exp) return null;
+    return decoded;
+  } catch {
+    return null;
+  }
+}

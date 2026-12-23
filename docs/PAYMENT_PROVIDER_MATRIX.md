@@ -1,15 +1,13 @@
-# PAYMENT PROVIDER MATRIX — NEXO ONE V3.9.5
+# PAYMENT PROVIDER MATRIX — V3.9.6
 
-> **Important**: Presence of environment variables sets status to `CONFIGURED` only — **never** `LIVE_VERIFIED`. Live verification requires real signed webhook/transaction evidence in owner-controlled environments.
-
-| Provider | Priority | Adapter State | Currencies | Auto Webhook | Refund / Partial | Recurring | Required Server Env Vars |
-|---|---|---|---|---|---|---|---|
-| `PAYOS` | P0 | Implemented (official v2 HMAC-SHA256) | VND | Yes | No / No | No | `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY` |
-| `VIETQR` | P0 | Implemented (EMVCo CRC16-CCITT) | VND | No (bank statement reconcile) | No / No | No | `VIETQR_BANK_BIN`, `COMPANY_BANK_ACCOUNT`, `VIETQR_ACCOUNT_NAME` |
-| `BANK_TRANSFER` | P0 | Implemented (manual reconcile) | VND | No | Manual | No | `COMPANY_BANK_ACCOUNT` |
-| `CORPORATE_CREDIT` | P0 | Implemented (internal ledger) | VND | No (finance approval) | Internal | No | None (policy doc in `creditPolicies`) |
-| `VNPAY` | P1 | `SCAFFOLDED_DISABLED` | VND | Disabled | Disabled | No | Merchant onboarding required |
-| `MOMO` | P1 | `SCAFFOLDED_DISABLED` | VND | Disabled | Disabled | No | `MOMO_*` (placeholder in `.env.example`) |
-| `ZALOPAY` | P1 | `SCAFFOLDED_DISABLED` | VND | Disabled | Disabled | No | `ZALOPAY_*` (placeholder in `.env.example`) |
-| `STRIPE` | P2 | `SCAFFOLDED_DISABLED` | USD, EUR | Disabled | Disabled | Disabled | `STRIPE_*` (placeholder in `.env.example`) |
-| `PAYPAL` | P2 | `SCAFFOLDED_DISABLED` | USD, EUR | Disabled | Disabled | Disabled | `PAYPAL_*` (placeholder in `.env.example`) |
+| Provider | Priority | Adapter State | Currencies | Webhook | Query/Cancel | Live/Sandbox Note |
+|---|---|---|---|---|---|---|
+| **payOS** | P0 | Implemented | VND | Signed HMAC-SHA256 (`data.code === '00'`, `data.accountNumber`) | Yes (`GET /v2/payment-requests/{orderCode}`, `POST .../cancel`) | **No official sandbox domain**; non-live uses `MockPayOsAdapter`. Env vars set `CONFIGURED` only, never `LIVE_VERIFIED`. |
+| **VietQR** | P0 | Implemented | VND | No (bank statement reconciliation required) | No | Returns safe mock QR (`0000000000`) outside live mode unless approved bank account supplied. |
+| **Bank Transfer (Manual)** | P0 | Implemented | VND | No (CSV/bank reconciliation) | Local cancel | Never exposes real account details outside live mode. |
+| **Corporate Credit** | P1 | Policy Engine | VND | No | Local cancel | Strictly requires approved active policy + available limit. |
+| **VNPay** | P1 | `SCAFFOLDED_DISABLED` | VND | Disabled | Disabled | Hidden from checkout until merchant onboarding complete. |
+| **MoMo** | P1 | `SCAFFOLDED_DISABLED` | VND | Disabled | Disabled | Hidden from checkout. |
+| **ZaloPay** | P1 | `SCAFFOLDED_DISABLED` | VND | Disabled | Disabled | Hidden from checkout. |
+| **Stripe** | P2 | `SCAFFOLDED_DISABLED` | USD, EUR | Disabled | Disabled | Hidden from checkout. |
+| **PayPal** | P2 | `SCAFFOLDED_DISABLED` | USD, EUR | Disabled | Disabled | Hidden from checkout. |

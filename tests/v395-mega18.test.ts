@@ -182,7 +182,7 @@ describe('Mega 18 (V3.9.5) — Unified Payment, Finance, Billing & Reconciliatio
         signature: 'a'.repeat(64),
       },
       signature: 'a'.repeat(64),
-      environment: 'sandbox',
+      expectedEnvironment: 'sandbox',
     });
     expect(res.valid).toBe(false);
     expect(res.code).toBe('INVALID_SIGNATURE');
@@ -194,23 +194,24 @@ describe('Mega 18 (V3.9.5) — Unified Payment, Finance, Billing & Reconciliatio
     expect(new VietQrAdapter().verifyWebhook().code).toBe('UNSUPPORTED_WEBHOOK');
   });
 
-  // T08: Wrong merchant / counter account rejected
-  it('T08: rejects payOS webhook with mismatched merchant/account ID', () => {
+  // T08: Wrong merchant receiving accountNumber rejected (NEVER counterAccountNumber)
+  it('T08: rejects payOS webhook with mismatched merchant accountNumber', () => {
     const key = 'unit_test_checksum_key_t08';
     process.env.PAYOS_CHECKSUM_KEY = key;
     const data = {
       amount: 500000,
       orderCode: 987654,
       currency: 'VND',
-      counterAccountNumber: '9999999999',
+      accountNumber: '9999999999',
+      code: '00',
     };
     const sig = computePayOsSignature(data, key);
     const res = new PayOsAdapter().verifyWebhook({
       rawBody: JSON.stringify({ code: '00', success: true, data, signature: sig }),
       payload: { code: '00', success: true, data, signature: sig },
       signature: sig,
-      expectedMerchantId: '1111111111',
-      environment: 'sandbox',
+      expectedMerchantAccountNumber: '1111111111',
+      expectedEnvironment: 'sandbox',
     });
     expect(res.valid).toBe(false);
     expect(res.code).toBe('MERCHANT_MISMATCH');
@@ -226,7 +227,7 @@ describe('Mega 18 (V3.9.5) — Unified Payment, Finance, Billing & Reconciliatio
       rawBody: JSON.stringify({ code: '00', success: true, data: badData, signature: sig }),
       payload: { code: '00', success: true, data: badData, signature: sig },
       signature: sig,
-      environment: 'sandbox',
+      expectedEnvironment: 'sandbox',
     });
     expect(res.valid).toBe(false);
     expect(res.code).toBe('INVALID_PAYLOAD');
@@ -310,7 +311,7 @@ describe('Mega 18 (V3.9.5) — Unified Payment, Finance, Billing & Reconciliatio
     ).toBe(true);
   });
 
-  // T15: Valid payOS v2 webhook verification
+  // T15: Valid payOS v2 webhook verification (signed data.code === '00')
   it('T15: verifies authentic payOS v2 HMAC-SHA256 webhook with sorted keys', () => {
     const key = 'unit_test_checksum_key_t15';
     process.env.PAYOS_CHECKSUM_KEY = key;
@@ -319,17 +320,20 @@ describe('Mega 18 (V3.9.5) — Unified Payment, Finance, Billing & Reconciliatio
       amount: 1200000,
       currency: 'VND',
       paymentLinkId: 'plink_123',
+      accountNumber: '0123456789',
+      code: '00',
     };
     const sig = computePayOsSignature(data, key);
     const res = new PayOsAdapter().verifyWebhook({
       rawBody: JSON.stringify({ code: '00', success: true, data, signature: sig }),
       payload: { code: '00', success: true, data, signature: sig },
       signature: sig,
-      environment: 'sandbox',
+      expectedMerchantAccountNumber: '0123456789',
+      expectedEnvironment: 'sandbox',
     });
     expect(res.valid).toBe(true);
     expect(res.paid).toBe(true);
-    expect(res.merchantReference).toBe('20260001');
+    expect(res.providerOrderCode).toBe(20260001);
     expect(res.amount).toBe(1200000);
     expect(res.currency).toBe('VND');
   });
@@ -609,7 +613,7 @@ describe('Mega 18 (V3.9.5) — Unified Payment, Finance, Billing & Reconciliatio
     expect(DEFAULT_PAYMENT_FEATURE_FLAGS.PAYMENT_SANDBOX_ENABLED).toBe(false);
 
     const pub = getPublicRuntimeConfig();
-    expect(pub.version).toBe('V3.9.5');
+    expect(pub.version).toBe('V3.9.6');
     expect(pub.paymentFeatureFlags.LIVE_PAYMENT_ENABLED).toBe(false);
   });
 
@@ -740,27 +744,39 @@ describe('Mega 18 (V3.9.5) — Unified Payment, Finance, Billing & Reconciliatio
     ).toBe(false);
   });
 
-  // T38: Ecosystem consent & multi-language i18n
-  it('T38: enforces consent/signature on ecosystem requests and provides vi/en/zh/ja payment i18n', () => {
+  // T38: Ecosystem HMAC auth, consent & multi-language i18n
+  it('T38: enforces HMAC-SHA256 signature and consent on ecosystem requests and provides vi/en/zh/ja payment i18n', () => {
     expect(ECOSYSTEM_PAYMENT_APPS.length).toBeGreaterThanOrEqual(8);
+    const ts = new Date().toISOString();
+    const secret = 'test-eco-secret-32chars-minimum!!';
+    const rawPayload = JSON.stringify({ orderId: 'ord-eco-1' });
+    const canonical = `bizbox.org-1.corr-1.idem-eco-1.${ts}.${rawPayload}`;
+    const validSig = crypto.createHmac('sha256', secret).update(canonical, 'utf8').digest('hex');
+
     expect(() =>
       validateEcosystemPaymentRequest({
         appId: 'bizbox',
         organizationId: 'org-1',
         correlationId: 'corr-1',
         idempotencyKey: 'idem-eco-1',
-        signature: 'sig',
-        hasConsent: false,
+        timestampIso: ts,
+        rawPayload,
+        signature: validSig,
+        sharedSecretOverride: secret,
+        persistedConsentActive: false,
       })
-    ).toThrow(/ủy quyền|đồng ý|CONSENT_REQUIRED/i);
+    ).toThrow(/ủy quyền|CONSENT_REQUIRED/i);
     expect(
       validateEcosystemPaymentRequest({
         appId: 'bizbox',
         organizationId: 'org-1',
         correlationId: 'corr-1',
         idempotencyKey: 'idem-eco-1',
-        signature: 'sig',
-        hasConsent: true,
+        timestampIso: ts,
+        rawPayload,
+        signature: validSig,
+        sharedSecretOverride: secret,
+        persistedConsentActive: true,
       }).mode
     ).toBe('INTEGRATION_READY_NOT_LIVE');
 
@@ -777,9 +793,9 @@ describe('Mega 18 (V3.9.5) — Unified Payment, Finance, Billing & Reconciliatio
   });
 
   // T40: Version, DRAFT_firestore.rules coverage, /api/ <= 12, and noindex policy
-  it('T40: preserves V3.9.5 version, DRAFT rules payment coverage, /api/ <= 12, and noindex/nofollow', () => {
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V3.9.5');
-    expect(CLIENT_ENV.version).toBe('V3.9.5');
+  it('T40: preserves V3.9.6 version, DRAFT rules payment coverage, /api/ <= 12, and noindex/nofollow', () => {
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V3.9.6');
+    expect(CLIENT_ENV.version).toBe('V3.9.6');
     const draftRules = fs.readFileSync(path.resolve(process.cwd(), 'DRAFT_firestore.rules'), 'utf8');
     for (const coll of [
       'paymentProviders',
@@ -797,6 +813,13 @@ describe('Mega 18 (V3.9.5) — Unified Payment, Finance, Billing & Reconciliatio
       'reconciliationItems',
       'financialJournalEntries',
       'financialAuditLogs',
+      'providerOrderCodes',
+      'billingObligations',
+      'bankStatementTransactions',
+      'refundEvidence',
+      'financeSummaries',
+      'ecosystemApps',
+      'ecosystemConsents',
     ]) {
       expect(draftRules).toContain(`match /${coll}/`);
     }
@@ -809,6 +832,6 @@ describe('Mega 18 (V3.9.5) — Unified Payment, Finance, Billing & Reconciliatio
         return acc + (e.isDirectory() ? countFiles(full) : 1);
       }, 0);
     expect(countFiles(apiDir)).toBeLessThanOrEqual(12);
-    expect(crypto.createHash('sha256').update('v3.9.5').digest('hex')).toHaveLength(64);
+    expect(crypto.createHash('sha256').update('v3.9.6').digest('hex')).toHaveLength(64);
   });
 });
