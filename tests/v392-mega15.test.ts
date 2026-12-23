@@ -240,16 +240,14 @@ describe('Mega 15 §02 & §04 — Public Search Allowlist & Required Currency', 
 
     const quoteFallback = resolvePublicProductDisplayPrice(
       makeProduct({ currency: '', approvedUnitPrice: null }),
-      nowMs,
-      { requireCanonicalRulePrice: true }
+      nowMs
     );
     expect(quoteFallback.priceStatus).toBe('CONTACT_FOR_QUOTE');
     expect(quoteFallback.displayPrice).toBeNull();
 
     const canonical = resolvePublicProductDisplayPrice(
       makeProduct({ currency: 'VND', priceTier: 'retail', approvedUnitPrice: 450_000, priceRuleId: 'R-RET-1' }),
-      nowMs,
-      { requireCanonicalRulePrice: true }
+      nowMs
     );
     expect(canonical.priceStatus).toBe('APPROVED_PRICE');
     expect(canonical.displayPrice).toBe(450_000);
@@ -310,8 +308,8 @@ describe('Mega 15 §06 & §16 — Honest DB Probe Classification & Pilot Isolati
     expect(agg.excludedPilotOrInvalidCount).toBe(3);
   });
 
-  it('maintains V3.9.2 policy locks, noindex/nofollow, and Vercel /api/ <= 12', () => {
-    expect(CLIENT_ENV.version).toBe('V3.9.2');
+  it('maintains V3.9.3 policy locks, noindex/nofollow, and Vercel /api/ <= 12', () => {
+    expect(CLIENT_ENV.version).toBe('V3.9.3');
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
     expect(html).toContain('noindex, nofollow');
     const apiDir = path.resolve(process.cwd(), 'api');

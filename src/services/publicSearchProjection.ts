@@ -17,7 +17,7 @@
 import type { Category, Locale, Product } from '../types';
 import { INDUSTRY_SOLUTIONS_25, INTEGRATION_REGISTRY } from '../data/ecosystemV2';
 import { FREE_TOOLS_CATALOG } from '../data/seeds/contentSeed';
-import { BUSINESS_SOLUTION_PACKAGES_10 } from '../data/superstoreV31';
+import type { BusinessSolutionPackage } from '../data/superstoreV31';
 import { normalizeVietnamese, matchesVietnameseSearch } from '../utils/vietnameseSearch';
 
 export type PublicPriceStatus = 'APPROVED_PRICE' | 'CONTACT_FOR_QUOTE';
@@ -107,6 +107,7 @@ export interface PublicSearchResult {
   categories: PublicCategorySearchItem[];
   ecosystem: PublicEcosystemSearchItem[];
   packages: PublicPackageSearchItem[];
+  solutionPackagesStatus: 'LOADED' | 'UNAVAILABLE';
   industries: PublicIndustrySearchItem[];
   tools: PublicToolSearchItem[];
   articles: PublicArticleSearchItem[];
@@ -226,29 +227,23 @@ export interface ProductPricingApprovalInput extends Product {
 
 /**
  * Resolves the canonical public display price from an approved public pricing DTO.
- * Never returns 0, draft prices, partner/contract/reseller prices, or unapproved fallback prices.
+ * Strictly NEVER falls back to raw `product.basePrice`, 0, draft prices, or partner/contract/reseller prices.
  */
 export function resolvePublicProductDisplayPrice(
   product: ProductPricingApprovalInput,
-  nowMs: number = Date.now(),
-  options: { requireCanonicalRulePrice?: boolean } = {}
+  nowMs: number = Date.now()
 ): {
   priceStatus: PublicPriceStatus;
   displayPrice: number | null;
   currency: string | null;
   priceRuleId: string | null;
 } {
-  if (!isApprovedPublicProductPrice(product, nowMs, options)) {
+  if (!isApprovedPublicProductPrice(product, nowMs)) {
     return { priceStatus: 'CONTACT_FOR_QUOTE', displayPrice: null, currency: null, priceRuleId: null };
   }
   const currency = typeof product.currency === 'string' ? product.currency.trim().toUpperCase() : '';
-  const price =
-    typeof product.approvedUnitPrice === 'number' && Number.isFinite(product.approvedUnitPrice) && product.approvedUnitPrice > 0
-      ? product.approvedUnitPrice
-      : options.requireCanonicalRulePrice
-        ? null
-        : product.basePrice;
-  if (price === null || !Number.isFinite(price) || price <= 0) {
+  const price = product.approvedUnitPrice;
+  if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) {
     return { priceStatus: 'CONTACT_FOR_QUOTE', displayPrice: null, currency: null, priceRuleId: null };
   }
   return {
@@ -260,15 +255,15 @@ export function resolvePublicProductDisplayPrice(
 }
 
 /**
- * Explicit fail-closed public pricing approval policy (V3.9.2 §02).
+ * Explicit fail-closed public pricing approval policy (V3.9.3 Mega 16 §03).
+ * NEVER falls back to raw `product.basePrice`.
  * NEVER treats `undefined` or `null` approval flags as approved.
  * NEVER accepts missing or invalid currency.
  * NEVER exposes partner, contract, reseller, enterprise, or business tier pricing publicly.
  */
 export function isApprovedPublicProductPrice(
   product: ProductPricingApprovalInput,
-  nowMs: number = Date.now(),
-  options: { requireCanonicalRulePrice?: boolean } = {}
+  nowMs: number = Date.now()
 ): boolean {
   if (!isPubliclyEligibleRecord(product)) return false;
   if (product.requiresQuote === true) return false;
@@ -298,7 +293,7 @@ export function isApprovedPublicProductPrice(
     if (!Number.isFinite(toMs) || nowMs > toMs) return false;
   }
 
-  // Currency is REQUIRED and must be in the explicit allowlist (V3.9.2 §02)
+  // Currency is REQUIRED and must be in the explicit allowlist
   const currency = typeof product.currency === 'string' ? product.currency.trim().toUpperCase() : '';
   if (!currency || !VALID_PUBLIC_CURRENCIES.has(currency)) return false;
 
@@ -308,13 +303,12 @@ export function isApprovedPublicProductPrice(
     return false;
   }
 
-  if (product.approvedUnitPrice !== undefined && product.approvedUnitPrice !== null) {
-    return Number.isFinite(product.approvedUnitPrice) && product.approvedUnitPrice > 0;
-  }
-  if (options.requireCanonicalRulePrice) {
-    return false;
-  }
-  return Number.isFinite(product.basePrice) && product.basePrice > 0;
+  // V3.9.3 Mega 16 §03: STRICTLY require explicit canonical approvedUnitPrice (never raw basePrice!)
+  return (
+    typeof product.approvedUnitPrice === 'number' &&
+    Number.isFinite(product.approvedUnitPrice) &&
+    product.approvedUnitPrice > 0
+  );
 }
 
 /**
@@ -360,18 +354,20 @@ export function executePublicSearch(params: {
   categories: Array<Category & { visibility?: string; publicationStatus?: string; archived?: boolean }>;
   knowledgeArticles: RawKnowledgeItem[];
   blogPosts: RawBlogItem[];
-  solutionPackages?: ReadonlyArray<(typeof BUSINESS_SOLUTION_PACKAGES_10)[number]>;
+  solutionPackages?: ReadonlyArray<BusinessSolutionPackage>;
   filters?: PublicSearchFilters;
   locale?: Locale;
   nowMs?: number;
 }): PublicSearchResult {
   const q = params.query.trim();
   const filters = params.filters || {};
+  const packagesLoaded = Array.isArray(params.solutionPackages);
   const empty: PublicSearchResult = {
     products: [],
     categories: [],
     ecosystem: [],
     packages: [],
+    solutionPackagesStatus: packagesLoaded ? 'LOADED' : 'UNAVAILABLE',
     industries: [],
     tools: [],
     articles: [],
@@ -464,7 +460,8 @@ export function executePublicSearch(params: {
   ecosystem.sort((a, b) => b.score - a.score);
   const topEcosystem = ecosystem.slice(0, 4);
 
-  const sourcePackages = params.solutionPackages ?? BUSINESS_SOLUTION_PACKAGES_10;
+  // V3.9.3 Mega 16 §05: NO static seed fallback in production runtime
+  const sourcePackages = packagesLoaded ? params.solutionPackages! : [];
   const packages: PublicPackageSearchItem[] = [];
   for (const pkg of sourcePackages) {
     if (filters.billingCycle && filters.billingCycle !== 'all' && pkg.billingCycle !== filters.billingCycle) continue;
@@ -535,6 +532,7 @@ export function executePublicSearch(params: {
     categories: topCategories,
     ecosystem: topEcosystem,
     packages: topPackages,
+    solutionPackagesStatus: packagesLoaded ? 'LOADED' : 'UNAVAILABLE',
     industries: topIndustries,
     tools: topTools,
     articles,

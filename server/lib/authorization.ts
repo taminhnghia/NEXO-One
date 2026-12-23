@@ -480,6 +480,16 @@ export function rejectSpoofedRoleClaim(body: Record<string, unknown>): void {
     'priceApproved',
     'approvedPricing',
     'customerConsentGiven',
+    'actorContext',
+    'isAuthenticated',
+    'activeAuthorizedPartner',
+    'contractIds',
+    'publicDisplayOnly',
+    'isPilot',
+    'dataScope',
+    'excludeFromCommercialRevenue',
+    'pricingSnapshot',
+    'pricingSnapshots',
   ];
   for (const key of forbiddenKeys) {
     if (key in body && body[key] !== undefined) {

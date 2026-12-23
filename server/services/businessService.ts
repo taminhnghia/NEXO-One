@@ -14,7 +14,7 @@ import {
 } from '../lib/authorization.js';
 import { createOrderReceiptToken, hasDurableReceiptSecret, verifyOrderReceiptToken } from '../lib/orderReceiptToken.js';
 import { enqueueAutomationEventInTx } from './opsService.js';
-import { calculateAuthoritativeOrderPricing } from './pricingService.js';
+import { calculateAuthoritativeOrderPricing, type PricingResolutionParams } from './pricingService.js';
 import {
   assertFulfillmentStatusTransition,
   assertOrderStatusTransition,
@@ -305,21 +305,48 @@ export async function createOrderRecord(params: {
     },
     actorUid: actor.uid,
     run: async (tx) => {
+      // Mega 16 §04: Resolve pricing actor context ONLY from trusted server identity (never request body!)
+      const activeOrgId =
+        actor.isAuthenticated &&
+        actor.organizationId &&
+        actor.orgMembershipStatuses?.[actor.organizationId] === 'active'
+          ? actor.organizationId
+          : null;
+      const activeAuthorizedPartner =
+        actor.isAuthenticated &&
+        Array.isArray(actor.partnerIds) &&
+        actor.partnerIds.some((pid) => actor.partnerMembershipStatuses?.[pid] === 'active');
+
+      const trustedActorContext: Pick<
+        PricingResolutionParams,
+        'isAuthenticated' | 'customerId' | 'organizationId' | 'activeAuthorizedPartner' | 'publicDisplayOnly'
+      > = {
+        isAuthenticated: actor.isAuthenticated,
+        customerId: actor.isAuthenticated ? actor.uid : null,
+        organizationId: activeOrgId,
+        activeAuthorizedPartner,
+        publicDisplayOnly: !actor.isAuthenticated,
+      };
+
       const pricing = await calculateAuthoritativeOrderPricing(db, tx, {
         items: input.items,
         couponCode: input.couponCode,
         expectedTotalFirstPayment: input.expectedTotalFirstPayment,
+        actorContext: trustedActorContext,
       });
 
       const orderCode = await nextCodeInTransaction(db, tx, 'ORD');
       const orderRef = db.collection('orders').doc();
       const eventRef = db.collection('orderEvents').doc();
       const nowIso = new Date().toISOString();
+      const isPilot = businessMode !== 'commercial';
+      const dataScope = businessMode === 'commercial' ? 'commercial' : 'pilot';
+      const pricingSnapshots = pricing.items.map((line) => line.pricingSnapshot || null);
 
       tx.set(orderRef, {
         code: orderCode,
         ownerUid: actor.isAuthenticated ? actor.uid : null,
-        organizationId: actor.organizationId || null,
+        organizationId: activeOrgId,
         customerType: input.customerType,
         fullName: input.fullName,
         email: input.email.toLowerCase(),
@@ -334,7 +361,12 @@ export async function createOrderRecord(params: {
         fulfillmentStatus: 'not_started' as ServerFulfillmentStatus,
         taxInvoiceIssued: false,
         businessMode,
+        // Mega 16 §10: Server-assigned pilot classification (client can NEVER override)
+        isPilot,
+        dataScope,
+        excludeFromCommercialRevenue: isPilot,
         items: pricing.items,
+        pricingSnapshots,
         subtotalFirstPayment: pricing.subtotalFirstPayment,
         setupFeesTotal: pricing.setupFeesTotal,
         discountAmount: pricing.discountAmount,

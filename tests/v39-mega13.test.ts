@@ -153,6 +153,7 @@ describe('V3.6 P0 — Fail-Closed Publication & Explicit Public Pricing Approval
         makeProduct({
           priceApproved: true,
           priceRuleStatus: 'APPROVED',
+          approvedUnitPrice: 250000,
           effectiveFrom: '2026-01-01T00:00:00Z',
           effectiveTo: '2027-12-31T00:00:00Z',
           currency: 'VND',

@@ -5,7 +5,7 @@ import { getAdminDb, getFirebaseAdminStatus } from '../lib/firebaseAdmin.js';
 
 export type DatabaseRuntimeState =
   | 'NOT_CONFIGURED'
-  | 'CONFIGURED'
+  | 'CONFIGURED_NOT_VERIFIED'
   | 'READ_VERIFIED'
   | 'WRITE_VERIFIED'
   | 'PERMISSION_DENIED'
@@ -43,10 +43,11 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
   const fbStatus = getFirebaseAdminStatus();
 
   let databaseState: DatabaseRuntimeState = fbStatus.canAccessFirestoreServerSide
-    ? 'CONFIGURED'
+    ? 'CONFIGURED_NOT_VERIFIED'
     : 'NOT_CONFIGURED';
 
   // Optional non-mutating live read probe when explicitly requested via ?probe=db
+  // Note: read probe NEVER sets WRITE_VERIFIED.
   const shouldProbeDb = req.query?.probe === 'db';
   if (shouldProbeDb && fbStatus.canAccessFirestoreServerSide) {
     const db = getAdminDb();
@@ -70,10 +71,11 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
     }
   }
 
-  const isDbReady = databaseState === 'READ_VERIFIED';
+  const readVerified = databaseState === 'READ_VERIFIED';
+  const writeVerified = false;
   const readiness: 'ready' | 'degraded' =
     shouldProbeDb
-      ? isDbReady
+      ? readVerified
         ? 'ready'
         : 'degraded'
       : fbStatus.canAccessFirestoreServerSide
@@ -97,6 +99,8 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
       credentialSource: fbStatus.credentialSource,
       canVerifyIdTokens: fbStatus.canVerifyIdTokens,
       canAccessFirestoreServerSide: fbStatus.canAccessFirestoreServerSide,
+      readVerified,
+      writeVerified,
       projectMismatchWarning: fbStatus.projectMismatchWarning,
     },
     checks: {

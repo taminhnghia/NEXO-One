@@ -1,15 +1,19 @@
-# Báo cáo Rules Firestore (DRAFT_firestore.rules — V2.0)
+# NEXO ONE — FIRESTORE RULES & EMULATOR TEST REPORT (`V3.9.3`)
 
-- **File nháp**: `DRAFT_firestore.rules` (file `/firestore.rules` đang chạy live **KHÔNG** bị ghi đè).
-- **Nhóm collection bổ sung ở Section 18**:
-  - `ecosystemProducts`, `integrationRegistry`
-  - `marketplaceSellers`, `marketplaceListings`
-  - `partnerProfiles`, `partnerApplications`, `dealRegistrations`
-  - `commissionRules`, `commissionEntries`, `partnerLedger`, `settlementStatements`
-  - `automationRules`, `automationExecutions`
-- **Kiểm chứng tự động hiện có**:
-  - ESLint syntax check (`npx eslint DRAFT_firestore.rules`).
-  - Unit test kiểm tra đầy đủ rule và khóa `partnerLedger` (`tests/v20-mega08.test.ts`).
-- **Hạn chế / Bước cần thực hiện tiếp**:
-  - Chưa chạy kiểm thử tương tác trực tiếp bằng **Firebase Firestore Emulator** trong container hiện tại.
-  - Chủ sở hữu cần chạy emulator test case Allow/Deny cho Guest, Member, Owner, Partner, Agency, Admin, Super Admin trước khi deploy đè lên live `firestore.rules`.
+- **Trạng thái**: **`BLOCKED`** *(Môi trường container không có Java Runtime — `which java` rỗng — nên không thể khởi chạy Firestore Emulator tại đây).*
+- **Canonical rules file**: `firestore.rules` (152 dòng, mặc định `allow read, write: if false`).
+- **Draft rules file**: `DRAFT_firestore.rules` (649 dòng — giữ nguyên để rà soát trước khi nâng cấp live).
+- **Index config**: `database/firestore.indexes.json` (227 dòng).
+
+## Lệnh chạy kiểm thử trên máy có Java (>= 17) & Firebase CLI
+
+```bash
+firebase emulators:exec --only firestore --project lucky-etching-j3zd3 "npx vitest run tests/"
+```
+
+## Phạm vi bắt buộc kiểm thử trước khi deploy live rules
+- Guest bị chặn đọc/ghi dữ liệu riêng tư (`users`, `orders`, `quotes`, `auditLogs`, `commissionTransactions`).
+- Customer chỉ đọc/sửa đúng hồ sơ của mình; bị chặn tự nâng `role`, `membershipStatus`, `approvedPricing`, `orderStatus`, `paymentStatus`, `isPilot`.
+- Organization isolation & revoked membership bị chặn truy cập chéo tổ chức.
+- Partner bị chặn sửa hoa hồng, approval record hoặc truy cập đối tác khác.
+- Live `firestore.rules` **không** được tự động deploy khi chưa có phê duyệt của chủ dự án.

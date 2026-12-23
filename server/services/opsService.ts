@@ -537,6 +537,7 @@ export interface KpiMetricValue<T = number> {
 
 export interface CurrencyFinancialTotals {
   currency: string;
+  pilotOrderValue: number;
   confirmedOrderValue: number;
   collectedRevenue: number;
   refundedAmount: number;
@@ -559,6 +560,9 @@ export interface KpiOrderFixture {
   refundedAmount?: number;
   setupFeeTotal?: number;
   recurringMonthlyAmount?: number;
+  isPilot?: boolean;
+  dataScope?: string;
+  excludeFromCommercialRevenue?: boolean;
   createdAt?: string | null;
 }
 
@@ -617,6 +621,8 @@ export interface ExecutiveKpiSummary {
   totalCustomersEstimate: number | null;
   openTickets: number;
   activeSubscriptions: number;
+  pilotOrderValue: number;
+  excludedPilotOrdersCount: number;
   confirmedOrderValue: number;
   collectedRevenue: number;
   refundedAmount: number;
@@ -668,6 +674,16 @@ function normalizeMonthlyRecurring(sub: KpiSubscriptionFixture): number | null {
   return null;
 }
 
+function isPilotOrNonCommercialRecord(item: {
+  isPilot?: boolean;
+  dataScope?: string;
+  excludeFromCommercialRevenue?: boolean;
+}): boolean {
+  if (item.isPilot === true || item.excludeFromCommercialRevenue === true) return true;
+  const scope = typeof item.dataScope === 'string' ? item.dataScope.trim().toLowerCase() : '';
+  return scope === 'pilot' || scope === 'test' || scope === 'demo';
+}
+
 function getOrCreateCurrencyBucket(
   buckets: Record<string, CurrencyFinancialTotals>,
   rawCurrency?: string
@@ -676,6 +692,7 @@ function getOrCreateCurrencyBucket(
   if (!buckets[cur]) {
     buckets[cur] = {
       currency: cur,
+      pilotOrderValue: 0,
       confirmedOrderValue: 0,
       collectedRevenue: 0,
       refundedAmount: 0,
@@ -727,12 +744,32 @@ export function aggregateExecutiveKpis(params: {
   const customersFiltered = params.customers ? params.customers.filter(matchOrg) : null;
 
   const byCurrency: Record<string, CurrencyFinancialTotals> = {};
+  let excludedPilotOrdersCount = 0;
 
   for (const o of ordersFiltered) {
     const bucket = getOrCreateCurrencyBucket(byCurrency, o.currency);
     const status = (o.orderStatus || '').toLowerCase();
     const payStatus = (o.paymentStatus || '').toLowerCase();
-    const total = Math.max(0, Number(o.totalFirstPayment || 0));
+    const rawTotal = Number(o.totalFirstPayment || 0);
+    const absTotal = Number.isFinite(rawTotal) ? Math.abs(rawTotal) : 0;
+
+    // Mega 16 §10: Isolate pilot/demo/test orders from commercial KPI revenue
+    if (isPilotOrNonCommercialRecord(o)) {
+      excludedPilotOrdersCount += 1;
+      if (status !== 'cancelled' && status !== 'canceled' && rawTotal > 0) {
+        bucket.pilotOrderValue += rawTotal;
+      }
+      continue;
+    }
+
+    // Mega 16 §10: Preserve legitimate negative credit-note / refund adjustments
+    if (rawTotal < 0) {
+      bucket.refundedAmount += absTotal;
+      bucket.collectedRevenue -= absTotal;
+      continue;
+    }
+
+    const total = Math.max(0, rawTotal);
 
     if (status === 'cancelled' || status === 'canceled') {
       bucket.canceledOrderValue += total;
@@ -747,7 +784,7 @@ export function aggregateExecutiveKpis(params: {
 
     const explicitRefund =
       typeof o.refundedAmount === 'number' && Number.isFinite(o.refundedAmount)
-        ? Math.max(0, o.refundedAmount)
+        ? Math.abs(o.refundedAmount)
         : payStatus === 'refunded' || status === 'refunded'
           ? total
           : 0;
@@ -759,7 +796,7 @@ export function aggregateExecutiveKpis(params: {
     } else if (payStatus === 'paid') {
       grossCollected = total;
     }
-    bucket.collectedRevenue += Math.max(0, grossCollected - explicitRefund);
+    bucket.collectedRevenue += grossCollected - explicitRefund;
   }
 
   let activeSubscriptions = 0;
@@ -800,6 +837,7 @@ export function aggregateExecutiveKpis(params: {
   const primaryCurrency = currencyKeys.includes('VND') ? 'VND' : currencyKeys[0] || 'VND';
   const primary = byCurrency[primaryCurrency] || {
     currency: primaryCurrency,
+    pilotOrderValue: 0,
     confirmedOrderValue: 0,
     collectedRevenue: 0,
     refundedAmount: 0,
@@ -857,6 +895,8 @@ export function aggregateExecutiveKpis(params: {
     totalCustomersEstimate: customerCount,
     openTickets,
     activeSubscriptions,
+    pilotOrderValue: primary.pilotOrderValue,
+    excludedPilotOrdersCount,
     confirmedOrderValue: primary.confirmedOrderValue,
     collectedRevenue: primary.collectedRevenue,
     refundedAmount: primary.refundedAmount,
@@ -945,6 +985,9 @@ export async function getServerExecutiveKpis(
         'totalFirstPayment',
         'collectedAmount',
         'refundedAmount',
+        'isPilot',
+        'dataScope',
+        'excludeFromCommercialRevenue',
         'createdAt'
       )
       .limit(1000)
@@ -979,6 +1022,9 @@ export async function getServerExecutiveKpis(
       totalFirstPayment: Number(d.totalFirstPayment || 0),
       collectedAmount: typeof d.collectedAmount === 'number' ? d.collectedAmount : undefined,
       refundedAmount: typeof d.refundedAmount === 'number' ? d.refundedAmount : undefined,
+      isPilot: d.isPilot === true,
+      dataScope: typeof d.dataScope === 'string' ? d.dataScope : undefined,
+      excludeFromCommercialRevenue: d.excludeFromCommercialRevenue === true,
       createdAt: toIso(d.createdAt),
     };
   });

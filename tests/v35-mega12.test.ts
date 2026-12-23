@@ -202,8 +202,17 @@ describe('V3.2 P0 Public Search Projection & Pricing Safety', () => {
     expect(isApprovedPublicProductPrice({ ...baseProd({}), priceApproved: false })).toBe(false);
     // V3.6 P0: missing approval flag (undefined) must NEVER be treated as approved!
     expect(isApprovedPublicProductPrice(baseProd({ basePrice: 200000 }))).toBe(false);
+    // V3.9.3 Mega 16 §03: raw basePrice alone is NEVER accepted publicly
     expect(
       isApprovedPublicProductPrice({ ...baseProd({ basePrice: 200000 }), priceApproved: true, currency: 'VND' })
+    ).toBe(false);
+    expect(
+      isApprovedPublicProductPrice({
+        ...baseProd({ basePrice: 200000 }),
+        priceApproved: true,
+        currency: 'VND',
+        approvedUnitPrice: 200000,
+      })
     ).toBe(true);
   });
 
