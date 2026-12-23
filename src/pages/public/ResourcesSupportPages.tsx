@@ -11,6 +11,7 @@ import { CLIENT_ENV } from '../../config/env';
 import { CLIENT_REFERENCE_PROJECTS } from '../../data/ecosystemV2';
 import { REF_PROJECT_CLASSIFICATION, SHOWCASE_CLASSIFICATION_META } from '../../data/superstoreV31';
 import { LazyImage } from '../../components/common/MotionPrimitives';
+import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
 
 export const SupportCenterPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
@@ -328,14 +329,21 @@ export const BlogDetailPage: React.FC = () => {
   }
 
   return (
-    <article className="max-w-[780px] mx-auto px-4 sm:px-6 py-10 space-y-4">
-      <Link to="/blog" className="text-xs text-[#155EEF] hover:underline">← Quay lại Blog</Link>
-      <p className="text-xs text-[#667085]">{matched.category} · {matched.author} · {formatDate(matched.publishedAt)}</p>
-      <h1 className="text-3xl font-bold text-[#081B33] leading-tight">{matched.title}</h1>
-      <div className="bg-white border border-[#E4E7EC] rounded-lg p-6 text-sm text-[#344054] whitespace-pre-line leading-relaxed">
-        {matched.content}
-      </div>
-    </article>
+    <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-10 space-y-6">
+      <article className="space-y-4">
+        <Link to="/blog" className="text-xs text-[#155EEF] hover:underline">← Quay lại Blog</Link>
+        <p className="text-xs text-[#667085]">{matched.category} · {matched.author} · {formatDate(matched.publishedAt)}</p>
+        <h1 className="text-3xl font-bold text-[#081B33] leading-tight">{matched.title}</h1>
+        <div className="bg-white border border-[#E4E7EC] rounded-lg p-6 text-sm text-[#344054] whitespace-pre-line leading-relaxed">
+          {matched.content}
+        </div>
+      </article>
+
+      <SmartInterlinkSection
+        contextText={`${matched.title} ${matched.category} ${matched.excerpt}`}
+        excludeBlogSlug={matched.slug}
+      />
+    </div>
   );
 };
 

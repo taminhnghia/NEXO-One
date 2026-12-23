@@ -9,6 +9,7 @@ import {
   type IntegrationStatus,
 } from '../../data/ecosystemV2';
 import { LazyImage } from '../../components/common/MotionPrimitives';
+import { SmartInterlinkSection } from '../../components/common/SmartInterlinkSection';
 
 function statusBadgeClass(status: IntegrationStatus): string {
   switch (status) {
@@ -288,6 +289,11 @@ export const EcosystemDetailPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <SmartInterlinkSection
+        contextText={`${entry.name} ${entry.category} ${entry.summary} ${entry.capabilities.join(' ')}`}
+        excludeEcosystemSlug={entry.slug}
+      />
     </div>
   );
 };
