@@ -20,10 +20,10 @@ interface CustomerPaymentRow {
 }
 
 /**
- * My NEXO > Billing & Payments (V3.9.6 Mega Prompt 19)
+ * My NEXO > Billing & Payments (V3.9.7 Mega Prompt 20)
  *
  * Strictly organization-isolated. Fetches authorized payment records via backend API.
- * Never fabricates paid invoices, receipts, or live credit balances when backend DB is unavailable.
+ * Clears state on user/org change, aborts stale fetches, and never fabricates balances.
  */
 export const CustomerBillingCenterPage: React.FC = () => {
   const { firebaseUser } = useAuth();
@@ -33,7 +33,7 @@ export const CustomerBillingCenterPage: React.FC = () => {
   const [loadNotice, setLoadNotice] = useState<string | null>(null);
   const t = PAYMENT_I18N[locale];
 
-  const loadBilling = useCallback(async () => {
+  const loadBilling = useCallback(async (signal?: AbortSignal) => {
     if (!firebaseUser) {
       setPayments([]);
       setLoadNotice('Đăng nhập để xem lịch sử thanh toán và nghĩa vụ hợp lệ của tổ chức.');
@@ -46,7 +46,9 @@ export const CustomerBillingCenterPage: React.FC = () => {
       const res = await fetch('/api/ops?action=payment_intents_list&limit=25', {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
+        signal,
       });
+      if (signal?.aborted) return;
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setPayments([]);
@@ -54,15 +56,20 @@ export const CustomerBillingCenterPage: React.FC = () => {
         return;
       }
       setPayments(json?.data?.items || []);
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      setPayments([]);
       setLoadNotice('Không thể kết nối máy chủ thanh toán.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, [firebaseUser]);
 
   useEffect(() => {
-    loadBilling().catch(() => {});
+    const controller = new AbortController();
+    setPayments([]);
+    loadBilling(controller.signal).catch(() => {});
+    return () => controller.abort();
   }, [loadBilling]);
 
   const vndDue = payments

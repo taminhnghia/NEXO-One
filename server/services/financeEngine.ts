@@ -1,21 +1,26 @@
 import crypto from 'node:crypto';
 import {
+  isStrictIntegerMinorUnitAmount,
   isValidMinorUnitAmount,
+  VALID_OBLIGATION_TYPES,
   type BillingObligationType,
+  type FinancialScope,
   type JournalEntryType,
   type PaymentEnvironmentMode,
   type PaymentProviderId,
   type PaymentStatus,
+  type ProviderVerificationRecord,
   type ReconciliationStatus,
+  type RefundEvidenceStatus,
   type RefundStatus,
 } from '../../src/data/paymentCore.js';
 
 /**
- * Pure Operational Finance & Accounting Engines (V3.9.6 Mega Prompt 19)
+ * Pure Operational Finance & Accounting Engines (V3.9.7 Mega Prompt 20)
  *
- * Strictly integer minor-unit arithmetic (VND = integer VND).
- * Never mixes currencies without an approved conversion policy.
- * Never deletes financial history — all adjustments/reversals are append-only.
+ * Strictly integer minor-unit arithmetic (VND = integer VND). Zero silent Math.round on invalid inputs.
+ * Never mixes currencies or financial scopes (MOCK / SANDBOX / PILOT / LIVE).
+ * Never deletes financial history — all adjustments/reversals are append-only with stable IDs.
  */
 
 export interface BalancedJournalLine {
@@ -498,16 +503,19 @@ export function validateRefundDecision(params: {
   refundAmount: number;
   verifiedPaidAmount: number;
   alreadyRefundedAmount: number;
+  pendingReservedAmount?: number;
   currency: string;
   hasVerifiedEvidence?: boolean;
+  evidenceSubmittedByUid?: string | null;
 }): { allowed: boolean; reason?: string } {
-  if (!isValidMinorUnitAmount(params.refundAmount, params.currency, false)) {
+  if (!isStrictIntegerMinorUnitAmount(params.refundAmount, params.currency, false)) {
     return { allowed: false, reason: 'INVALID_REFUND_AMOUNT' };
   }
   if (!VALID_REFUND_TRANSITIONS[params.currentStatus]?.has(params.nextStatus)) {
     return { allowed: false, reason: `INVALID_REFUND_TRANSITION_${params.currentStatus}_TO_${params.nextStatus}` };
   }
-  const refundableBalance = Math.max(0, params.verifiedPaidAmount - params.alreadyRefundedAmount);
+  const reserved = Math.max(0, params.pendingReservedAmount ?? 0);
+  const refundableBalance = Math.max(0, params.verifiedPaidAmount - params.alreadyRefundedAmount - reserved);
   if (params.refundAmount > refundableBalance) {
     return { allowed: false, reason: 'REFUND_EXCEEDS_REFUNDABLE_BALANCE' };
   }
@@ -515,8 +523,13 @@ export function validateRefundDecision(params: {
   if (params.nextStatus === 'APPROVED' && params.requestedByUid === params.actorUid) {
     return { allowed: false, reason: 'MAKER_CHECKER_REQUIRED: Requester cannot approve own refund.' };
   }
-  if (params.nextStatus === 'CONFIRMED' && !params.hasVerifiedEvidence) {
-    return { allowed: false, reason: 'VERIFIED_EVIDENCE_REQUIRED: Cannot confirm refund without provider or bank evidence.' };
+  if (params.nextStatus === 'CONFIRMED') {
+    if (!params.hasVerifiedEvidence) {
+      return { allowed: false, reason: 'VERIFIED_EVIDENCE_REQUIRED: Cannot confirm refund without provider or bank evidence.' };
+    }
+    if (params.evidenceSubmittedByUid && params.evidenceSubmittedByUid === params.actorUid) {
+      return { allowed: false, reason: 'MAKER_CHECKER_REQUIRED: Evidence submitter cannot be the sole confirmer of the refund.' };
+    }
   }
   return { allowed: true };
 }
@@ -860,6 +873,9 @@ export function resolveCanonicalBillingObligation(
     reason,
   });
 
+  if (!VALID_OBLIGATION_TYPES.has(input.obligationType)) {
+    return baseFail(`Loại nghĩa vụ thanh toán không hợp lệ: ${String(input.obligationType)}.`);
+  }
   if (!input.orderId.trim()) return baseFail('Thiếu mã đơn hàng.');
   if (!cur) return baseFail('Thiếu mã tiền tệ chuẩn.');
   const blockedStatuses = ['CANCELLED', 'VOID', 'DRAFT', 'REJECTED'];
@@ -867,8 +883,11 @@ export function resolveCanonicalBillingObligation(
     return baseFail(`Đơn hàng ở trạng thái ${input.orderStatus} không thể tạo nghĩa vụ thanh toán.`);
   }
 
-  const paid = Math.max(0, Math.round(input.verifiedPaidAmount ?? 0));
-  const pending = Math.max(0, Math.round(input.activePendingAmount ?? 0));
+  const paid = input.verifiedPaidAmount ?? 0;
+  const pending = input.activePendingAmount ?? 0;
+  if (!isStrictIntegerMinorUnitAmount(paid, cur, true) || !isStrictIntegerMinorUnitAmount(pending, cur, true)) {
+    return baseFail('Số tiền đã thanh toán hoặc đang chờ không phải số nguyên đơn vị nhỏ nhất hợp lệ.');
+  }
 
   if (input.obligationType === 'approved_invoice') {
     if (!input.invoiceId) return baseFail('Thiếu invoiceId cho nghĩa vụ thanh toán hóa đơn.');
@@ -927,9 +946,9 @@ export function resolveCanonicalBillingObligation(
     return baseFail('Đơn hàng chưa có bản chụp giá (pricing snapshot) được phê duyệt chính thức.');
   }
 
-  const approvedTotal = Math.round(input.approvedOrderTotal ?? 0);
-  if (!isValidMinorUnitAmount(approvedTotal, cur, false)) {
-    return baseFail('Tổng giá trị đơn hàng đã duyệt không hợp lệ.');
+  const approvedTotal = input.approvedOrderTotal;
+  if (!isStrictIntegerMinorUnitAmount(approvedTotal, cur, false)) {
+    return baseFail('Tổng giá trị đơn hàng đã duyệt không phải số nguyên đơn vị nhỏ nhất hợp lệ.');
   }
 
   const orderRemaining = Math.max(0, approvedTotal - paid - pending);
@@ -1144,4 +1163,422 @@ export function buildReversalJournalEntry(params: {
       { accountCode: '1121', accountName: 'Cash / Provider Clearing', debit: 0, credit: params.amount, currency: params.currency },
     ],
   });
+}
+
+// =====================================================================
+// V3.9.7 MEGA PROMPT 20 — FINAL FINANCIAL INTEGRITY PURE ENGINES
+// =====================================================================
+
+/**
+ * Derives the single canonical FinancialScope (MOCK | SANDBOX | PILOT | LIVE) from
+ * server-verified environment and order flags. Never trusts client-submitted `isPilot`.
+ */
+export function deriveCanonicalFinancialScope(params: {
+  environment: PaymentEnvironmentMode;
+  orderIsPilot?: boolean;
+  orderDataScope?: string | null;
+  orderFinancialScope?: FinancialScope | null;
+}): FinancialScope {
+  if (params.environment === 'mock') return 'MOCK';
+  if (params.environment === 'sandbox') return 'SANDBOX';
+  if (
+    params.orderFinancialScope === 'MOCK' ||
+    params.orderFinancialScope === 'SANDBOX' ||
+    params.orderFinancialScope === 'PILOT'
+  ) {
+    return params.orderFinancialScope;
+  }
+  if (params.orderIsPilot === true || String(params.orderDataScope || '').toLowerCase() === 'pilot') {
+    return 'PILOT';
+  }
+  return 'LIVE';
+}
+
+export function isScopeCompatible(
+  intentScope: FinancialScope | undefined | null,
+  recordScope: FinancialScope | undefined | null,
+  fallbackEnvironment?: PaymentEnvironmentMode
+): boolean {
+  const normalizedIntent =
+    intentScope || (fallbackEnvironment === 'live' ? 'LIVE' : fallbackEnvironment === 'sandbox' ? 'SANDBOX' : 'MOCK');
+  const normalizedRecord =
+    recordScope || (fallbackEnvironment === 'live' ? 'LIVE' : fallbackEnvironment === 'sandbox' ? 'SANDBOX' : 'MOCK');
+  return normalizedIntent === normalizedRecord;
+}
+
+/**
+ * Rejects fractional floats, strings, NaN, Infinity, negative numbers (unless allowZero),
+ * and unsupported currencies — NEVER silently rounds!
+ */
+export function assertStrictMinorUnitInteger(
+  value: unknown,
+  currency: string,
+  fieldName: string,
+  allowZero = false
+): number {
+  if (!isStrictIntegerMinorUnitAmount(value, currency, allowZero)) {
+    throw new Error(
+      `INVALID_MINOR_UNIT_AMOUNT: ${fieldName} must be a strict safe integer in ${currency.toUpperCase()} minor units (no fractional rounding).`
+    );
+  }
+  return value;
+}
+
+/**
+ * Validates that an invoice strictly belongs to the target order, organization, currency,
+ * and financial scope, is issued/partially paid, and retains a positive integer balance.
+ */
+export function validateInvoiceObligationOwnership(params: {
+  invoice: Record<string, unknown>;
+  expectedOrderId: string;
+  expectedOrganizationId: string | null;
+  expectedCurrency: string;
+  expectedScope: FinancialScope;
+}): { valid: boolean; reason?: string; amountRemaining: number } {
+  const inv = params.invoice;
+  if (String(inv.orderId || '') !== params.expectedOrderId) {
+    return { valid: false, reason: 'INVOICE_ORDER_MISMATCH: Hóa đơn không thuộc đơn hàng này.', amountRemaining: 0 };
+  }
+  const invOrg = typeof inv.organizationId === 'string' ? inv.organizationId : null;
+  if (invOrg !== params.expectedOrganizationId) {
+    return { valid: false, reason: 'INVOICE_ORG_MISMATCH: Hóa đơn không thuộc tổ chức hiện tại.', amountRemaining: 0 };
+  }
+  const invCurrency = String(inv.currency || '').trim().toUpperCase();
+  if (!invCurrency || invCurrency !== params.expectedCurrency.toUpperCase()) {
+    return { valid: false, reason: 'INVOICE_CURRENCY_MISMATCH: Tiền tệ hóa đơn không khớp đơn hàng.', amountRemaining: 0 };
+  }
+  const invScopeRaw = typeof inv.financialScope === 'string' ? inv.financialScope.toUpperCase() : null;
+  if (invScopeRaw && invScopeRaw !== params.expectedScope) {
+    return { valid: false, reason: 'INVOICE_SCOPE_MISMATCH: Hóa đơn khác phạm vi tài chính (MOCK/SANDBOX/PILOT/LIVE).', amountRemaining: 0 };
+  }
+  if (!invScopeRaw && params.expectedScope === 'LIVE' && (inv.isPilot === true || inv.environment === 'mock' || inv.environment === 'sandbox')) {
+    return { valid: false, reason: 'INVOICE_SCOPE_MISMATCH: Không thể thanh toán hóa đơn pilot/mock/sandbox bằng luồng LIVE.', amountRemaining: 0 };
+  }
+  const status = String(inv.status || '').toUpperCase();
+  if (status !== 'ISSUED' && status !== 'PARTIALLY_PAID') {
+    return { valid: false, reason: `INVOICE_NOT_PAYABLE: Trạng thái hóa đơn (${status || 'UNKNOWN'}) không hợp lệ để thanh toán.`, amountRemaining: 0 };
+  }
+  const rem = inv.amountRemaining;
+  if (!isStrictIntegerMinorUnitAmount(rem, params.expectedCurrency, false)) {
+    return { valid: false, reason: 'INVOICE_BALANCE_INVALID: Số dư còn lại của hóa đơn phải là số nguyên dương hợp lệ.', amountRemaining: 0 };
+  }
+  return { valid: true, amountRemaining: rem };
+}
+
+/**
+ * Generates deterministic, idempotent ledger document IDs derived from canonical transaction identity.
+ * Guarantees retries or crash recovery CANNOT create duplicate transactions, allocations, journals,
+ * commission accruals, or supplier payables.
+ */
+export function buildDeterministicPostingIds(params: {
+  financialScope: FinancialScope;
+  providerId: string;
+  merchantAccountId: string;
+  paymentIntentId: string;
+  providerTransactionIdentity: string;
+  kind?: 'CAPTURE' | 'OVERPAYMENT_EXCEPTION' | 'REFUND_REVERSAL';
+}): {
+  postingKey: string;
+  transactionId: string;
+  allocationId: string;
+  journalId: string;
+  commissionId: string;
+  supplierPayableId: string;
+  commissionReversalJournalId: string;
+} {
+  const kind = params.kind || 'CAPTURE';
+  const raw = [
+    kind,
+    params.financialScope,
+    params.providerId.trim().toUpperCase(),
+    params.merchantAccountId.trim(),
+    params.paymentIntentId.trim(),
+    params.providerTransactionIdentity.trim(),
+  ].join('::');
+  const hash = crypto.createHash('sha256').update(raw, 'utf8').digest('hex').slice(0, 20);
+  const prefix = kind === 'REFUND_REVERSAL' ? 'rev' : kind === 'OVERPAYMENT_EXCEPTION' ? 'exc' : 'cap';
+  return {
+    postingKey: hash,
+    transactionId: `ptx_${prefix}_${hash}`,
+    allocationId: `palloc_${prefix}_${hash}`,
+    journalId: `jrn_${prefix}_${hash}`,
+    commissionId: `comm_${prefix}_${hash}`,
+    supplierPayableId: `spay_${prefix}_${hash}`,
+    commissionReversalJournalId: `jrn_crev_${hash}`,
+  };
+}
+
+/**
+ * Computes exact refundable balance inside a transaction from verified original funds
+ * minus already confirmed refunds minus active approved/processing refund reservations.
+ */
+export function computeFreshRefundableBalance(params: {
+  verifiedOriginalPaidAmount: number;
+  confirmedRefundedAmount: number;
+  pendingApprovedReservations: number;
+  currency: string;
+}): {
+  refundableBalance: number;
+  valid: boolean;
+  reason?: string;
+} {
+  if (!isStrictIntegerMinorUnitAmount(params.verifiedOriginalPaidAmount, params.currency, false)) {
+    return { refundableBalance: 0, valid: false, reason: 'ORIGINAL_PAYMENT_NOT_VERIFIED' };
+  }
+  if (
+    !isStrictIntegerMinorUnitAmount(params.confirmedRefundedAmount, params.currency, true) ||
+    !isStrictIntegerMinorUnitAmount(params.pendingApprovedReservations, params.currency, true)
+  ) {
+    return { refundableBalance: 0, valid: false, reason: 'INVALID_REFUND_LEDGER_AMOUNTS' };
+  }
+  const available =
+    params.verifiedOriginalPaidAmount -
+    params.confirmedRefundedAmount -
+    params.pendingApprovedReservations;
+  return {
+    refundableBalance: Math.max(0, available),
+    valid: available >= 0,
+    reason: available < 0 ? 'REFUND_LEDGER_OVERDRAWN' : undefined,
+  };
+}
+
+export const VALID_EVIDENCE_TRANSITIONS: Record<RefundEvidenceStatus, ReadonlySet<RefundEvidenceStatus>> = {
+  SUBMITTED: new Set<RefundEvidenceStatus>(['UNDER_REVIEW', 'VERIFIED', 'REJECTED']),
+  UNDER_REVIEW: new Set<RefundEvidenceStatus>(['VERIFIED', 'REJECTED']),
+  VERIFIED: new Set<RefundEvidenceStatus>(['CONSUMED', 'REJECTED']),
+  REJECTED: new Set<RefundEvidenceStatus>([]),
+  CONSUMED: new Set<RefundEvidenceStatus>([]),
+};
+
+export function validateEvidenceVerification(params: {
+  evidenceStatus: RefundEvidenceStatus;
+  linkedSourceType: 'BANK_STATEMENT_TX' | 'PROVIDER_REFUND_TX' | 'NONE';
+  linkedSourceExists: boolean;
+  alreadyConsumed: boolean;
+  submittedByUid: string;
+  verifierUid: string;
+  expectedRefundId: string;
+  evidenceRefundId: string;
+  expectedAmount: number;
+  evidenceAmount: number;
+  expectedCurrency: string;
+  evidenceCurrency: string;
+}): { valid: boolean; reason?: string } {
+  if (params.evidenceRefundId !== params.expectedRefundId) {
+    return { valid: false, reason: 'EVIDENCE_REFUND_MISMATCH' };
+  }
+  if (params.alreadyConsumed || params.evidenceStatus === 'CONSUMED') {
+    return { valid: false, reason: 'EVIDENCE_ALREADY_CONSUMED' };
+  }
+  if (params.evidenceStatus !== 'VERIFIED') {
+    return { valid: false, reason: `EVIDENCE_NOT_VERIFIED_STATUS_${params.evidenceStatus}` };
+  }
+  if (params.linkedSourceType === 'NONE' || !params.linkedSourceExists) {
+    return { valid: false, reason: 'EVIDENCE_SOURCE_RECORD_MISSING' };
+  }
+  if (params.submittedByUid === params.verifierUid) {
+    return { valid: false, reason: 'MAKER_CHECKER_REQUIRED: Evidence submitter cannot be the sole verifier/confirmer.' };
+  }
+  if (
+    params.evidenceAmount !== params.expectedAmount ||
+    params.evidenceCurrency.toUpperCase() !== params.expectedCurrency.toUpperCase()
+  ) {
+    return { valid: false, reason: 'EVIDENCE_AMOUNT_OR_CURRENCY_MISMATCH' };
+  }
+  return { valid: true };
+}
+
+/**
+ * Validates a persisted ProviderVerificationRecord against the active merchant configuration version.
+ * Config changes automatically invalidate prior LIVE_VERIFIED status.
+ */
+export function validateProviderReadinessPolicy(params: {
+  providerId: PaymentProviderId;
+  environment: PaymentEnvironmentMode;
+  merchantAccountId: string;
+  currentConfigVersion: string;
+  record: ProviderVerificationRecord | null;
+}): { verified: boolean; reason?: string } {
+  if (params.environment !== 'live') return { verified: true };
+  if (!params.record) {
+    return { verified: false, reason: 'PROVIDER_VERIFICATION_RECORD_MISSING' };
+  }
+  if (params.record.providerId !== params.providerId) {
+    return { verified: false, reason: 'PROVIDER_MISMATCH' };
+  }
+  if (params.record.merchantAccountId !== params.merchantAccountId) {
+    return { verified: false, reason: 'MERCHANT_ACCOUNT_MISMATCH' };
+  }
+  if (params.record.environment !== params.environment) {
+    return { verified: false, reason: 'ENVIRONMENT_MISMATCH' };
+  }
+  if (params.record.verificationStatus !== 'VERIFIED') {
+    return { verified: false, reason: `PROVIDER_VERIFICATION_${params.record.verificationStatus}` };
+  }
+  if (params.record.configurationVersion !== params.currentConfigVersion) {
+    return { verified: false, reason: 'INVALIDATED_BY_CONFIG_CHANGE' };
+  }
+  return { verified: true };
+}
+
+/**
+ * Builds an atomic obligation reservation document ID isolated by FinancialScope.
+ */
+export function buildObligationReservationDocId(financialScope: FinancialScope, obligationId: string): string {
+  const safeScope = financialScope.trim().toUpperCase();
+  const safeObl = obligationId.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+  return `${safeScope}_${safeObl}`;
+}
+
+/**
+ * Canonical KPI overview builder that refuses to derive `totalBilled` from `paymentIntents`.
+ * Returns `null` when canonical sources (`orders`, `billingDocuments`, `paymentTransactions`)
+ * are unavailable or unverified, separates currencies, and excludes MOCK/SANDBOX/PILOT.
+ */
+export function aggregateCanonicalFinanceKpis(params: {
+  currency: string;
+  orders: ReadonlyArray<{ orderId: string; currency: string; approvedTotal: number; financialScope?: FinancialScope; isPilot?: boolean; environment?: PaymentEnvironmentMode }> | null;
+  billingDocuments: ReadonlyArray<{ documentId: string; currency: string; amount: number; status?: string; financialScope?: FinancialScope; isPilot?: boolean; environment?: PaymentEnvironmentMode }> | null;
+  paymentTransactions: ReadonlyArray<{ transactionId: string; currency: string; amount: number; type?: string; status?: string; reconciled?: boolean; financialScope?: FinancialScope; isPilot?: boolean; environment?: PaymentEnvironmentMode }> | null;
+  receivables: ReadonlyArray<ReceivableItem & { financialScope?: FinancialScope; isPilot?: boolean; environment?: PaymentEnvironmentMode }> | null;
+  confirmedRefunds: ReadonlyArray<{ refundId: string; currency: string; amount: number; financialScope?: FinancialScope; isPilot?: boolean; environment?: PaymentEnvironmentMode }> | null;
+  commissions: ReadonlyArray<{ currency: string; amount: number; reversal?: boolean; financialScope?: FinancialScope; isPilot?: boolean }> | null;
+  supplierPayables: ReadonlyArray<{ currency: string; amount: number; financialScope?: FinancialScope; isPilot?: boolean }> | null;
+}) {
+  const cur = params.currency.trim().toUpperCase();
+  const isCommercialScope = (item: { financialScope?: FinancialScope; isPilot?: boolean; environment?: PaymentEnvironmentMode }) => {
+    if (item.isPilot === true) return false;
+    if (item.environment === 'mock' || item.environment === 'sandbox') return false;
+    if (item.financialScope && item.financialScope !== 'LIVE') return false;
+    return true;
+  };
+
+  let excludedNonCommercialCount = 0;
+
+  let grossOrderValue: number | null = null;
+  if (params.orders !== null) {
+    grossOrderValue = 0;
+    const seen = new Set<string>();
+    for (const o of params.orders) {
+      if (o.currency.toUpperCase() !== cur) continue;
+      if (!isCommercialScope(o)) {
+        excludedNonCommercialCount += 1;
+        continue;
+      }
+      if (seen.has(o.orderId)) continue;
+      seen.add(o.orderId);
+      grossOrderValue += Math.max(0, o.approvedTotal || 0);
+    }
+  }
+
+  let totalBilled: number | null = null;
+  if (params.billingDocuments !== null) {
+    totalBilled = 0;
+    for (const d of params.billingDocuments) {
+      if (d.currency.toUpperCase() !== cur) continue;
+      if (!isCommercialScope(d)) {
+        excludedNonCommercialCount += 1;
+        continue;
+      }
+      if (d.status && ['DRAFT', 'VOID', 'CANCELLED'].includes(d.status.toUpperCase())) continue;
+      totalBilled += Math.max(0, d.amount || 0);
+    }
+  }
+
+  let verifiedCashCollected: number | null = null;
+  let reconciledTxCount: number | null = null;
+  let totalCaptureTxCount = 0;
+  if (params.paymentTransactions !== null) {
+    verifiedCashCollected = 0;
+    reconciledTxCount = 0;
+    for (const t of params.paymentTransactions) {
+      if (t.currency.toUpperCase() !== cur) continue;
+      if (!isCommercialScope(t)) {
+        excludedNonCommercialCount += 1;
+        continue;
+      }
+      if (t.type === 'OVERPAYMENT_EXCEPTION' || t.type === 'REFUND_REVERSAL') continue;
+      if (t.status === 'VERIFIED_WEBHOOK' || t.status === 'RECONCILED') {
+        totalCaptureTxCount += 1;
+        verifiedCashCollected += Math.max(0, t.amount || 0);
+        if (t.reconciled === true || t.status === 'RECONCILED') reconciledTxCount += 1;
+      }
+    }
+  }
+
+  let confirmedRefundTotal: number | null = null;
+  if (params.confirmedRefunds !== null) {
+    confirmedRefundTotal = 0;
+    for (const r of params.confirmedRefunds) {
+      if (r.currency.toUpperCase() !== cur) continue;
+      if (!isCommercialScope(r)) {
+        excludedNonCommercialCount += 1;
+        continue;
+      }
+      confirmedRefundTotal += Math.max(0, r.amount || 0);
+    }
+  }
+
+  let outstandingReceivables: number | null = null;
+  let aging: ReceivableAgingSummary | null = null;
+  if (params.receivables !== null) {
+    const filtered = params.receivables.filter((r) => {
+      if (r.currency.toUpperCase() !== cur) return false;
+      if (!isCommercialScope(r)) {
+        excludedNonCommercialCount += 1;
+        return false;
+      }
+      return true;
+    });
+    aging = computeReceivableAging(filtered, cur);
+    outstandingReceivables = aging.outstandingAmount;
+  }
+
+  let netCommissionAccrual: number | null = null;
+  if (params.commissions !== null) {
+    netCommissionAccrual = 0;
+    for (const c of params.commissions) {
+      if (c.currency.toUpperCase() !== cur) continue;
+      if (!isCommercialScope(c)) continue;
+      netCommissionAccrual += c.reversal ? -Math.abs(c.amount || 0) : Math.max(0, c.amount || 0);
+    }
+  }
+
+  let supplierPayablesTotal: number | null = null;
+  if (params.supplierPayables !== null) {
+    supplierPayablesTotal = 0;
+    for (const s of params.supplierPayables) {
+      if (s.currency.toUpperCase() !== cur) continue;
+      if (!isCommercialScope(s)) continue;
+      supplierPayablesTotal += Math.max(0, s.amount || 0);
+    }
+  }
+
+  const netCollectedCash =
+    verifiedCashCollected !== null && confirmedRefundTotal !== null
+      ? Math.max(0, verifiedCashCollected - confirmedRefundTotal)
+      : null;
+
+  const reconciliationCompletionRate =
+    reconciledTxCount !== null && totalCaptureTxCount > 0
+      ? Number(((reconciledTxCount / totalCaptureTxCount) * 100).toFixed(2))
+      : null;
+
+  return {
+    currency: cur,
+    grossOrderValue,
+    totalBilled,
+    verifiedCashCollected,
+    confirmedRefundTotal,
+    netCollectedCash,
+    outstandingReceivables,
+    aging,
+    netCommissionAccrual,
+    supplierPayablesTotal,
+    reconciledTxCount,
+    totalCaptureTxCount,
+    reconciliationCompletionRate,
+    excludedNonCommercialCount,
+    sourcePolicy: 'CANONICAL_LEDGER_ONLY_NO_INTENT_BILLING',
+  };
 }

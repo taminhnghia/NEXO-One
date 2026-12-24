@@ -3,13 +3,18 @@ import type { Firestore } from 'firebase-admin/firestore';
 import {
   canTransitionPaymentStatus,
   ECOSYSTEM_PAYMENT_APPS,
+  isStrictIntegerMinorUnitAmount,
   isValidMinorUnitAmount,
   PAYMENT_PROVIDER_MAP,
+  VALID_OBLIGATION_TYPES,
   type BillingObligationType,
+  type FinancialScope,
   type PaymentAutomationEvent,
   type PaymentEnvironmentMode,
   type PaymentProviderId,
   type PaymentStatus,
+  type ProviderVerificationRecord,
+  type RefundEvidenceStatus,
   type RefundStatus,
 } from '../../src/data/paymentCore.js';
 import { getServerPaymentFeatureFlags } from '../envConfig.js';
@@ -26,24 +31,32 @@ import { getAdminDb } from '../lib/firebaseAdmin.js';
 import { createPaymentAccessToken, verifyPaymentAccessToken } from '../lib/orderReceiptToken.js';
 import { hasPermission } from '../lib/permissions.js';
 import {
-  buildNamespacedWebhookKey,
   claimWebhookIdempotency,
   updateWebhookExecutionState,
   verifyWebhookSignatureAndEnvelope,
 } from '../lib/webhookSecurity.js';
 import {
+  aggregateCanonicalFinanceKpis,
   aggregateFinanceKpisByCurrency,
   buildBalancedJournalEntry,
+  buildDeterministicPostingIds,
+  buildObligationReservationDocId,
   buildReversalJournalEntry,
   buildScopedIdempotencyFingerprint,
-  computeProportionalCommission,
+  computeFreshRefundableBalance,
   computeMarketplacePayable,
+  computeProportionalCommission,
   computeReceivableAging,
   computeScopedIdempotencyKey,
+  deriveCanonicalFinancialScope,
   dryRunBankReconciliationCsv,
   evaluateProviderCreationLease,
+  isScopeCompatible,
   resolveCanonicalBillingObligation,
   validateCorporateCreditUsage,
+  validateEvidenceVerification,
+  validateInvoiceObligationOwnership,
+  validateProviderReadinessPolicy,
   validateRefundDecision,
   verifyEcosystemHmacEnvelope,
   type FinanceKpiRecord,
@@ -67,6 +80,7 @@ export interface PaymentIntentRecord {
   providerId: PaymentProviderId;
   merchantAccountId: string;
   environment: PaymentEnvironmentMode;
+  financialScope: FinancialScope;
   amount: number;
   currency: string;
   amountPaid: number;
@@ -285,6 +299,7 @@ export function buildValidatedPaymentIntentRecord(params: {
   providerId: string;
   merchantAccountId?: string;
   environment: PaymentEnvironmentMode;
+  financialScope?: FinancialScope;
   canonicalOrderAmount: number;
   canonicalCurrency: string;
   canonicalPriceApproved: boolean;
@@ -370,6 +385,12 @@ export function buildValidatedPaymentIntentRecord(params: {
     providerId,
     merchantAccountId,
     environment: params.environment,
+    financialScope:
+      params.financialScope ||
+      deriveCanonicalFinancialScope({
+        environment: params.environment,
+        orderIsPilot: params.isPilot,
+      }),
     amount: params.canonicalOrderAmount,
     currency,
     amountPaid: 0,
@@ -428,12 +449,53 @@ export function listCheckoutEligibleMethods(currency: string, environment: Payme
   }));
 }
 
+function hasImmutablePricingSnapshot(order: Record<string, unknown>): boolean {
+  if (order.pricingSnapshotApproved === true) return true;
+  const hasSnapshotId = typeof order.pricingSnapshotId === 'string' && order.pricingSnapshotId.trim().length > 0;
+  return hasSnapshotId && order.priceApproved === true;
+}
+
+function readStrictOrderTotal(order: Record<string, unknown>, currency: string): number {
+  const raw = order.approvedTotal !== undefined ? order.approvedTotal : order.totalFirstPayment;
+  if (!isStrictIntegerMinorUnitAmount(raw, currency, false)) {
+    throw new AppError(
+      400,
+      'INVALID_ORDER_AMOUNT',
+      'Tổng giá trị đơn hàng đã duyệt phải là số nguyên dương theo đơn vị nhỏ nhất của tiền tệ (không tự làm tròn số lẻ).'
+    );
+  }
+  return raw;
+}
+
+async function resolveCurrentProviderConfigVersion(
+  db: Firestore,
+  providerId: PaymentProviderId,
+  merchantAccountId: string,
+  environment: PaymentEnvironmentMode
+): Promise<{ configVersion: string; record: ProviderVerificationRecord | null }> {
+  if (environment !== 'live') {
+    return { configVersion: 'non_live', record: null };
+  }
+  const verDocId = `${providerId}_${environment}_${merchantAccountId}`;
+  const [acctSnap, verSnap] = await Promise.all([
+    db.collection('merchantAccounts').doc(merchantAccountId).get(),
+    db.collection('providerVerifications').doc(verDocId).get(),
+  ]);
+  const configVersion = acctSnap.exists
+    ? String(acctSnap.data()?.configurationVersion || 'v1')
+    : String(process.env.PAYMENT_CONFIG_VERSION || 'v1');
+  const record = verSnap.exists ? (verSnap.data() as ProviderVerificationRecord) : null;
+  return { configVersion, record };
+}
+
 /**
  * Computes canonical payable billing obligations for an order (used by checkout UI & Customer Billing Center).
+ * Strictly isolates MOCK / SANDBOX / PILOT / LIVE scopes so mock/sandbox payments NEVER reduce live balances.
  */
 export async function resolveOrderObligationsForActor(
   actor: AuthenticatedActor,
-  orderId: string
+  orderId: string,
+  environment: PaymentEnvironmentMode = 'live'
 ) {
   assertActiveAuthenticatedActor(actor);
   const db = getDb();
@@ -449,6 +511,13 @@ export async function resolveOrderObligationsForActor(
     { allowOwner: true, readAllPermission: 'PAYMENT_VIEW' }
   );
 
+  const financialScope = deriveCanonicalFinancialScope({
+    environment,
+    orderIsPilot: order.isPilot === true,
+    orderDataScope: typeof order.dataScope === 'string' ? order.dataScope : null,
+    orderFinancialScope: typeof order.financialScope === 'string' ? (order.financialScope as FinancialScope) : null,
+  });
+
   const intentsSnap = await db
     .collection('paymentIntents')
     .where('orderId', '==', orderId)
@@ -458,8 +527,11 @@ export async function resolveOrderObligationsForActor(
   let activePending = 0;
   for (const doc of intentsSnap.docs) {
     const intent = doc.data() as PaymentIntentRecord;
+    // STRICT FinancialScope isolation (V3.9.7 P0): never let mock/sandbox reduce live balances!
+    if (!isScopeCompatible(financialScope, intent.financialScope, intent.environment)) continue;
     verifiedPaid += Math.max(0, intent.amountPaid || 0);
     if (
+      intent.paymentStatus === 'CREATED' ||
       intent.paymentStatus === 'PENDING' ||
       intent.paymentStatus === 'PROVIDER_REQUEST_PENDING' ||
       intent.paymentStatus === 'PROVIDER_REQUEST_PROCESSING'
@@ -468,13 +540,10 @@ export async function resolveOrderObligationsForActor(
     }
   }
 
-  const currency = String(order.currency || 'VND').toUpperCase();
-  const approvedOrderTotal = Math.round(Number(order.approvedTotal || order.totalFirstPayment || 0));
-  const pricingSnapshotApproved = Boolean(
-    order.pricingSnapshotApproved === true ||
-      order.priceApproved === true ||
-      order.commercialStatus === 'APPROVED'
-  );
+  const currency = String(order.currency || '').trim().toUpperCase();
+  if (!currency) throw new AppError(400, 'INVALID_CURRENCY', 'Đơn hàng thiếu mã tiền tệ chuẩn.');
+  const approvedOrderTotal = readStrictOrderTotal(order, currency);
+  const pricingSnapshotApproved = hasImmutablePricingSnapshot(order);
 
   const obligations = [
     resolveCanonicalBillingObligation({
@@ -489,28 +558,32 @@ export async function resolveOrderObligationsForActor(
     }),
   ];
 
-  if (Number(order.depositAmount || 0) > 0 && verifiedPaid === 0) {
-    obligations.push(
-      resolveCanonicalBillingObligation({
-        orderId,
-        orderStatus: String(order.status || ''),
-        currency,
-        obligationType: 'deposit',
-        pricingSnapshotApproved,
-        approvedOrderTotal,
-        depositAmount: Number(order.depositAmount),
-        verifiedPaidAmount: verifiedPaid,
-        activePendingAmount: activePending,
-      })
-    );
+  if (order.depositAmount !== undefined && order.depositAmount !== null && verifiedPaid === 0) {
+    if (isStrictIntegerMinorUnitAmount(order.depositAmount, currency, false)) {
+      obligations.push(
+        resolveCanonicalBillingObligation({
+          orderId,
+          orderStatus: String(order.status || ''),
+          currency,
+          obligationType: 'deposit',
+          pricingSnapshotApproved,
+          approvedOrderTotal,
+          depositAmount: order.depositAmount,
+          verifiedPaidAmount: verifiedPaid,
+          activePendingAmount: activePending,
+        })
+      );
+    }
   }
 
   return {
     orderId,
     currency,
+    financialScope,
     approvedOrderTotal,
     verifiedPaid,
     activePending,
+    pricingSnapshotApproved,
     obligations: obligations.filter((o) => o.valid),
   };
 }
@@ -532,20 +605,24 @@ export async function createServerPaymentIntent(
     body.total !== undefined ||
     body.discount !== undefined ||
     body.tax !== undefined ||
-    body.currency !== undefined
+    body.currency !== undefined ||
+    body.isPilot !== undefined ||
+    body.financialScope !== undefined
   ) {
     throw new AppError(
       400,
       'VALIDATION_ERROR',
-      'Không được gửi amount, total, discount, tax hoặc currency từ trình khách.'
+      'Không được gửi amount, total, discount, tax, currency, isPilot hoặc financialScope từ trình khách.'
     );
   }
 
   const orderId = typeof body.orderId === 'string' ? body.orderId.trim() : '';
   const idempotencyKey = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : '';
-  const obligationType = (typeof body.obligationType === 'string'
-    ? body.obligationType.trim()
-    : 'initial_payment') as BillingObligationType;
+  const rawObligationType = typeof body.obligationType === 'string' ? body.obligationType.trim() : 'initial_payment';
+  if (!VALID_OBLIGATION_TYPES.has(rawObligationType as BillingObligationType)) {
+    throw new AppError(400, 'INVALID_OBLIGATION_TYPE', `Loại nghĩa vụ thanh toán không được hỗ trợ: ${rawObligationType}`);
+  }
+  const obligationType = rawObligationType as BillingObligationType;
   const invoiceId = typeof body.invoiceId === 'string' ? body.invoiceId.trim() : null;
   const milestoneId = typeof body.milestoneId === 'string' ? body.milestoneId.trim() : null;
 
@@ -554,6 +631,27 @@ export async function createServerPaymentIntent(
   }
 
   const db = getDb();
+  const merchantAccountId = resolveDefaultMerchantAccountId(providerId, environment);
+
+  // Enforce identical provider readiness policy on direct API calls as checkout eligibility (§12)
+  if (environment === 'live' && providerId === 'PAYOS') {
+    const { configVersion, record } = await resolveCurrentProviderConfigVersion(db, providerId, merchantAccountId, environment);
+    const readiness = validateProviderReadinessPolicy({
+      providerId,
+      environment,
+      merchantAccountId,
+      currentConfigVersion: configVersion,
+      record,
+    });
+    if (!readiness.verified) {
+      throw new AppError(
+        403,
+        'PROVIDER_NOT_VERIFIED',
+        `Cổng ${providerId} chưa có bản ghi xác minh hợp lệ cho phiên bản cấu hình hiện tại (${readiness.reason}).`
+      );
+    }
+  }
+
   const orderSnap = await db.collection('orders').doc(orderId).get();
   if (!orderSnap.exists) {
     throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy đơn hàng.');
@@ -568,84 +666,45 @@ export async function createServerPaymentIntent(
     { allowOwner: true, readAllPermission: 'PAYMENT_CREATE' }
   );
 
-  // Load invoice or milestone if requested
-  let invoiceData: Record<string, unknown> | null = null;
-  if (obligationType === 'approved_invoice' && invoiceId) {
-    const invSnap = await db.collection('invoices').doc(invoiceId).get();
-    if (!invSnap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy hóa đơn.');
-    invoiceData = invSnap.data() || null;
-  }
-
-  // Gather verified paid and active pending amounts for this order
-  const existingIntentsSnap = await db
-    .collection('paymentIntents')
-    .where('orderId', '==', orderId)
-    .get();
-
-  let verifiedPaidAmount = 0;
-  let activePendingAmount = 0;
-  let activeIntentForSameObligation: PaymentIntentRecord | null = null;
-  const targetCandidateObligationId =
-    obligationType === 'approved_invoice' && invoiceId
-      ? `obl_inv_${invoiceId}`
-      : obligationType === 'milestone' && milestoneId
-        ? `obl_ms_${milestoneId}`
-        : `obl_${obligationType}_${orderId}`;
-
-  for (const doc of existingIntentsSnap.docs) {
-    const item = doc.data() as PaymentIntentRecord;
-    verifiedPaidAmount += Math.max(0, item.amountPaid || 0);
-    const isActive =
-      item.paymentStatus === 'CREATED' ||
-      item.paymentStatus === 'PENDING' ||
-      item.paymentStatus === 'PROVIDER_REQUEST_PENDING' ||
-      item.paymentStatus === 'PROVIDER_REQUEST_PROCESSING';
-    if (isActive && item.environment === environment) {
-      activePendingAmount += Math.max(0, item.amountRemaining || item.amount || 0);
-      if (item.obligationId === targetCandidateObligationId && item.idempotencyKey !== idempotencyKey) {
-        activeIntentForSameObligation = item;
-      }
-    }
-  }
-
+  const orgId = typeof order.organizationId === 'string' ? order.organizationId : null;
   const canonicalCurrency = String(order.currency || '').trim().toUpperCase();
-  const approvedOrderTotal = Math.round(Number(order.approvedTotal || order.totalFirstPayment || 0));
-  const pricingSnapshotApproved = Boolean(
-    order.pricingSnapshotApproved === true ||
-      order.priceApproved === true ||
-      order.commercialStatus === 'APPROVED'
-  );
-
-  const obligation = resolveCanonicalBillingObligation({
-    orderId,
-    orderStatus: String(order.status || ''),
-    currency: canonicalCurrency,
-    obligationType,
-    invoiceId,
-    invoiceStatus: invoiceData ? String(invoiceData.status || '') : null,
-    invoiceAmountRemaining: invoiceData ? Number(invoiceData.amountRemaining || 0) : null,
-    milestoneId,
-    milestoneApproved: Boolean(order.milestones?.find?.((m: { id?: string; approved?: boolean }) => m.id === milestoneId)?.approved),
-    milestoneAmountRemaining: Number(order.milestones?.find?.((m: { id?: string; amountRemaining?: number }) => m.id === milestoneId)?.amountRemaining || 0),
-    pricingSnapshotApproved,
-    approvedOrderTotal,
-    depositAmount: order.depositAmount ? Number(order.depositAmount) : null,
-    verifiedPaidAmount,
-    activePendingAmount: 0, // Check against active intent guard below
-    partialPaymentApproved: Boolean(order.partialPaymentApproved),
-    approvedPartialAmount: order.approvedPartialAmount ? Number(order.approvedPartialAmount) : null,
-    renewalDue: Boolean(order.renewalDue),
-    renewalAmount: order.renewalAmount ? Number(order.renewalAmount) : null,
+  if (!canonicalCurrency) {
+    throw new AppError(400, 'INVALID_CURRENCY', 'Đơn hàng thiếu mã tiền tệ chuẩn.');
+  }
+  const financialScope = deriveCanonicalFinancialScope({
+    environment,
+    orderIsPilot: order.isPilot === true,
+    orderDataScope: typeof order.dataScope === 'string' ? order.dataScope : null,
+    orderFinancialScope: typeof order.financialScope === 'string' ? (order.financialScope as FinancialScope) : null,
   });
 
-  if (!obligation.valid) {
-    throw new AppError(400, 'OBLIGATION_INVALID', obligation.reason || 'Nghĩa vụ thanh toán không hợp lệ.');
+  // Strict invoice ownership, org, currency, scope, status & balance validation (V3.9.7 §03)
+  let invoiceData: Record<string, unknown> | null = null;
+  let validatedInvoiceRemaining: number | null = null;
+  if (obligationType === 'approved_invoice') {
+    if (!invoiceId) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Thiếu invoiceId cho nghĩa vụ thanh toán hóa đơn.');
+    }
+    const invSnap = await db.collection('invoices').doc(invoiceId).get();
+    if (!invSnap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy hóa đơn.');
+    invoiceData = invSnap.data() || {};
+    const ownership = validateInvoiceObligationOwnership({
+      invoice: invoiceData,
+      expectedOrderId: orderId,
+      expectedOrganizationId: orgId,
+      expectedCurrency: canonicalCurrency,
+      expectedScope: financialScope,
+    });
+    if (!ownership.valid) {
+      throw new AppError(409, 'INVOICE_OWNERSHIP_INVALID', ownership.reason || 'Hóa đơn không hợp lệ.');
+    }
+    validatedInvoiceRemaining = ownership.amountRemaining;
   }
 
-  const orgId = typeof order.organizationId === 'string' ? order.organizationId : null;
-  const merchantAccountId = resolveDefaultMerchantAccountId(providerId, environment);
+  const approvedOrderTotal = readStrictOrderTotal(order, canonicalCurrency);
+  const pricingSnapshotApproved = hasImmutablePricingSnapshot(order);
 
-  // Scoped idempotency pre-check
+  // Scoped idempotency pre-check key
   const idemScopeKey = computeScopedIdempotencyKey({
     environment,
     providerId,
@@ -655,112 +714,193 @@ export async function createServerPaymentIntent(
     operationType: 'create_payment_intent',
     idempotencyKey,
   });
-  const requestFingerprint = buildScopedIdempotencyFingerprint({
-    environment,
-    providerId,
-    merchantAccountId,
-    organizationId: orgId,
-    customerId: actor.uid,
-    orderId,
-    obligationId: obligation.obligationId,
-    operationType: 'create_payment_intent',
-    idempotencyKey,
-    amount: obligation.payableAmount,
-    currency: obligation.currency,
-  });
 
   const idemRef = db.collection('idempotencyKeys').doc(idemScopeKey);
-  const existingIdemSnap = await idemRef.get();
-  if (existingIdemSnap.exists) {
-    const idemData = existingIdemSnap.data() || {};
-    if (idemData.requestFingerprint && idemData.requestFingerprint !== requestFingerprint) {
-      throw new AppError(
-        409,
-        'IDEMPOTENCY_PAYLOAD_MISMATCH',
-        'idempotencyKey đã được dùng với thông số giao dịch khác. Vui lòng tạo khóa mới.'
-      );
+
+  // ATOMIC transaction: read intents/order/invoice/idempotency/obligationReservation BEFORE ALL WRITES!
+  const persisted = await db.runTransaction(async (tx) => {
+    const txIdem = await tx.get(idemRef);
+    const txOrderSnap = await tx.get(db.collection('orders').doc(orderId));
+    if (!txOrderSnap.exists) throw new AppError(404, 'NOT_FOUND', 'Đơn hàng không tồn tại.');
+    const txOrder = txOrderSnap.data() || {};
+
+    let txInvRemaining = validatedInvoiceRemaining;
+    if (obligationType === 'approved_invoice' && invoiceId) {
+      const txInvSnap = await tx.get(db.collection('invoices').doc(invoiceId));
+      if (!txInvSnap.exists) throw new AppError(404, 'NOT_FOUND', 'Hóa đơn không tồn tại.');
+      const check = validateInvoiceObligationOwnership({
+        invoice: txInvSnap.data() || {},
+        expectedOrderId: orderId,
+        expectedOrganizationId: orgId,
+        expectedCurrency: canonicalCurrency,
+        expectedScope: financialScope,
+      });
+      if (!check.valid) {
+        throw new AppError(409, 'INVOICE_OWNERSHIP_INVALID', check.reason || 'Hóa đơn không hợp lệ.');
+      }
+      txInvRemaining = check.amountRemaining;
     }
-    const existingId = String(idemData.paymentIntentId || '');
-    if (existingId) {
-      const existingDoc = await db.collection('paymentIntents').doc(existingId).get();
+
+    // Recompute verified paid strictly inside this financialScope
+    const verifiedPaidAmount = isStrictIntegerMinorUnitAmount(
+      financialScope === 'LIVE' ? txOrder.verifiedPaidAmount : txOrder[`verifiedPaidAmount_${financialScope}`],
+      canonicalCurrency,
+      true
+    )
+      ? Number(financialScope === 'LIVE' ? txOrder.verifiedPaidAmount : txOrder[`verifiedPaidAmount_${financialScope}`])
+      : 0;
+
+    const candidateObligation = resolveCanonicalBillingObligation({
+      orderId,
+      orderStatus: String(txOrder.status || ''),
+      currency: canonicalCurrency,
+      obligationType,
+      invoiceId,
+      invoiceStatus: invoiceData ? String(invoiceData.status || '') : null,
+      invoiceAmountRemaining: txInvRemaining,
+      milestoneId,
+      milestoneApproved: Boolean(
+        txOrder.milestones?.find?.((m: { id?: string; approved?: boolean }) => m.id === milestoneId)?.approved
+      ),
+      milestoneAmountRemaining: txOrder.milestones?.find?.(
+        (m: { id?: string; amountRemaining?: number }) => m.id === milestoneId
+      )?.amountRemaining ?? null,
+      pricingSnapshotApproved,
+      approvedOrderTotal,
+      depositAmount: txOrder.depositAmount ?? null,
+      verifiedPaidAmount,
+      activePendingAmount: 0,
+      partialPaymentApproved: Boolean(txOrder.partialPaymentApproved),
+      approvedPartialAmount: txOrder.approvedPartialAmount ?? null,
+      renewalDue: Boolean(txOrder.renewalDue),
+      renewalAmount: txOrder.renewalAmount ?? null,
+    });
+
+    if (!candidateObligation.valid) {
+      throw new AppError(400, 'OBLIGATION_INVALID', candidateObligation.reason || 'Nghĩa vụ thanh toán không hợp lệ.');
+    }
+
+    const requestFingerprint = buildScopedIdempotencyFingerprint({
+      environment,
+      providerId,
+      merchantAccountId,
+      organizationId: orgId,
+      customerId: actor.uid,
+      orderId,
+      obligationId: candidateObligation.obligationId,
+      operationType: 'create_payment_intent',
+      idempotencyKey,
+      amount: candidateObligation.payableAmount,
+      currency: candidateObligation.currency,
+    });
+
+    if (txIdem.exists) {
+      const txIdemData = txIdem.data() || {};
+      if (txIdemData.requestFingerprint !== requestFingerprint) {
+        throw new AppError(409, 'IDEMPOTENCY_PAYLOAD_MISMATCH', 'idempotencyKey đã được dùng với thông số giao dịch khác.');
+      }
+      const existingId = String(txIdemData.paymentIntentId || '');
+      const existingDoc = await tx.get(db.collection('paymentIntents').doc(existingId));
       if (existingDoc.exists) {
         const existingIntent = existingDoc.data() as PaymentIntentRecord;
-        // Re-verify caller authorization before returning existing record
         assertResourceAccess(
           actor,
           { ownerUid: existingIntent.customerId, organizationId: existingIntent.organizationId },
           { allowOwner: true, readAllPermission: 'PAYMENT_VIEW' }
         );
-        return {
-          intent: toSafePaymentIntentDto(existingIntent),
-          deduplicated: true,
-          paymentAccessToken: createPaymentAccessToken({
-            paymentIntentId: existingIntent.paymentIntentId,
-            orderId: existingIntent.orderId,
-            organizationId: existingIntent.organizationId,
-          }),
-        };
-      }
-    }
-  }
-
-  // Prevent duplicate active intents for the same obligation unless caller explicitly cancels first
-  if (activeIntentForSameObligation) {
-    throw new AppError(
-      409,
-      'DUPLICATE_ACTIVE_INTENT',
-      `Đã có yêu cầu thanh toán đang chờ xử lý (${activeIntentForSameObligation.merchantReference}). Vui lòng hoàn tất hoặc hủy yêu cầu cũ trước.`,
-      { existingPaymentIntentId: activeIntentForSameObligation.paymentIntentId }
-    );
-  }
-
-  if (activePendingAmount + obligation.payableAmount > approvedOrderTotal - verifiedPaidAmount && obligationType !== 'approved_invoice') {
-    throw new AppError(
-      409,
-      'DUPLICATE_ACTIVE_INTENT',
-      'Tổng số tiền yêu cầu thanh toán đang mở vượt quá số dư còn lại của đơn hàng.'
-    );
-  }
-
-  const intent = buildValidatedPaymentIntentRecord({
-    actorUid: actor.uid,
-    organizationId: orgId,
-    orderId,
-    invoiceId,
-    obligationId: obligation.obligationId,
-    obligationType: obligation.obligationType,
-    providerId,
-    merchantAccountId,
-    environment,
-    canonicalOrderAmount: obligation.payableAmount,
-    canonicalCurrency: obligation.currency,
-    canonicalPriceApproved: true,
-    idempotencyKey,
-    correlationId,
-    isPilot: Boolean(order.isPilot || order.dataScope === 'pilot'),
-  });
-
-  const docRef = db.collection('paymentIntents').doc(intent.paymentIntentId);
-  const orderCodeKey = `${providerId}_${environment}_${intent.providerOrderCode}`;
-  const orderCodeRef = db.collection('providerOrderCodes').doc(orderCodeKey);
-
-  const persisted = await db.runTransaction(async (tx) => {
-    const txIdem = await tx.get(idemRef);
-    if (txIdem.exists) {
-      const txIdemData = txIdem.data() || {};
-      if (txIdemData.requestFingerprint !== requestFingerprint) {
-        throw new AppError(409, 'IDEMPOTENCY_PAYLOAD_MISMATCH', 'idempotencyKey đã được dùng với thông số khác.');
-      }
-      const existingId = String(txIdemData.paymentIntentId || '');
-      const existingDoc = await tx.get(db.collection('paymentIntents').doc(existingId));
-      if (existingDoc.exists) {
-        return { intent: existingDoc.data() as PaymentIntentRecord, deduplicated: true };
+        return { intent: existingIntent, deduplicated: true };
       }
     }
 
+    // ATOMIC OBLIGATION RESERVATION (closes concurrent double-reservation across different idempotency keys/providers/sessions!)
+    const reservationDocId = buildObligationReservationDocId(financialScope, candidateObligation.obligationId);
+    const reservationRef = db.collection('obligationReservations').doc(reservationDocId);
+    const reservationSnap = await tx.get(reservationRef);
+    if (reservationSnap.exists) {
+      const resData = reservationSnap.data() || {};
+      if (resData.status === 'RESERVED' || resData.status === 'UNCERTAIN_LOCKED') {
+        throw new AppError(
+          409,
+          'DUPLICATE_ACTIVE_INTENT',
+          `Nghĩa vụ thanh toán ${candidateObligation.obligationId} đang được giữ chỗ bởi giao dịch ${String(resData.paymentIntentId || '')}.`,
+          { existingPaymentIntentId: resData.paymentIntentId || null }
+        );
+      }
+    }
+
+    const intent = buildValidatedPaymentIntentRecord({
+      actorUid: actor.uid,
+      organizationId: orgId,
+      orderId,
+      invoiceId,
+      obligationId: candidateObligation.obligationId,
+      obligationType: candidateObligation.obligationType,
+      providerId,
+      merchantAccountId,
+      environment,
+      financialScope,
+      canonicalOrderAmount: candidateObligation.payableAmount,
+      canonicalCurrency: candidateObligation.currency,
+      canonicalPriceApproved: true,
+      idempotencyKey,
+      correlationId,
+      isPilot: financialScope === 'PILOT',
+    });
+
+    const docRef = db.collection('paymentIntents').doc(intent.paymentIntentId);
+    const orderCodeKey = `${providerId}_${environment}_${intent.providerOrderCode}`;
+    const orderCodeRef = db.collection('providerOrderCodes').doc(orderCodeKey);
     const txCode = await tx.get(orderCodeRef);
     if (txCode.exists) {
       throw new AppError(409, 'CONFLICT', 'Mã orderCode số bị trùng; vui lòng thử lại.');
+    }
+
+    const obligationRef = db.collection('billingObligations').doc(reservationDocId);
+    const obligationSnap = await tx.get(obligationRef);
+
+    // ===== ALL READS COMPLETE — WRITES BEGIN =====
+
+    tx.set(reservationRef, {
+      reservationId: reservationDocId,
+      obligationId: candidateObligation.obligationId,
+      orderId,
+      organizationId: orgId,
+      customerId: actor.uid,
+      paymentIntentId: intent.paymentIntentId,
+      financialScope,
+      environment,
+      reservedAmount: intent.amount,
+      currency: intent.currency,
+      status: 'RESERVED',
+      createdAt: intent.createdAt,
+      updatedAt: intent.createdAt,
+    });
+
+    if (!obligationSnap.exists) {
+      tx.set(obligationRef, {
+        obligationId: candidateObligation.obligationId,
+        orderId,
+        invoiceId,
+        organizationId: orgId,
+        customerId: actor.uid,
+        obligationType: candidateObligation.obligationType,
+        financialScope,
+        environment,
+        totalAmount: intent.amount,
+        verifiedPaidAmount: 0,
+        remainingAmount: intent.amount,
+        currency: intent.currency,
+        status: 'RESERVED',
+        activePaymentIntentId: intent.paymentIntentId,
+        createdAt: intent.createdAt,
+        updatedAt: intent.createdAt,
+      });
+    } else {
+      tx.update(obligationRef, {
+        status: 'RESERVED',
+        activePaymentIntentId: intent.paymentIntentId,
+        updatedAt: intent.createdAt,
+      });
     }
 
     tx.set(idemRef, {
@@ -768,6 +908,7 @@ export async function createServerPaymentIntent(
       requestFingerprint,
       providerId,
       environment,
+      financialScope,
       merchantAccountId,
       organizationId: orgId,
       customerId: actor.uid,
@@ -781,6 +922,7 @@ export async function createServerPaymentIntent(
       providerId,
       merchantAccountId,
       environment,
+      financialScope,
       createdAt: intent.createdAt,
     });
 
@@ -802,6 +944,7 @@ export async function createServerPaymentIntent(
         amount: intent.amount,
         currency: intent.currency,
         environment,
+        financialScope,
       },
       tx
     );
@@ -823,6 +966,7 @@ export async function createServerPaymentIntent(
           amount: intent.amount,
           currency: intent.currency,
           environment,
+          financialScope,
         },
       },
       tx
@@ -846,7 +990,7 @@ export async function createServerPaymentIntent(
     };
   }
 
-  // Acquire lease and invoke provider adapter with recoverable state transitions
+  const docRef = db.collection('paymentIntents').doc(persisted.intent.paymentIntentId);
   const invoked = await executeProviderLinkCreation(db, docRef, persisted.intent, correlationId);
   return {
     intent: toSafePaymentIntentDto(invoked.intent),
@@ -1155,20 +1299,67 @@ export async function cancelPaymentIntent(
   await adapter.cancelPayment(intent.providerOrderCode, intent.environment, reason || 'User cancelled').catch(() => null);
 
   const nowIso = new Date().toISOString();
-  await docRef.update({
-    paymentStatus: 'CANCELLED' as PaymentStatus,
-    leaseOwner: null,
-    leaseExpiresAtMs: null,
-    updatedAt: nowIso,
-  });
-  await appendFinancialAuditLog(db, {
-    actorUid: actor.uid,
-    action: 'PAYMENT_INTENT_CANCELLED',
-    entityType: 'paymentIntent',
-    entityId: paymentIntentId,
-    organizationId: intent.organizationId,
-    correlationId,
-    detail: { reason: reason || 'User cancelled', previousStatus: intent.paymentStatus },
+  const reservationDocId = buildObligationReservationDocId(
+    intent.financialScope || deriveCanonicalFinancialScope({ environment: intent.environment, orderIsPilot: intent.isPilot }),
+    intent.obligationId
+  );
+
+  // Never release reservation if provider outcome is uncertain
+  const shouldReleaseReservation = !intent.lastErrorUncertain && intent.paymentStatus !== 'RECONCILIATION_REQUIRED';
+
+  await db.runTransaction(async (tx) => {
+    const freshSnap = await tx.get(docRef);
+    if (!freshSnap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy PaymentIntent.');
+    const fresh = freshSnap.data() as PaymentIntentRecord;
+    const resRef = db.collection('obligationReservations').doc(reservationDocId);
+    const resSnap = await tx.get(resRef);
+    const oblRef = db.collection('billingObligations').doc(reservationDocId);
+    const oblSnap = await tx.get(oblRef);
+
+    if (!canTransitionPaymentStatus(fresh.paymentStatus, 'CANCELLED')) {
+      throw new AppError(409, 'INVALID_STATE_TRANSITION', `Không thể hủy giao dịch ở trạng thái ${fresh.paymentStatus}.`);
+    }
+
+    tx.update(docRef, {
+      paymentStatus: 'CANCELLED' as PaymentStatus,
+      leaseOwner: null,
+      leaseExpiresAtMs: null,
+      updatedAt: nowIso,
+    });
+
+    if (shouldReleaseReservation && resSnap.exists && resSnap.data()?.paymentIntentId === paymentIntentId) {
+      tx.update(resRef, {
+        status: 'RELEASED',
+        releasedAt: nowIso,
+        releasedReason: reason || 'User cancelled',
+        updatedAt: nowIso,
+      });
+    }
+    if (shouldReleaseReservation && oblSnap.exists && oblSnap.data()?.activePaymentIntentId === paymentIntentId) {
+      tx.update(oblRef, {
+        status: 'OPEN',
+        activePaymentIntentId: null,
+        updatedAt: nowIso,
+      });
+    }
+
+    await appendFinancialAuditLog(
+      db,
+      {
+        actorUid: actor.uid,
+        action: 'PAYMENT_INTENT_CANCELLED',
+        entityType: 'paymentIntent',
+        entityId: paymentIntentId,
+        organizationId: intent.organizationId,
+        correlationId,
+        detail: {
+          reason: reason || 'User cancelled',
+          previousStatus: fresh.paymentStatus,
+          reservationReleased: shouldReleaseReservation,
+        },
+      },
+      tx
+    );
   });
   return { paymentIntentId, paymentStatus: 'CANCELLED' as PaymentStatus, updatedAt: nowIso };
 }
@@ -1270,11 +1461,19 @@ export async function processVerifiedPaymentWebhook(params: {
     return { accepted: true, verificationProbe: true, duplicate: false, providerId };
   }
 
+  // Reject missing currency — NEVER silently default to VND outside verified payOS payloads
+  if (!verifiedCurrency || !/^[A-Z]{3}$/.test(verifiedCurrency.toUpperCase())) {
+    throw new AppError(400, 'CURRENCY_REQUIRED', 'Webhook thiếu mã tiền tệ hợp lệ.');
+  }
+
   const db = getDb();
-  // Trusted dedupe key derived strictly from signed provider transaction ID (never arbitrary caller header alone)
-  const trustedDedupeId = verifiedTxRef || `${verifiedOrderCode}_${verifiedAmount}_${paid ? 'paid' : 'fail'}`;
+  const merchantKey = verifiedMerchantAccount || resolveDefaultMerchantAccountId(providerId, params.environment);
+  const txIdentity = verifiedTxRef || `${verifiedOrderCode}_${verifiedAmount}_${paid ? 'paid' : 'fail'}`;
+  // Namespaced strictly by provider + merchantAccountId + environment + providerTransactionId
+  const namespacedDedupeKey = `${merchantKey}::${params.environment}::${txIdentity}`;
+
   const claim = await claimWebhookIdempotency(db, {
-    idempotencyKey: trustedDedupeId,
+    idempotencyKey: namespacedDedupeKey,
     eventType: 'payment.webhook',
     provider: providerId.toLowerCase(),
     correlationId: params.correlationId,
@@ -1316,16 +1515,35 @@ export async function processVerifiedPaymentWebhook(params: {
       throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy PaymentIntent tương ứng mã giao dịch.');
     }
 
+    // STRICT FIRESTORE READ-BEFORE-WRITE TRANSACTION WITH DETERMINISTIC POSTING IDs (V3.9.7 §05 & §06)
     const postingResult = await db.runTransaction(async (tx) => {
+      // ===== PHASE 1: READ EVERYTHING FIRST =====
       const fresh = await tx.get(intentDocRef!);
       if (!fresh.exists) throw new AppError(404, 'NOT_FOUND', 'PaymentIntent không tồn tại.');
       const intent = fresh.data() as PaymentIntentRecord;
 
+      const intentScope: FinancialScope =
+        intent.financialScope || deriveCanonicalFinancialScope({ environment: intent.environment, orderIsPilot: intent.isPilot });
+
+      if (intent.providerId !== providerId) {
+        throw new AppError(409, 'PROVIDER_MISMATCH', 'Nhà cung cấp webhook không khớp PaymentIntent.');
+      }
       if (intent.environment !== params.environment) {
         throw new AppError(409, 'ENVIRONMENT_MISMATCH', 'Không chấp nhận webhook sai môi trường (mock/sandbox/live).');
       }
+      if (verifiedOrderCode > 0 && intent.providerOrderCode !== verifiedOrderCode) {
+        throw new AppError(409, 'ORDER_CODE_MISMATCH', 'providerOrderCode webhook không khớp PaymentIntent.');
+      }
       if (intent.currency.toUpperCase() !== verifiedCurrency.toUpperCase()) {
         throw new AppError(409, 'CURRENCY_MISMATCH', 'Tiền tệ webhook không khớp PaymentIntent.');
+      }
+      if (
+        intent.providerPaymentLinkId &&
+        providerId === 'PAYOS' &&
+        params.environment === 'live' &&
+        !verifiedPaymentLinkId
+      ) {
+        throw new AppError(409, 'PAYMENT_LINK_MISMATCH', 'Thiếu paymentLinkId bắt buộc từ payOS webhook.');
       }
       if (
         verifiedPaymentLinkId &&
@@ -1336,35 +1554,79 @@ export async function processVerifiedPaymentWebhook(params: {
       }
       if (
         verifiedMerchantAccount &&
-        params.environment === 'live' &&
         intent.merchantAccountId &&
+        params.environment === 'live' &&
         intent.merchantAccountId !== verifiedMerchantAccount
       ) {
         throw new AppError(409, 'MERCHANT_MISMATCH', 'Tài khoản merchant nhận tiền không khớp PaymentIntent.');
       }
+      if (!isStrictIntegerMinorUnitAmount(verifiedAmount, intent.currency, false)) {
+        throw new AppError(409, 'AMOUNT_MISMATCH', 'Số tiền webhook không phải số nguyên đơn vị nhỏ nhất hợp lệ.');
+      }
 
-      if (!Number.isSafeInteger(verifiedAmount) || verifiedAmount <= 0) {
-        throw new AppError(409, 'AMOUNT_MISMATCH', 'Số tiền webhook không hợp lệ.');
+      const postingIds = buildDeterministicPostingIds({
+        financialScope: intentScope,
+        providerId,
+        merchantAccountId: intent.merchantAccountId,
+        paymentIntentId: intent.paymentIntentId,
+        providerTransactionIdentity: txIdentity,
+        kind: paid && verifiedAmount > intent.amountRemaining ? 'OVERPAYMENT_EXCEPTION' : 'CAPTURE',
+      });
+
+      const txDocRef = db.collection('paymentTransactions').doc(postingIds.transactionId);
+      const orderRef = db.collection('orders').doc(intent.orderId);
+      const invRef = intent.invoiceId ? db.collection('invoices').doc(intent.invoiceId) : null;
+      const recRef = db.collection('receivables').doc(`rec_${intentScope}_${intent.orderId}`);
+      const legacyRecRef = db.collection('receivables').doc(`rec_${intent.orderId}`);
+      const reservationDocId = buildObligationReservationDocId(intentScope, intent.obligationId);
+      const reservationRef = db.collection('obligationReservations').doc(reservationDocId);
+      const obligationRef = db.collection('billingObligations').doc(reservationDocId);
+
+      // Read all dependent docs BEFORE ANY writes!
+      const [
+        existingTxSnap,
+        orderSnap,
+        invSnap,
+        recSnap,
+        legacyRecSnap,
+        reservationSnap,
+        obligationSnap,
+      ] = await Promise.all([
+        tx.get(txDocRef),
+        tx.get(orderRef),
+        invRef ? tx.get(invRef) : Promise.resolve(null),
+        tx.get(recRef),
+        tx.get(legacyRecRef),
+        tx.get(reservationRef),
+        tx.get(obligationRef),
+      ]);
+
+      // Idempotent guard against duplicate posting across retries/crash recovery
+      if (existingTxSnap.exists) {
+        return { outcome: 'DUPLICATE_POSTING_IGNORED' as const, intentId: intent.paymentIntentId };
       }
 
       const nowIso = new Date().toISOString();
 
-      // Overpayment protection: record anomaly transaction & mark RECONCILIATION_REQUIRED instead of silently failing
+      // ===== PHASE 2: WRITES ONLY =====
+
+      // Overpayment protection: deterministic anomaly tx & RECONCILIATION_REQUIRED
       if (paid && verifiedAmount > intent.amountRemaining) {
-        const excTxId = `ptx_exc_${crypto.randomBytes(8).toString('hex')}`;
-        tx.set(db.collection('paymentTransactions').doc(excTxId), {
-          transactionId: excTxId,
+        tx.set(txDocRef, {
+          transactionId: postingIds.transactionId,
           paymentIntentId: intent.paymentIntentId,
           orderId: intent.orderId,
           organizationId: intent.organizationId,
           providerId,
+          merchantAccountId: intent.merchantAccountId,
           providerTransactionReference: verifiedTxRef || null,
           environment: intent.environment,
+          financialScope: intentScope,
           amount: verifiedAmount,
           currency: intent.currency,
           type: 'OVERPAYMENT_EXCEPTION',
           status: 'RECONCILIATION_REQUIRED',
-          isPilot: intent.isPilot,
+          isPilot: intentScope === 'PILOT',
           createdAt: nowIso,
         });
         tx.update(intentDocRef!, {
@@ -1382,7 +1644,7 @@ export async function processVerifiedPaymentWebhook(params: {
             entityId: intent.paymentIntentId,
             organizationId: intent.organizationId,
             correlationId: params.correlationId,
-            detail: { verifiedAmount, amountRemaining: intent.amountRemaining, currency: intent.currency },
+            detail: { verifiedAmount, amountRemaining: intent.amountRemaining, currency: intent.currency, financialScope: intentScope },
           },
           tx
         );
@@ -1413,55 +1675,57 @@ export async function processVerifiedPaymentWebhook(params: {
       });
 
       if (paid) {
-        const txId = `ptx_${crypto.randomBytes(8).toString('hex')}`;
-        const allocId = `palloc_${crypto.randomBytes(8).toString('hex')}`;
-        const jId = `jrn_${crypto.randomBytes(8).toString('hex')}`;
-
-        // 1. Payment transaction record (note: NOT marked reconciled until bank reconciliation matches!)
-        tx.set(db.collection('paymentTransactions').doc(txId), {
-          transactionId: txId,
+        // 1. Deterministic PaymentTransaction (NOT marked reconciled until bank reconciliation approves!)
+        tx.set(txDocRef, {
+          transactionId: postingIds.transactionId,
           paymentIntentId: intent.paymentIntentId,
           orderId: intent.orderId,
           invoiceId: intent.invoiceId,
           organizationId: intent.organizationId,
+          customerId: intent.customerId,
           providerId,
+          merchantAccountId: intent.merchantAccountId,
           providerOrderCode: intent.providerOrderCode,
           providerPaymentLinkId: verifiedPaymentLinkId || intent.providerPaymentLinkId,
           providerTransactionReference: verifiedTxRef || null,
           environment: intent.environment,
+          financialScope: intentScope,
           amount: verifiedAmount,
           currency: intent.currency,
           type: isLatePayment ? 'LATE_PAYMENT_CAPTURE' : 'PAYMENT_CAPTURE',
           status: 'VERIFIED_WEBHOOK',
           reconciled: false,
-          isPilot: intent.isPilot,
+          isPilot: intentScope === 'PILOT',
           createdAt: nowIso,
         });
 
-        // 2. Payment allocation linking cash to order/invoice/obligation
-        tx.set(db.collection('paymentAllocations').doc(allocId), {
-          allocationId: allocId,
-          transactionId: txId,
+        // 2. Deterministic PaymentAllocation
+        tx.set(db.collection('paymentAllocations').doc(postingIds.allocationId), {
+          allocationId: postingIds.allocationId,
+          transactionId: postingIds.transactionId,
           paymentIntentId: intent.paymentIntentId,
           orderId: intent.orderId,
           invoiceId: intent.invoiceId,
           obligationId: intent.obligationId,
+          financialScope: intentScope,
+          environment: intent.environment,
           amount: verifiedAmount,
           currency: intent.currency,
+          reversed: false,
           createdAt: nowIso,
         });
 
-        // 3. Balanced double-entry journal
+        // 3. Deterministic balanced double-entry journal
         tx.set(
-          db.collection('financialJournalEntries').doc(jId),
+          db.collection('financialJournalEntries').doc(postingIds.journalId),
           buildBalancedJournalEntry({
-            journalId: jId,
+            journalId: postingIds.journalId,
             entryType: 'PAYMENT_RECEIVED',
             organizationId: intent.organizationId,
             referenceId: intent.paymentIntentId,
             currency: intent.currency,
-            description: `Verified webhook payment from ${providerId}${isLatePayment ? ' (LATE)' : ''}`,
-            isPilot: intent.isPilot,
+            description: `Verified webhook payment from ${providerId} [${intentScope}]${isLatePayment ? ' (LATE)' : ''}`,
+            isPilot: intentScope === 'PILOT',
             createdBy: `webhook:${providerId}`,
             lines: [
               { accountCode: '1121', accountName: 'Cash / Provider Clearing', debit: verifiedAmount, credit: 0, currency: intent.currency },
@@ -1470,23 +1734,46 @@ export async function processVerifiedPaymentWebhook(params: {
           })
         );
 
-        // 4. Update order payment summary & receivable
-        const orderRef = db.collection('orders').doc(intent.orderId);
-        const orderSnap = await tx.get(orderRef);
+        // 4. Update billingObligation & settle/update obligationReservation atomically
+        if (obligationSnap.exists) {
+          const obl = obligationSnap.data() || {};
+          const oblPaid = Number(obl.verifiedPaidAmount || 0) + verifiedAmount;
+          const oblRem = Math.max(0, Number(obl.totalAmount || intent.amount) - oblPaid);
+          tx.update(obligationRef, {
+            verifiedPaidAmount: oblPaid,
+            remainingAmount: oblRem,
+            status: oblRem === 0 ? 'SETTLED' : 'PARTIALLY_PAID',
+            activePaymentIntentId: oblRem === 0 ? null : intent.paymentIntentId,
+            updatedAt: nowIso,
+          });
+        }
+        if (reservationSnap.exists && reservationSnap.data()?.paymentIntentId === intent.paymentIntentId) {
+          tx.update(reservationRef, {
+            status: nextRemaining === 0 ? 'SETTLED' : 'RESERVED',
+            settledAt: nextRemaining === 0 ? nowIso : null,
+            updatedAt: nowIso,
+          });
+        }
+
+        // 5. Update order payment summary scoped to financialScope
         if (orderSnap.exists) {
           const ord = orderSnap.data() || {};
-          const prevPaid = Number(ord.verifiedPaidAmount || 0);
+          const paidField = intentScope === 'LIVE' ? 'verifiedPaidAmount' : `verifiedPaidAmount_${intentScope}`;
+          const prevPaid = Number(ord[paidField] || 0);
           const approvedTotal = Number(ord.approvedTotal || ord.totalFirstPayment || intent.amount);
           const newOrderPaid = prevPaid + verifiedAmount;
           const newOrderRem = Math.max(0, approvedTotal - newOrderPaid);
-          tx.update(orderRef, {
-            verifiedPaidAmount: newOrderPaid,
-            paymentRemainingAmount: newOrderRem,
-            paymentSummaryStatus: newOrderRem === 0 ? 'PAID' : 'PARTIALLY_PAID',
+          const orderPatch: Record<string, unknown> = {
+            [paidField]: newOrderPaid,
             updatedAt: nowIso,
-          });
+          };
+          if (intentScope === 'LIVE') {
+            orderPatch.paymentRemainingAmount = newOrderRem;
+            orderPatch.paymentSummaryStatus = newOrderRem === 0 ? 'PAID' : 'PARTIALLY_PAID';
+          }
+          tx.update(orderRef, orderPatch);
 
-          // 5. Internal partner commission accrual (DISABLED_PRECOMMERCIAL payout lock)
+          // 6. Internal partner commission accrual (DISABLED_PRECOMMERCIAL lock, deterministic ID)
           if (ord.partnerUid && Number(ord.commissionRatePercent || 0) > 0) {
             const comm = computeProportionalCommission({
               totalOrderAmount: approvedTotal,
@@ -1500,21 +1787,24 @@ export async function processVerifiedPaymentWebhook(params: {
               productEligible: ord.commissionProductEligible !== false,
             });
             if (comm.eligible && comm.accrualDelta > 0) {
-              const commId = `comm_${crypto.randomBytes(6).toString('hex')}`;
-              tx.set(db.collection('commissions').doc(commId), {
-                commissionId: commId,
+              tx.set(db.collection('commissions').doc(postingIds.commissionId), {
+                commissionId: postingIds.commissionId,
                 orderId: intent.orderId,
+                transactionId: postingIds.transactionId,
                 partnerUid: String(ord.partnerUid),
                 amount: comm.accrualDelta,
                 currency: intent.currency,
+                financialScope: intentScope,
+                environment: intent.environment,
                 payoutStatus: 'DISABLED_PRECOMMERCIAL',
-                isPilot: intent.isPilot,
+                isPilot: intentScope === 'PILOT',
+                reversal: false,
                 createdAt: nowIso,
               });
             }
           }
 
-          // 6. Marketplace supplier payable internal ledger only
+          // 7. Marketplace supplier payable (INTERNAL_LEDGER_ONLY, deterministic ID)
           if (ord.supplierId) {
             const payable = computeMarketplacePayable({
               grossVerifiedPayment: verifiedAmount,
@@ -1522,50 +1812,53 @@ export async function processVerifiedPaymentWebhook(params: {
               commissionAmount: 0,
               currency: intent.currency,
             });
-            const payId = `spay_${crypto.randomBytes(6).toString('hex')}`;
-            tx.set(db.collection('supplierPayables').doc(payId), {
-              payableId: payId,
+            tx.set(db.collection('supplierPayables').doc(postingIds.supplierPayableId), {
+              payableId: postingIds.supplierPayableId,
               supplierId: String(ord.supplierId),
               orderId: intent.orderId,
-              transactionId: txId,
+              transactionId: postingIds.transactionId,
               amount: payable.supplierPayable,
               platformFee: payable.platformFee,
               currency: intent.currency,
+              financialScope: intentScope,
+              environment: intent.environment,
               settlementMode: 'INTERNAL_LEDGER_ONLY',
               createdAt: nowIso,
             });
           }
         }
 
-        // 7. Update invoice remaining balance when linked
-        if (intent.invoiceId) {
-          const invRef = db.collection('invoices').doc(intent.invoiceId);
-          const invSnap = await tx.get(invRef);
-          if (invSnap.exists) {
-            const inv = invSnap.data() || {};
-            const invPaid = Number(inv.amountPaid || 0) + verifiedAmount;
-            const invTotal = Number(inv.amount || intent.amount);
-            const invRem = Math.max(0, invTotal - invPaid);
-            tx.update(invRef, {
-              amountPaid: invPaid,
-              amountRemaining: invRem,
-              status: invRem === 0 ? 'PAID' : 'PARTIALLY_PAID',
-              updatedAt: nowIso,
-            });
-          }
+        // 8. Update linked invoice
+        if (invRef && invSnap && invSnap.exists) {
+          const inv = invSnap.data() || {};
+          const invPaid = Number(inv.amountPaid || 0) + verifiedAmount;
+          const invTotal = Number(inv.amount || intent.amount);
+          const invRem = Math.max(0, invTotal - invPaid);
+          tx.update(invRef, {
+            amountPaid: invPaid,
+            amountRemaining: invRem,
+            status: invRem === 0 ? 'PAID' : 'PARTIALLY_PAID',
+            updatedAt: nowIso,
+          });
         }
 
-        // 8. Update linked receivable if present
-        const recRef = db.collection('receivables').doc(`rec_${intent.orderId}`);
-        const recSnap = await tx.get(recRef);
-        if (recSnap.exists) {
-          const rec = recSnap.data() || {};
+        // 9. Update linked receivable (scoped doc first, fallback to legacy doc only for LIVE)
+        const targetRecRef = recSnap.exists ? recRef : intentScope === 'LIVE' && legacyRecSnap.exists ? legacyRecRef : null;
+        const targetRecSnap = recSnap.exists ? recSnap : intentScope === 'LIVE' && legacyRecSnap.exists ? legacyRecSnap : null;
+        if (targetRecRef && targetRecSnap) {
+          const rec = targetRecSnap.data() || {};
           const recRem = Math.max(0, Number(rec.amountRemaining || intent.amount) - verifiedAmount);
-          tx.update(recRef, {
+          tx.update(targetRecRef, {
             amountRemaining: recRem,
+            amountReceived: Number(rec.amountReceived || 0) + verifiedAmount,
             status: recRem === 0 ? 'SETTLED' : 'PARTIALLY_SETTLED',
             updatedAt: nowIso,
           });
+        }
+      } else {
+        // Release reservation only on verified failure
+        if (reservationSnap.exists && reservationSnap.data()?.paymentIntentId === intent.paymentIntentId) {
+          tx.update(reservationRef, { status: 'RELEASED', releasedAt: nowIso, releasedReason: 'VERIFIED_PROVIDER_FAILURE', updatedAt: nowIso });
         }
       }
 
@@ -1582,6 +1875,7 @@ export async function processVerifiedPaymentWebhook(params: {
           orderId: intent.orderId,
           amount: verifiedAmount,
           currency: verifiedCurrency,
+          financialScope: intentScope,
           latePayment: isLatePayment,
         },
         tx
@@ -1596,7 +1890,7 @@ export async function processVerifiedPaymentWebhook(params: {
           entityId: intent.paymentIntentId,
           organizationId: intent.organizationId,
           correlationId: params.correlationId,
-          detail: { targetStatus, verifiedAmount, verifiedCurrency, isLatePayment },
+          detail: { targetStatus, verifiedAmount, verifiedCurrency, financialScope: intentScope, isLatePayment },
         },
         tx
       );
@@ -1604,10 +1898,11 @@ export async function processVerifiedPaymentWebhook(params: {
       return { outcome: targetStatus, intentId: intent.paymentIntentId };
     });
 
+    // Update webhook state strictly AFTER transaction commit succeeds
     await updateWebhookExecutionState(db, claim.docId, 'SUCCEEDED');
     return {
       accepted: true,
-      duplicate: false,
+      duplicate: postingResult.outcome === 'DUPLICATE_POSTING_IGNORED',
       providerId,
       outcome: postingResult.outcome,
       paymentIntentId: postingResult.intentId,
@@ -1778,7 +2073,9 @@ export async function approveReconciliationBatch(
   if (!batchId) throw new AppError(400, 'VALIDATION_ERROR', 'Thiếu batchId đối soát.');
   const db = getDb();
   const batchRef = db.collection('reconciliationBatches').doc(batchId);
+
   return db.runTransaction(async (tx) => {
+    // ===== PHASE 1: READ EVERYTHING FIRST =====
     const snap = await tx.get(batchRef);
     if (!snap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy lô đối soát.');
     const batch = snap.data() || {};
@@ -1793,6 +2090,88 @@ export async function approveReconciliationBatch(
       throw new AppError(409, 'CONFLICT', 'Lô đối soát này đã được phê duyệt.');
     }
 
+    const rawMatches = Array.isArray(batch.matchedItems) ? batch.matchedItems : [];
+    // Bounded transactional batch size (Firestore safe write budget)
+    if (rawMatches.length > 100) {
+      throw new AppError(
+        400,
+        'BATCH_TOO_LARGE',
+        'Mỗi lô đối soát giao dịch tối đa 100 mục để đảm bảo tính nguyên tử. Vui lòng tách lô nhỏ hơn.'
+      );
+    }
+
+    const batchScope = String(batch.financialScope || (batch.environment === 'live' ? 'LIVE' : 'MOCK')).toUpperCase();
+    const validEntries: Array<{
+      bankTxId: string;
+      bKey: string;
+      paymentIntentId: string;
+      amount: number;
+      currency: string;
+      intent: PaymentIntentRecord;
+    }> = [];
+
+    for (const m of rawMatches) {
+      if (!m || typeof m.paymentIntentId !== 'string' || typeof m.bankTxId !== 'string') {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Mục đối soát thiếu paymentIntentId hoặc bankTxId.');
+      }
+      const bKey = crypto.createHash('sha256').update(m.bankTxId).digest('hex');
+      const [bankSnap, intentSnap, existingRecSnap] = await Promise.all([
+        tx.get(db.collection('bankStatementTransactions').doc(bKey)),
+        tx.get(db.collection('paymentIntents').doc(m.paymentIntentId)),
+        tx.get(db.collection('reconciliationRecords').doc(`rec_${bKey}`)),
+      ]);
+
+      // Reject overwriting previously approved bank transaction identity!
+      if (bankSnap.exists && bankSnap.data()?.approvedByUid) {
+        throw new AppError(
+          409,
+          'CONFLICT',
+          `Giao dịch ngân hàng ${m.bankTxId} đã được phê duyệt đối soát trước đó (không được ghi đè).`
+        );
+      }
+      if (existingRecSnap.exists && existingRecSnap.data()?.status === 'APPROVED') {
+        throw new AppError(
+          409,
+          'CONFLICT',
+          `Bản ghi đối soát cho ${m.bankTxId} đã hoàn tất phê duyệt.`
+        );
+      }
+      if (!intentSnap.exists) {
+        throw new AppError(404, 'NOT_FOUND', `Không tìm thấy PaymentIntent ${m.paymentIntentId} để đối soát.`);
+      }
+
+      const intent = intentSnap.data() as PaymentIntentRecord;
+      if (orgId && intent.organizationId !== orgId) {
+        throw new AppError(409, 'ORG_MISMATCH', `PaymentIntent ${intent.paymentIntentId} không thuộc tổ chức lô đối soát.`);
+      }
+      const intentScope = intent.financialScope || deriveCanonicalFinancialScope({ environment: intent.environment, orderIsPilot: intent.isPilot });
+      if (intentScope !== batchScope) {
+        throw new AppError(409, 'SCOPE_MISMATCH', `PaymentIntent ${intent.paymentIntentId} sai phạm vi tài chính (${intentScope} vs ${batchScope}).`);
+      }
+      if (intent.currency.toUpperCase() !== String(m.currency || '').toUpperCase()) {
+        throw new AppError(409, 'CURRENCY_MISMATCH', `Tiền tệ giao dịch ngân hàng ${m.bankTxId} không khớp PaymentIntent.`);
+      }
+      if (!isStrictIntegerMinorUnitAmount(m.amount, intent.currency, false)) {
+        throw new AppError(400, 'AMOUNT_MISMATCH', `Số tiền đối soát cho ${m.bankTxId} phải là số nguyên dương hợp lệ.`);
+      }
+      if (intent.amountPaid > 0 && m.amount !== intent.amountPaid && m.amount !== intent.amount) {
+        throw new AppError(409, 'AMOUNT_MISMATCH', `Số tiền sao kê (${m.amount}) không khớp PaymentIntent (${intent.amountPaid}).`);
+      }
+      if (intent.reconciled === true) {
+        throw new AppError(409, 'CONFLICT', `PaymentIntent ${intent.paymentIntentId} đã được đối soát trước đó.`);
+      }
+
+      validEntries.push({
+        bankTxId: m.bankTxId,
+        bKey,
+        paymentIntentId: m.paymentIntentId,
+        amount: m.amount,
+        currency: intent.currency,
+        intent,
+      });
+    }
+
+    // ===== PHASE 2: WRITES ONLY =====
     const nowIso = new Date().toISOString();
     tx.update(batchRef, {
       status: 'APPROVED',
@@ -1801,26 +2180,42 @@ export async function approveReconciliationBatch(
       updatedAt: nowIso,
     });
 
-    const matches = Array.isArray(batch.matchedItems) ? batch.matchedItems : [];
-    for (const m of matches) {
-      if (m && typeof m.paymentIntentId === 'string' && typeof m.bankTxId === 'string') {
-        const bKey = crypto.createHash('sha256').update(m.bankTxId).digest('hex');
-        tx.set(db.collection('bankStatementTransactions').doc(bKey), {
-          bankTxId: m.bankTxId,
-          batchId,
-          paymentIntentId: m.paymentIntentId,
-          amount: Number(m.amount || 0),
-          currency: String(m.currency || 'VND'),
-          reconciledAt: nowIso,
-          approvedByUid: actor.uid,
-        });
-        tx.update(db.collection('paymentIntents').doc(m.paymentIntentId), {
-          reconciled: true,
-          reconciledAt: nowIso,
-          reconciliationBatchId: batchId,
-          updatedAt: nowIso,
-        });
-      }
+    for (const entry of validEntries) {
+      tx.set(db.collection('bankStatementTransactions').doc(entry.bKey), {
+        bankTxId: entry.bankTxId,
+        batchId,
+        paymentIntentId: entry.paymentIntentId,
+        organizationId: orgId,
+        merchantAccountId: entry.intent.merchantAccountId,
+        financialScope: batchScope,
+        environment: entry.intent.environment,
+        amount: entry.amount,
+        currency: entry.currency,
+        status: 'RECONCILED_APPROVED',
+        reconciledAt: nowIso,
+        approvedByUid: actor.uid,
+      });
+      tx.set(db.collection('reconciliationRecords').doc(`rec_${entry.bKey}`), {
+        recordId: `rec_${entry.bKey}`,
+        batchId,
+        bankTxId: entry.bankTxId,
+        paymentIntentId: entry.paymentIntentId,
+        organizationId: orgId,
+        financialScope: batchScope,
+        amount: entry.amount,
+        currency: entry.currency,
+        status: 'APPROVED',
+        createdByUid: batch.createdByUid,
+        approvedByUid: actor.uid,
+        approvedAt: nowIso,
+      });
+      // Reconciliation flag kept strictly separate from order/fulfillment payment status!
+      tx.update(db.collection('paymentIntents').doc(entry.paymentIntentId), {
+        reconciled: true,
+        reconciledAt: nowIso,
+        reconciliationBatchId: batchId,
+        updatedAt: nowIso,
+      });
     }
 
     await appendFinancialAuditLog(
@@ -1832,11 +2227,11 @@ export async function approveReconciliationBatch(
         entityId: batchId,
         organizationId: orgId,
         correlationId,
-        detail: { matchedCount: matches.length },
+        detail: { matchedCount: validEntries.length, financialScope: batchScope },
       },
       tx
     );
-    return { batchId, status: 'APPROVED', matchedCount: matches.length, approvedAt: nowIso };
+    return { batchId, status: 'APPROVED', matchedCount: validEntries.length, approvedAt: nowIso };
   });
 }
 
@@ -1847,66 +2242,103 @@ export async function createRefundRequest(
 ) {
   assertActiveAuthenticatedActor(actor);
   const paymentIntentId = typeof body.paymentIntentId === 'string' ? body.paymentIntentId.trim() : '';
-  const amount = Math.round(Number(body.amount || 0));
+  const rawAmount = body.amount;
   const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
   if (!paymentIntentId || !reason) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Thiếu paymentIntentId hoặc lý do hoàn tiền.');
   }
 
   const db = getDb();
-  const intentSnap = await db.collection('paymentIntents').doc(paymentIntentId).get();
-  if (!intentSnap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy PaymentIntent.');
-  const intent = intentSnap.data() as PaymentIntentRecord;
+  const intentRef = db.collection('paymentIntents').doc(paymentIntentId);
 
-  assertResourceAccess(
-    actor,
-    { ownerUid: intent.customerId, organizationId: intent.organizationId },
-    { allowOwner: true, readAllPermission: 'REFUND_REQUEST' }
-  );
+  // Fresh transactional refundable balance check (original verified − confirmed refunds − pending approved reservations)
+  return db.runTransaction(async (tx) => {
+    const intentSnap = await tx.get(intentRef);
+    if (!intentSnap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy PaymentIntent.');
+    const intent = intentSnap.data() as PaymentIntentRecord;
 
-  if (intent.amountPaid <= 0) {
-    throw new AppError(409, 'REFUND_VALIDATION_FAILED', 'Giao dịch chưa có số tiền đã xác nhận để hoàn.');
-  }
-  const available = intent.amountPaid - (intent.amountRefunded || 0);
-  if (!isValidMinorUnitAmount(amount, intent.currency, false) || amount > available) {
-    throw new AppError(
-      400,
-      'REFUND_VALIDATION_FAILED',
-      `Số tiền hoàn vượt quá số tiền có thể hoàn (${available} ${intent.currency}).`
+    assertResourceAccess(
+      actor,
+      { ownerUid: intent.customerId, organizationId: intent.organizationId },
+      { allowOwner: true, readAllPermission: 'REFUND_REQUEST' }
     );
-  }
 
-  const refundId = `ref_${crypto.randomBytes(8).toString('hex')}`;
-  const nowIso = new Date().toISOString();
-  const record = {
-    refundId,
-    paymentIntentId,
-    orderId: intent.orderId,
-    organizationId: intent.organizationId,
-    customerId: intent.customerId,
-    requestedByUid: actor.uid,
-    amount,
-    verifiedPaidAmount: intent.amountPaid,
-    alreadyRefundedAmount: intent.amountRefunded || 0,
-    currency: intent.currency,
-    reason,
-    status: 'REQUESTED' as RefundStatus,
-    evidenceId: null,
-    isPilot: intent.isPilot,
-    createdAt: nowIso,
-    updatedAt: nowIso,
-  };
-  await db.collection('refundRequests').doc(refundId).set(record);
-  await appendFinancialAuditLog(db, {
-    actorUid: actor.uid,
-    action: 'REFUND_REQUESTED',
-    entityType: 'refundRequest',
-    entityId: refundId,
-    organizationId: intent.organizationId,
-    correlationId,
-    detail: { paymentIntentId, amount, currency: intent.currency, reason },
+    if (!isStrictIntegerMinorUnitAmount(rawAmount, intent.currency, false)) {
+      throw new AppError(
+        400,
+        'REFUND_VALIDATION_FAILED',
+        `Số tiền hoàn phải là số nguyên dương theo đơn vị nhỏ nhất của ${intent.currency} (không tự làm tròn).`
+      );
+    }
+
+    const existingRefundsSnap = await tx.get(
+      db.collection('refundRequests').where('paymentIntentId', '==', paymentIntentId)
+    );
+    let pendingReserved = 0;
+    for (const d of existingRefundsSnap.docs) {
+      const rd = d.data();
+      if (rd.status === 'APPROVED' || rd.status === 'PROCESSING') {
+        pendingReserved += Math.max(0, Number(rd.amount || 0));
+      }
+    }
+
+    const balanceCheck = computeFreshRefundableBalance({
+      verifiedOriginalPaidAmount: intent.amountPaid,
+      confirmedRefundedAmount: intent.amountRefunded || 0,
+      pendingApprovedReservations: pendingReserved,
+      currency: intent.currency,
+    });
+    if (!balanceCheck.valid || rawAmount > balanceCheck.refundableBalance) {
+      throw new AppError(
+        409,
+        'REFUND_VALIDATION_FAILED',
+        `Số tiền hoàn vượt quá số dư có thể hoàn (${balanceCheck.refundableBalance} ${intent.currency}).`
+      );
+    }
+
+    const financialScope =
+      intent.financialScope || deriveCanonicalFinancialScope({ environment: intent.environment, orderIsPilot: intent.isPilot });
+    const refundId = `ref_${crypto.randomBytes(8).toString('hex')}`;
+    const nowIso = new Date().toISOString();
+    const record = {
+      refundId,
+      paymentIntentId,
+      orderId: intent.orderId,
+      invoiceId: intent.invoiceId || null,
+      organizationId: intent.organizationId,
+      customerId: intent.customerId,
+      requestedByUid: actor.uid,
+      amount: rawAmount,
+      verifiedPaidAmount: intent.amountPaid,
+      alreadyRefundedAmount: intent.amountRefunded || 0,
+      pendingReservedAtRequest: pendingReserved,
+      currency: intent.currency,
+      environment: intent.environment,
+      financialScope,
+      reason,
+      status: 'REQUESTED' as RefundStatus,
+      evidenceId: null,
+      isPilot: financialScope === 'PILOT',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    tx.set(db.collection('refundRequests').doc(refundId), record);
+    await appendFinancialAuditLog(
+      db,
+      {
+        actorUid: actor.uid,
+        action: 'REFUND_REQUESTED',
+        entityType: 'refundRequest',
+        entityId: refundId,
+        organizationId: intent.organizationId,
+        correlationId,
+        detail: { paymentIntentId, amount: rawAmount, currency: intent.currency, reason, financialScope },
+      },
+      tx
+    );
+    return record;
   });
-  return record;
 }
 
 export async function recordVerifiedRefundEvidence(
@@ -1916,10 +2348,17 @@ export async function recordVerifiedRefundEvidence(
 ) {
   const refundId = typeof body.refundId === 'string' ? body.refundId.trim() : '';
   const bankReference = typeof body.bankReference === 'string' ? body.bankReference.trim() : '';
+  const linkedSourceType = (
+    body.linkedSourceType === 'BANK_STATEMENT_TX' || body.linkedSourceType === 'PROVIDER_REFUND_TX'
+      ? body.linkedSourceType
+      : 'NONE'
+  ) as 'BANK_STATEMENT_TX' | 'PROVIDER_REFUND_TX' | 'NONE';
+  const linkedSourceId = typeof body.linkedSourceId === 'string' ? body.linkedSourceId.trim() : '';
   const evidenceType = typeof body.evidenceType === 'string' ? body.evidenceType.trim() : 'BANK_TRANSFER_RECEIPT';
   if (!refundId || !bankReference) {
     throw new AppError(400, 'VALIDATION_ERROR', 'Thiếu refundId hoặc bankReference.');
   }
+
   const db = getDb();
   const refundSnap = await db.collection('refundRequests').doc(refundId).get();
   if (!refundSnap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy yêu cầu hoàn tiền.');
@@ -1927,17 +2366,45 @@ export async function recordVerifiedRefundEvidence(
   const orgId = typeof refund.organizationId === 'string' ? refund.organizationId : null;
   assertPaymentPermission(actor, 'REFUND_APPROVE', orgId);
 
+  // Verify linked source document when declared
+  let linkedSourceExists = false;
+  if (linkedSourceType === 'BANK_STATEMENT_TX' && linkedSourceId) {
+    const hash = crypto.createHash('sha256').update(linkedSourceId).digest('hex');
+    const [byId, byHash] = await Promise.all([
+      db.collection('bankStatementTransactions').doc(linkedSourceId).get(),
+      db.collection('bankStatementTransactions').doc(hash).get(),
+    ]);
+    linkedSourceExists = byId.exists || byHash.exists;
+  } else if (linkedSourceType === 'PROVIDER_REFUND_TX' && linkedSourceId) {
+    const txSnap = await db.collection('paymentTransactions').doc(linkedSourceId).get();
+    linkedSourceExists = txSnap.exists;
+  }
+
   const evidenceId = `revi_${crypto.randomBytes(8).toString('hex')}`;
   const nowIso = new Date().toISOString();
+  // Evidence starts as SUBMITTED; requires separate verification & linked real source before CONFIRMED!
+  const initialStatus: RefundEvidenceStatus =
+    linkedSourceExists && body.verifyImmediately === true && actor.uid !== refund.requestedByUid
+      ? 'VERIFIED'
+      : 'SUBMITTED';
+
   const record = {
     evidenceId,
     refundId,
     bankReference,
     evidenceType,
+    linkedSourceType,
+    linkedSourceId: linkedSourceId || null,
+    linkedSourceExists,
+    status: initialStatus,
+    consumedByRefundId: null,
     amount: Number(refund.amount || 0),
     currency: String(refund.currency || 'VND'),
-    verifiedByUid: actor.uid,
-    verifiedAt: nowIso,
+    submittedByUid: actor.uid,
+    verifiedByUid: initialStatus === 'VERIFIED' ? actor.uid : null,
+    verifiedAt: initialStatus === 'VERIFIED' ? nowIso : null,
+    createdAt: nowIso,
+    updatedAt: nowIso,
   };
   await db.collection('refundEvidence').doc(evidenceId).set(record);
   await appendFinancialAuditLog(db, {
@@ -1947,7 +2414,7 @@ export async function recordVerifiedRefundEvidence(
     entityId: evidenceId,
     organizationId: orgId,
     correlationId,
-    detail: { refundId, bankReference, evidenceType },
+    detail: { refundId, bankReference, evidenceType, linkedSourceType, linkedSourceExists, status: initialStatus },
   });
   return record;
 }
@@ -1968,39 +2435,91 @@ export async function approveRefundRequest(
 
   const db = getDb();
   const ref = db.collection('refundRequests').doc(refundId);
+
   return db.runTransaction(async (tx) => {
+    // ===== PHASE 1: READ EVERYTHING FIRST (STRICT FIRESTORE ORDER) =====
     const snap = await tx.get(ref);
     if (!snap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy yêu cầu hoàn tiền.');
     const r = snap.data() || {};
     const orgId = typeof r.organizationId === 'string' ? r.organizationId : null;
     assertPaymentPermission(actor, 'REFUND_APPROVE', orgId);
 
-    // Server-side evidence verification: arbitrary string is NOT accepted!
-    let verifiedEvidenceId: string | null = null;
-    if (nextStatus === 'CONFIRMED') {
-      const evId = typeof body.evidenceId === 'string' ? body.evidenceId.trim() : '';
-      if (!evId) {
-        throw new AppError(
-          400,
-          'VERIFIED_EVIDENCE_REQUIRED',
-          'Không thể xác nhận hoàn tiền khi thiếu evidenceId đã được lưu trên máy chủ.'
-        );
+    const intentId = typeof r.paymentIntentId === 'string' ? r.paymentIntentId : '';
+    if (!intentId) throw new AppError(409, 'REFUND_VALIDATION_FAILED', 'Thiếu paymentIntentId gốc.');
+    const intentRef = db.collection('paymentIntents').doc(intentId);
+    const intentSnap = await tx.get(intentRef);
+    if (!intentSnap.exists) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy PaymentIntent gốc.');
+    const intent = intentSnap.data() as PaymentIntentRecord;
+
+    const intentScope =
+      intent.financialScope || deriveCanonicalFinancialScope({ environment: intent.environment, orderIsPilot: intent.isPilot });
+
+    // Read existing refund reservations for fresh concurrency balance check
+    const siblingRefundsSnap = await tx.get(
+      db.collection('refundRequests').where('paymentIntentId', '==', intentId)
+    );
+    let pendingReserved = 0;
+    for (const d of siblingRefundsSnap.docs) {
+      if (d.id === refundId) continue;
+      const sd = d.data();
+      if (sd.status === 'APPROVED' || sd.status === 'PROCESSING') {
+        pendingReserved += Math.max(0, Number(sd.amount || 0));
       }
-      const evSnap = await tx.get(db.collection('refundEvidence').doc(evId));
-      if (!evSnap.exists) {
-        throw new AppError(400, 'EVIDENCE_NOT_VERIFIED', 'Bằng chứng hoàn tiền không tồn tại trên hệ thống.');
+    }
+
+    const evId = nextStatus === 'CONFIRMED' && typeof body.evidenceId === 'string' ? body.evidenceId.trim() : '';
+    const evRef = evId ? db.collection('refundEvidence').doc(evId) : null;
+    const orderRef = db.collection('orders').doc(intent.orderId);
+    const invRef = intent.invoiceId ? db.collection('invoices').doc(intent.invoiceId) : null;
+    const recRef = db.collection('receivables').doc(`rec_${intentScope}_${intent.orderId}`);
+    const legacyRecRef = db.collection('receivables').doc(`rec_${intent.orderId}`);
+
+    const revIds = buildDeterministicPostingIds({
+      financialScope: intentScope,
+      providerId: intent.providerId,
+      merchantAccountId: intent.merchantAccountId,
+      paymentIntentId: intent.paymentIntentId,
+      providerTransactionIdentity: refundId,
+      kind: 'REFUND_REVERSAL',
+    });
+    const revTxRef = db.collection('refundTransactions').doc(revIds.transactionId);
+
+    const [evSnap, orderSnap, invSnap, recSnap, legacyRecSnap, revTxSnap] = await Promise.all([
+      evRef ? tx.get(evRef) : Promise.resolve(null),
+      tx.get(orderRef),
+      invRef ? tx.get(invRef) : Promise.resolve(null),
+      tx.get(recRef),
+      tx.get(legacyRecRef),
+      tx.get(revTxRef),
+    ]);
+
+    let verifiedEvidenceId: string | null = null;
+    let evidenceSubmittedByUid: string | null = null;
+    if (nextStatus === 'CONFIRMED') {
+      if (!evId || !evSnap || !evSnap.exists) {
+        throw new AppError(400, 'VERIFIED_EVIDENCE_REQUIRED', 'Không thể xác nhận hoàn tiền khi thiếu evidenceId hợp lệ.');
       }
       const ev = evSnap.data() || {};
-      if (
-        ev.refundId !== refundId ||
-        Number(ev.amount) !== Number(r.amount) ||
-        String(ev.currency).toUpperCase() !== String(r.currency).toUpperCase()
-      ) {
-        throw new AppError(
-          409,
-          'EVIDENCE_NOT_VERIFIED',
-          'Bằng chứng hoàn tiền không khớp refundId, số tiền hoặc tiền tệ.'
-        );
+      evidenceSubmittedByUid = typeof ev.submittedByUid === 'string' ? ev.submittedByUid : null;
+      const evCheck = validateEvidenceVerification({
+        evidenceStatus: (ev.status || 'SUBMITTED') as RefundEvidenceStatus,
+        linkedSourceType: (ev.linkedSourceType || 'NONE') as 'BANK_STATEMENT_TX' | 'PROVIDER_REFUND_TX' | 'NONE',
+        linkedSourceExists: ev.linkedSourceExists === true,
+        alreadyConsumed: Boolean(ev.consumedByRefundId),
+        submittedByUid: evidenceSubmittedByUid || '',
+        verifierUid: actor.uid,
+        expectedRefundId: refundId,
+        evidenceRefundId: String(ev.refundId || ''),
+        expectedAmount: Number(r.amount || 0),
+        evidenceAmount: Number(ev.amount || 0),
+        expectedCurrency: String(r.currency || ''),
+        evidenceCurrency: String(ev.currency || ''),
+      });
+      if (!evCheck.valid) {
+        throw new AppError(409, 'EVIDENCE_NOT_VERIFIED', `Bằng chứng hoàn tiền không hợp lệ: ${evCheck.reason}`);
+      }
+      if (revTxSnap.exists) {
+        return { refundId, status: 'CONFIRMED' as RefundStatus, evidenceId: evId, duplicate: true };
       }
       verifiedEvidenceId = evId;
     }
@@ -2010,16 +2529,19 @@ export async function approveRefundRequest(
       nextStatus,
       requestedByUid: String(r.requestedByUid || ''),
       actorUid: actor.uid,
-      refundAmount: Number(r.amount || 0),
-      verifiedPaidAmount: Number(r.verifiedPaidAmount || 0),
-      alreadyRefundedAmount: Number(r.alreadyRefundedAmount || 0),
-      currency: String(r.currency || 'VND'),
+      refundAmount: r.amount,
+      verifiedPaidAmount: intent.amountPaid,
+      alreadyRefundedAmount: intent.amountRefunded || 0,
+      pendingReservedAmount: pendingReserved,
+      currency: String(r.currency || ''),
       hasVerifiedEvidence: Boolean(verifiedEvidenceId),
+      evidenceSubmittedByUid,
     });
     if (!decision.allowed) {
       throw new AppError(409, 'REFUND_VALIDATION_FAILED', decision.reason || 'Refund rejected.');
     }
 
+    // ===== PHASE 2: WRITES ONLY =====
     const nowIso = new Date().toISOString();
     tx.update(ref, {
       status: nextStatus,
@@ -2028,34 +2550,164 @@ export async function approveRefundRequest(
       updatedAt: nowIso,
     });
 
-    // Full reversal posting on CONFIRMED refund
-    if (nextStatus === 'CONFIRMED' && typeof r.paymentIntentId === 'string') {
-      const intentRef = db.collection('paymentIntents').doc(r.paymentIntentId);
-      const intentSnap = await tx.get(intentRef);
-      if (intentSnap.exists) {
-        const intent = intentSnap.data() as PaymentIntentRecord;
-        const newRefunded = (intent.amountRefunded || 0) + Number(r.amount || 0);
-        const nextIntentStatus: PaymentStatus =
-          newRefunded >= intent.amountPaid ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
-        tx.update(intentRef, {
-          amountRefunded: newRefunded,
-          paymentStatus: nextIntentStatus,
+    if (nextStatus === 'CONFIRMED' && verifiedEvidenceId && evRef) {
+      const refundAmount = Number(r.amount);
+      const newRefunded = (intent.amountRefunded || 0) + refundAmount;
+      const nextIntentStatus: PaymentStatus =
+        newRefunded >= intent.amountPaid ? 'REFUNDED' : 'PARTIALLY_REFUNDED';
+
+      // 1. Consume evidence uniquely
+      tx.update(evRef, {
+        status: 'CONSUMED' as RefundEvidenceStatus,
+        consumedByRefundId: refundId,
+        confirmedByUid: actor.uid,
+        consumedAt: nowIso,
+        updatedAt: nowIso,
+      });
+
+      // 2. Append-only deterministic refundTransaction
+      tx.set(revTxRef, {
+        refundTransactionId: revIds.transactionId,
+        refundId,
+        paymentIntentId: intent.paymentIntentId,
+        orderId: intent.orderId,
+        organizationId: orgId,
+        evidenceId: verifiedEvidenceId,
+        financialScope: intentScope,
+        environment: intent.environment,
+        amount: refundAmount,
+        currency: intent.currency,
+        type: 'REFUND_REVERSAL',
+        status: 'CONFIRMED',
+        isPilot: intentScope === 'PILOT',
+        createdBy: actor.uid,
+        createdAt: nowIso,
+      });
+
+      // 3. Reversed allocation record (never deletes original allocation)
+      tx.set(db.collection('paymentAllocations').doc(revIds.allocationId), {
+        allocationId: revIds.allocationId,
+        transactionId: revIds.transactionId,
+        paymentIntentId: intent.paymentIntentId,
+        orderId: intent.orderId,
+        invoiceId: intent.invoiceId,
+        obligationId: intent.obligationId,
+        financialScope: intentScope,
+        amount: -refundAmount,
+        currency: intent.currency,
+        reversed: true,
+        refundId,
+        createdAt: nowIso,
+      });
+
+      // 4. Update PaymentIntent summary
+      tx.update(intentRef, {
+        amountRefunded: newRefunded,
+        paymentStatus: nextIntentStatus,
+        updatedAt: nowIso,
+      });
+
+      // 5. Balanced reversal journal entry
+      tx.set(
+        db.collection('financialJournalEntries').doc(revIds.journalId),
+        buildReversalJournalEntry({
+          journalId: revIds.journalId,
+          originalReferenceId: refundId,
+          organizationId: orgId,
+          amount: refundAmount,
+          currency: intent.currency,
+          isPilot: intentScope === 'PILOT',
+          createdBy: actor.uid,
+          reason: String(r.reason || refundId),
+        })
+      );
+
+      // 6. Update order summary, commission reversal & supplier payable adjustment
+      if (orderSnap.exists) {
+        const ord = orderSnap.data() || {};
+        const paidField = intentScope === 'LIVE' ? 'verifiedPaidAmount' : `verifiedPaidAmount_${intentScope}`;
+        const prevPaid = Number(ord[paidField] || 0);
+        const approvedTotal = Number(ord.approvedTotal || ord.totalFirstPayment || intent.amount);
+        const patch: Record<string, unknown> = {
+          refundedAmount: Number(ord.refundedAmount || 0) + refundAmount,
+          updatedAt: nowIso,
+        };
+        if (intentScope === 'LIVE') {
+          patch.paymentRemainingAmount = Math.max(0, approvedTotal - Math.max(0, prevPaid - (Number(ord.refundedAmount || 0) + refundAmount)));
+          patch.paymentSummaryStatus = nextIntentStatus;
+        }
+        tx.update(orderRef, patch);
+
+        if (ord.partnerUid && Number(ord.commissionRatePercent || 0) > 0) {
+          const comm = computeProportionalCommission({
+            totalOrderAmount: approvedTotal,
+            verifiedPaidAmount: prevPaid,
+            refundedAmount: Number(ord.refundedAmount || 0) + refundAmount,
+            alreadyAccruedAmount: Number(ord.commissionAccruedAmount || 0),
+            commissionRatePercent: Number(ord.commissionRatePercent),
+            currency: intent.currency,
+            hasValidReferral: true,
+            partnerMembershipActive: ord.partnerMembershipActive === true,
+            ruleApproved: ord.commissionRuleApproved === true,
+            productEligible: ord.commissionProductEligible !== false,
+          });
+          if (comm.reversalAmount > 0) {
+            tx.set(db.collection('commissions').doc(revIds.commissionId), {
+              commissionId: revIds.commissionId,
+              orderId: intent.orderId,
+              refundId,
+              partnerUid: String(ord.partnerUid),
+              amount: comm.reversalAmount,
+              currency: intent.currency,
+              financialScope: intentScope,
+              payoutStatus: 'DISABLED_PRECOMMERCIAL',
+              reversal: true,
+              createdAt: nowIso,
+            });
+          }
+        }
+        if (ord.supplierId) {
+          const payable = computeMarketplacePayable({
+            grossVerifiedPayment: refundAmount,
+            platformFeePercent: Number(ord.platformFeePercent || 10),
+            commissionAmount: 0,
+            currency: intent.currency,
+          });
+          tx.set(db.collection('supplierPayables').doc(revIds.supplierPayableId), {
+            payableId: revIds.supplierPayableId,
+            supplierId: String(ord.supplierId),
+            orderId: intent.orderId,
+            refundId,
+            amount: -payable.supplierPayable,
+            currency: intent.currency,
+            financialScope: intentScope,
+            settlementMode: 'INTERNAL_LEDGER_ONLY',
+            reversal: true,
+            createdAt: nowIso,
+          });
+        }
+      }
+
+      // 7. Update linked invoice & receivable
+      if (invRef && invSnap && invSnap.exists) {
+        const inv = invSnap.data() || {};
+        const nextInvRem = Math.min(Number(inv.amount || intent.amount), Number(inv.amountRemaining || 0) + refundAmount);
+        tx.update(invRef, {
+          amountRemaining: nextInvRem,
+          status: nextInvRem === 0 ? 'PAID' : 'PARTIALLY_PAID',
           updatedAt: nowIso,
         });
-        const jId = `jrn_rev_${crypto.randomBytes(6).toString('hex')}`;
-        tx.set(
-          db.collection('financialJournalEntries').doc(jId),
-          buildReversalJournalEntry({
-            journalId: jId,
-            originalReferenceId: refundId,
-            organizationId: orgId,
-            amount: Number(r.amount || 0),
-            currency: String(r.currency || 'VND'),
-            isPilot: Boolean(r.isPilot),
-            createdBy: actor.uid,
-            reason: String(r.reason || refundId),
-          })
-        );
+      }
+      const targetRecRef = recSnap.exists ? recRef : intentScope === 'LIVE' && legacyRecSnap.exists ? legacyRecRef : null;
+      const targetRecSnap = recSnap.exists ? recSnap : intentScope === 'LIVE' && legacyRecSnap.exists ? legacyRecSnap : null;
+      if (targetRecRef && targetRecSnap) {
+        const rec = targetRecSnap.data() || {};
+        const nextRecRem = Number(rec.amountRemaining || 0) + refundAmount;
+        tx.update(targetRecRef, {
+          amountRemaining: nextRecRem,
+          status: 'PARTIALLY_SETTLED',
+          updatedAt: nowIso,
+        });
       }
     }
 
@@ -2068,7 +2720,7 @@ export async function approveRefundRequest(
         entityId: refundId,
         organizationId: orgId,
         correlationId,
-        detail: { amount: r.amount, currency: r.currency, nextStatus, evidenceId: verifiedEvidenceId },
+        detail: { amount: r.amount, currency: r.currency, nextStatus, evidenceId: verifiedEvidenceId, financialScope: intentScope },
       },
       tx
     );
@@ -2077,8 +2729,10 @@ export async function approveRefundRequest(
 }
 
 /**
- * Unbounded paginated Finance Overview KPI aggregation (fixes the 200-doc cap).
- * Excludes pilot, mock, and sandbox records from commercial KPI totals.
+ * Canonical Finance Overview KPI aggregation (V3.9.7 §11):
+ * Sources `totalBilled` from `billingDocuments`, `grossOrderValue` from `orders`,
+ * `verifiedCashCollected` from `paymentTransactions`, NEVER from `paymentIntents`.
+ * Separates currencies, excludes MOCK/SANDBOX/PILOT, returns `null` when unavailable.
  */
 export async function getFinanceOverview(actor: AuthenticatedActor, requestedOrgId?: string | null) {
   const scopedOrgId = resolveScopedOrganizationId(actor, requestedOrgId, {
@@ -2087,59 +2741,89 @@ export async function getFinanceOverview(actor: AuthenticatedActor, requestedOrg
   assertPaymentPermission(actor, 'PAYMENT_VIEW', scopedOrgId);
   const db = getDb();
 
-  const records: FinanceKpiRecord[] = [];
-  let intentCursor: FirebaseFirestore.QueryDocumentSnapshot | null = null;
-  while (true) {
-    let q: FirebaseFirestore.Query = db.collection('paymentIntents').limit(500);
-    if (scopedOrgId) q = q.where('organizationId', '==', scopedOrgId);
-    if (intentCursor) q = q.startAfter(intentCursor);
-    const snap = await q.get();
-    if (snap.empty) break;
-    for (const d of snap.docs) {
-      const x = d.data() as PaymentIntentRecord;
-      records.push({
-        orderId: x.orderId,
-        currency: x.currency,
-        grossOrderValue: x.amount,
-        billedAmount: x.amount,
-        verifiedCashCollected: x.amountPaid,
-        outstandingReceivable: x.amountRemaining,
-        refundAmount: x.amountRefunded,
-        paymentStatus: x.paymentStatus,
-        providerId: x.providerId,
-        environment: x.environment,
-        isPilot: x.isPilot,
-        reconciled: Boolean(x.reconciled),
-      });
+  const loadBounded = async <T>(collectionName: string, cap = 500): Promise<T[] | null> => {
+    try {
+      let q: FirebaseFirestore.Query = db.collection(collectionName).limit(cap);
+      if (scopedOrgId) q = q.where('organizationId', '==', scopedOrgId);
+      const snap = await q.get();
+      return snap.docs.map((d) => d.data() as T);
+    } catch {
+      return null;
     }
-    if (snap.docs.length < 500) break;
-    intentCursor = snap.docs[snap.docs.length - 1];
-  }
+  };
 
-  const receivables: ReceivableItem[] = [];
-  let recCursor: FirebaseFirestore.QueryDocumentSnapshot | null = null;
-  while (true) {
-    let q: FirebaseFirestore.Query = db.collection('receivables').limit(500);
-    if (scopedOrgId) q = q.where('organizationId', '==', scopedOrgId);
-    if (recCursor) q = q.startAfter(recCursor);
-    const snap = await q.get();
-    if (snap.empty) break;
-    for (const d of snap.docs) {
-      receivables.push(d.data() as ReceivableItem);
-    }
-    if (snap.docs.length < 500) break;
-    recCursor = snap.docs[snap.docs.length - 1];
-  }
+  const [orders, billingDocuments, paymentTransactions, receivables, refundRequests, commissions, supplierPayables] =
+    await Promise.all([
+      loadBounded<{ orderId: string; currency: string; approvedTotal: number; financialScope?: FinancialScope; isPilot?: boolean; environment?: PaymentEnvironmentMode }>('orders'),
+      loadBounded<{ documentId: string; currency: string; amount: number; status?: string; financialScope?: FinancialScope; isPilot?: boolean; environment?: PaymentEnvironmentMode }>('billingDocuments'),
+      loadBounded<{ transactionId: string; currency: string; amount: number; type?: string; status?: string; reconciled?: boolean; financialScope?: FinancialScope; isPilot?: boolean; environment?: PaymentEnvironmentMode }>('paymentTransactions'),
+      loadBounded<ReceivableItem & { financialScope?: FinancialScope; isPilot?: boolean; environment?: PaymentEnvironmentMode }>('receivables'),
+      loadBounded<{ refundId: string; currency: string; amount: number; status?: string; financialScope?: FinancialScope; isPilot?: boolean; environment?: PaymentEnvironmentMode }>('refundRequests'),
+      loadBounded<{ currency: string; amount: number; reversal?: boolean; financialScope?: FinancialScope; isPilot?: boolean }>('commissions'),
+      loadBounded<{ currency: string; amount: number; financialScope?: FinancialScope; isPilot?: boolean }>('supplierPayables'),
+    ]);
 
-  const kpis = aggregateFinanceKpisByCurrency(records);
-  const vndReceivables = receivables.filter((r) => r.currency === 'VND');
+  const confirmedRefunds = refundRequests ? refundRequests.filter((r) => r.status === 'CONFIRMED') : null;
+  const canonicalVnd = aggregateCanonicalFinanceKpis({
+    currency: 'VND',
+    orders,
+    billingDocuments,
+    paymentTransactions,
+    receivables,
+    confirmedRefunds,
+    commissions,
+    supplierPayables,
+  });
+
+  // Preserve legacy kpis shape derived only from verified transactions when present (never paymentIntents!)
+  const txFallbackRecords: FinanceKpiRecord[] = (paymentTransactions || []).map((t) => ({
+    currency: t.currency,
+    verifiedCashCollected: t.status === 'VERIFIED_WEBHOOK' || t.status === 'RECONCILED' ? t.amount : 0,
+    environment: t.environment,
+    isPilot: t.isPilot,
+    reconciled: Boolean(t.reconciled),
+  }));
+
   return {
     flags: getServerPaymentFeatureFlags(),
     providers: listSafeProviderDescriptors(),
-    kpis,
-    scannedIntentCount: records.length,
-    agingVnd: vndReceivables.length > 0 ? computeReceivableAging(vndReceivables, 'VND') : null,
+    kpis: aggregateFinanceKpisByCurrency(txFallbackRecords),
+    canonicalKpis: { VND: canonicalVnd },
+    scannedTransactionCount: paymentTransactions ? paymentTransactions.length : null,
+    agingVnd: canonicalVnd.aging,
     ecosystemApps: ECOSYSTEM_PAYMENT_APPS,
+    dataPolicy: 'CANONICAL_LEDGER_ONLY_NO_INTENT_BILLING',
+  };
+}
+
+/**
+ * Pilot test-data cleanup DRY RUN ONLY (never auto-deletes any financial history!).
+ */
+export async function dryRunPilotDataCleanup(actor: AuthenticatedActor) {
+  assertPaymentPermission(actor, 'PAYMENT_VIEW', null);
+  const db = getDb();
+  const collections = [
+    'paymentIntents',
+    'paymentTransactions',
+    'refundRequests',
+    'financialJournalEntries',
+    'billingObligations',
+    'obligationReservations',
+  ];
+  const counts: Record<string, number> = {};
+  for (const name of collections) {
+    try {
+      const snap = await db.collection(name).where('financialScope', '==', 'PILOT').limit(200).get();
+      counts[name] = snap.size;
+    } catch {
+      counts[name] = -1;
+    }
+  }
+  return {
+    dryRun: true,
+    deletedCount: 0,
+    note: 'Không tự động xóa lịch sử tài chính. Chỉ liệt kê các bản ghi PILOT để quản trị viên xem xét.',
+    pilotCountsByCollection: counts,
   };
 }
 

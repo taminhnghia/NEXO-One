@@ -1,21 +1,38 @@
-# HƯỚNG DẪN THIẾT LẬP THANH TOÁN CHO CHỦ SỞ HỮU (V3.9.6)
+# NEXO ONE V3.9.7 — Owner Payment Setup Guide (VI)
 
-**Trạng thái hiện tại:** `IMPLEMENTED - LIVE PAYMENT ACCEPTANCE PENDING` (mọi cờ thanh toán live đang khóa `false`).
+## Phân loại biến môi trường chuẩn
 
-## Biến môi trường cần cấu hình trên Vercel (Server-only — KHÔNG dán vào UI hay Git)
-- **payOS v2 (P0)**: `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `PAYOS_MERCHANT_ACCOUNT_NUMBER` (tài khoản nhận tiền merchant đã ký).
-- **VietQR / Chuyển khoản (P0)**: `VIETQR_BANK_BIN`, `COMPANY_BANK_ACCOUNT`, `VIETQR_ACCOUNT_NAME`.
-- **Firebase Admin**: `FIREBASE_SERVICE_ACCOUNT_JSON` (hoặc bộ biến tách rời `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`) và `FIREBASE_DATABASE_ID=ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3`.
-- **Bảo mật phiên & Webhook**: `SESSION_SECRET` (tối thiểu 16 ký tự), `WEBHOOK_SIGNING_SECRET`, `ECOSYSTEM_HMAC_SECRET`.
-- **Cờ an toàn (Giữ nguyên cho đến khi nghiệm thu xong)**:
-  `BUSINESS_MODE=precommercial`, `PAYMENT_ENABLED=false`, `LIVE_PAYMENT_ENABLED=false`, `PAYMENT_SANDBOX_ENABLED=false`, `AUTO_REFUND_ENABLED=false`, `REAL_PAYOUT_ENABLED=false`, `AUTO_SETTLEMENT_ENABLED=false`.
+### `REQUIRED_NOW` (Cần thiết để giữ runtime Pre-Commercial ổn định trên Vercel)
+- `APP_ENV=production`
+- `BUSINESS_MODE=precommercial`
+- `PAYMENT_ENABLED=false`
+- `LIVE_PAYMENT_ENABLED=false`
+- `PAYMENT_SANDBOX_ENABLED=false`
+- `AUTO_REFUND_ENABLED=false`
+- `REAL_PAYOUT_ENABLED=false`
+- `AUTO_SETTLEMENT_ENABLED=false`
+- `FIREBASE_PROJECT_ID=lucky-etching-j3zd3`
+- `FIREBASE_CLIENT_EMAIL` / `FIREBASE_PRIVATE_KEY` (hoặc `FIREBASE_SERVICE_ACCOUNT_JSON`)
+- `SESSION_SECRET` / `WEBHOOK_SIGNING_SECRET`
 
-## Lưu ý quan trọng về payOS
-- payOS **không có domain sandbox riêng** (`api-merchant.payos.vn` là môi trường production).
-- Trong môi trường `mock`/`sandbox`, hệ thống tự động dùng `MockPayOsAdapter` cục bộ và tuyệt đối không gọi API live.
-- Khi đăng ký URL webhook trên payOS (`/api/ops?action=payment_webhook&provider=payos&env=live`), hệ thống tự chấp nhận probe xác minh (`orderCode: 123`, `description: VQRIO123`) mà không tạo giao dịch hay bút toán kế toán.
+### `OPTIONAL_NOW` (Chỉ cần khi chạy kiểm thử tích hợp nội bộ / sao kê thủ công)
+- `COMPANY_BANK_ACCOUNT`
+- `VIETQR_BANK_BIN`
+- `VIETQR_ACCOUNT_NAME`
+- `PAYMENT_CONFIG_VERSION` (mặc định `v1`; tăng phiên bản sẽ tự động vô hiệu hóa bản ghi `providerVerifications` cũ)
 
-## Nghiệm thu bắt buộc trước khi bật Live
-1. Chạy `npm run test:rules` trên máy có Java để nghiệm thu `DRAFT_firestore.rules`.
-2. Kiểm tra `git ls-files public/assets/aistudio` trên máy local.
-3. Chạy thử giao dịch thật số tiền nhỏ trên payOS sau khi chủ sở hữu phê duyệt thủ công và đối soát khớp sao kê ngân hàng.
+### `COMMERCIAL_ONLY` (Chỉ cấu hình khi Chủ sở hữu phê duyệt mở bán thật)
+- `PAYOS_CLIENT_ID`
+- `PAYOS_API_KEY`
+- `PAYOS_CHECKSUM_KEY`
+- **`PAYOS_MERCHANT_ACCOUNT_NUMBER`** *(LƯU Ý QUAN TRỌNG V3.9.7)*: Hàm `getServerIntegrationBooleans()` trong `server/envConfig.ts` hiện kiểm tra 3 khóa (`PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`). Khi đối chiếu merchant identity thực tế trên webhook payOS live, `server/services/paymentService.ts` đọc `PAYOS_MERCHANT_ACCOUNT_NUMBER` và fallback về `COMPANY_BANK_ACCOUNT`. Khuyến nghị khai báo **tường minh** `PAYOS_MERCHANT_ACCOUNT_NUMBER` trong môi trường commercial để tránh nhầm lẫn tài khoản nhận tiền.
+- `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`
+- `MOMO_PARTNER_CODE`, `MOMO_ACCESS_KEY`, `MOMO_SECRET_KEY`
+- `ZALOPAY_APP_ID`, `ZALOPAY_KEY1`, `ZALOPAY_KEY2`
+- `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`
+- `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID`
+
+## Không bao giờ thực hiện
+- Không commit secret vào Git.
+- Không bật `LIVE_PAYMENT_ENABLED=true` khi chưa pass Emulator (`npm run test:rules`), live DB check và đối soát thực tế.
+- Không triển khai `DRAFT_firestore.rules` đè lên live rules khi chưa kiểm thử Emulator và có phê duyệt của Owner.

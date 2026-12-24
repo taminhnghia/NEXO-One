@@ -217,7 +217,7 @@ export function getPublicRuntimeConfig() {
 
   return {
     appName: 'NEXO ONE',
-    version: 'V3.9.6',
+    version: 'V3.9.7',
     appEnv,
     businessMode,
     appUrl: getServerAppUrl(),

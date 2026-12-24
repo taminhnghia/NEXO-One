@@ -573,5 +573,26 @@ describe.skipIf(!HAS_EMULATOR)(
       await assertFails(setDoc(doc(superAdmin, 'ecosystemConsents/bizbox_org-a'), { status: 'ACTIVE' }));
       await assertFails(setDoc(doc(alice, 'financeSummaries/vnd'), { verifiedCashCollected: 999999 }));
     });
+
+    it('12. V3.9.7 financial integrity collections deny client writes and isolate obligationReservations completely', async () => {
+      const guest = getDb(testEnv.unauthenticatedContext());
+      const alice = getDb(
+        testEnv.authenticatedContext('alice', { email: 'alice@example.com', email_verified: true })
+      );
+      const superAdmin = getDb(
+        testEnv.authenticatedContext('super', { email: SUPER_ADMIN_EMAIL, email_verified: true })
+      );
+
+      await assertFails(getDoc(doc(guest, 'obligationReservations/LIVE_obl_1')));
+      await assertFails(getDoc(doc(alice, 'obligationReservations/LIVE_obl_1')));
+      await assertFails(getDoc(doc(superAdmin, 'obligationReservations/LIVE_obl_1')));
+      await assertFails(setDoc(doc(superAdmin, 'obligationReservations/LIVE_obl_1'), { status: 'RELEASED' }));
+
+      await assertFails(setDoc(doc(alice, 'providerVerifications/PAYOS_live_m1'), { verificationStatus: 'VERIFIED' }));
+      await assertFails(setDoc(doc(superAdmin, 'providerVerifications/PAYOS_live_m1'), { verificationStatus: 'VERIFIED' }));
+      await assertFails(setDoc(doc(alice, 'refundTransactions/ptx_rev_1'), { amount: 1000 }));
+      await assertFails(setDoc(doc(superAdmin, 'reconciliationRecords/rec_1'), { status: 'APPROVED' }));
+      await assertFails(setDoc(doc(alice, 'pilotParticipants/p1'), { active: true }));
+    });
   }
 );

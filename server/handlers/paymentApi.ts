@@ -17,6 +17,7 @@ import {
   cancelPaymentIntent,
   createRefundRequest,
   createServerPaymentIntent,
+  dryRunPilotDataCleanup,
   getFinanceOverview,
   getPaymentIntentStatusForViewer,
   listAuditLogsForActor,
@@ -79,8 +80,10 @@ export async function handlePaymentAction(
     if (req.method !== 'GET') throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
     const actor = await requireAuth(req);
     const orderId = typeof req.query?.orderId === 'string' ? req.query.orderId.trim() : '';
+    const rawEnv = typeof req.query?.env === 'string' ? req.query.env.toLowerCase() : 'live';
+    const env: PaymentEnvironmentMode = rawEnv === 'mock' ? 'mock' : rawEnv === 'sandbox' ? 'sandbox' : 'live';
     if (!orderId) throw new AppError(400, 'VALIDATION_ERROR', 'Thiếu orderId.');
-    const result = await resolveOrderObligationsForActor(actor, orderId);
+    const result = await resolveOrderObligationsForActor(actor, orderId, env);
     sendSuccess(res, 200, result, requestId);
     return true;
   }
@@ -271,6 +274,14 @@ export async function handlePaymentAction(
     const actor = await requireAuth(req);
     const orgId = typeof req.query?.organizationId === 'string' ? req.query.organizationId : null;
     const result = await getFinanceOverview(actor, orgId);
+    sendSuccess(res, 200, result, requestId);
+    return true;
+  }
+
+  if (action === 'payment_pilot_cleanup_dry_run') {
+    if (req.method !== 'GET') throw new AppError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed');
+    const actor = await requireAuth(req);
+    const result = await dryRunPilotDataCleanup(actor);
     sendSuccess(res, 200, result, requestId);
     return true;
   }

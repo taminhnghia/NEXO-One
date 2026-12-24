@@ -791,5 +791,34 @@ service cloud.firestore {
       allow get, list: if isAdmin();
       allow create, update, delete: if false;
     }
+
+    // ---------------------------------------------------------
+    // 23. V3.9.7 FINANCIAL INTEGRITY & PILOT ACCEPTANCE (DRAFT)
+    // Deny-by-default; strictly server-controlled via Admin SDK.
+    // Do NOT auto-deploy over live firestore.rules.
+    // ---------------------------------------------------------
+    match /obligationReservations/{reservationId} {
+      allow read, write: if false;
+    }
+
+    match /providerVerifications/{verificationId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /refundTransactions/{refundTxId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /reconciliationRecords/{recordId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    match /pilotParticipants/{participantId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
   }
 }

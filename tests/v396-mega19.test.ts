@@ -492,6 +492,7 @@ describe('Mega 19 (V3.9.6) — Payment Integrity, Checkout Completion & Financia
         currency: 'VND',
         environment: 'live',
         flags: { ...DEFAULT_PAYMENT_FEATURE_FLAGS, PAYMENT_ENABLED: true, LIVE_PAYMENT_ENABLED: true },
+        providerVerificationValid: true,
       })
     ).toBe(true);
   });
@@ -586,7 +587,7 @@ describe('Mega 19 (V3.9.6) — Payment Integrity, Checkout Completion & Financia
         organizationId: 'org-1',
         correlationId: 'corr-1',
         idempotencyKey: 'idem-1',
-        timestampIso: freshTs,
+        timestampIso: new Date().toISOString(),
         rawPayload,
         signature: 'not-a-valid-hmac',
         sharedSecretOverride: secret,
@@ -597,9 +598,9 @@ describe('Mega 19 (V3.9.6) — Payment Integrity, Checkout Completion & Financia
 
   // P40 & J01–J10: Safety locks, version V3.9.6, maturity labels, routes, /api/ <= 12, zero external_webhook
   it('P40 & J01–J10: preserves all safety locks, 17 maturity-labeled finance tabs, 5 payment result routes, and 12 API budget', () => {
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V3.9.6');
-    expect(CLIENT_ENV.version).toBe('V3.9.6');
-    expect(getPublicRuntimeConfig().version).toBe('V3.9.6');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V3.9.7');
+    expect(CLIENT_ENV.version).toBe('V3.9.7');
+    expect(getPublicRuntimeConfig().version).toBe('V3.9.7');
 
     const flags = getServerPaymentFeatureFlags();
     expect(flags.LIVE_PAYMENT_ENABLED).toBe(false);

@@ -1,11 +1,11 @@
 /**
- * NEXO ONE V3.9.6 — Unified Payment, Finance, Billing & Reconciliation Core Contract
+ * NEXO ONE V3.9.7 — Unified Payment, Finance, Billing & Reconciliation Core Contract
  *
  * ZERO secrets in this module. Safe to import from both client and server.
  * All defaults are FAIL-CLOSED for Pre-Commercial Production safety.
  */
 
-export const PAYMENT_PLATFORM_VERSION = 'V3.9.6';
+export const PAYMENT_PLATFORM_VERSION = 'V3.9.7';
 
 export type PaymentProviderId =
   | 'PAYOS'
@@ -137,6 +137,62 @@ export type PaymentAutomationEvent =
   | 'SUBSCRIPTION_RENEWAL_DUE';
 
 export type PaymentEnvironmentMode = 'mock' | 'sandbox' | 'live';
+
+/**
+ * Canonical financial isolation scope shared across orders, obligations, invoices,
+ * payment intents, transactions, allocations, receivables, refunds, journals,
+ * reconciliation, commissions, and supplier payables.
+ */
+export type FinancialScope = 'MOCK' | 'SANDBOX' | 'PILOT' | 'LIVE';
+
+export const VALID_FINANCIAL_SCOPES: ReadonlySet<FinancialScope> = new Set<FinancialScope>([
+  'MOCK',
+  'SANDBOX',
+  'PILOT',
+  'LIVE',
+]);
+
+export type RefundEvidenceStatus =
+  | 'SUBMITTED'
+  | 'UNDER_REVIEW'
+  | 'VERIFIED'
+  | 'REJECTED'
+  | 'CONSUMED';
+
+export type ReadinessVerificationStatus =
+  | 'NOT_CONFIGURED'
+  | 'CONFIGURED'
+  | 'READ_VERIFIED'
+  | 'WRITE_VERIFIED'
+  | 'MOCK_VERIFIED'
+  | 'LIVE_VERIFIED'
+  | 'BLOCKED'
+  | 'FAILED';
+
+export interface ProviderVerificationRecord {
+  verificationId: string;
+  providerId: PaymentProviderId;
+  merchantAccountId: string;
+  environment: PaymentEnvironmentMode;
+  verificationType: 'WEBHOOK' | 'CREATE_LINK' | 'QUERY' | 'SETTLEMENT' | 'END_TO_END';
+  verificationStatus: 'VERIFIED' | 'REVOKED' | 'FAILED' | 'INVALIDATED_BY_CONFIG_CHANGE';
+  verifiedAt: string;
+  verifiedBy: string;
+  testReference: string;
+  configurationVersion: string;
+  revokedAt?: string | null;
+  revokedReason?: string | null;
+}
+
+export const VALID_OBLIGATION_TYPES: ReadonlySet<BillingObligationType> = new Set<BillingObligationType>([
+  'initial_payment',
+  'deposit',
+  'milestone',
+  'remaining_balance',
+  'renewal',
+  'approved_invoice',
+  'approved_partial_payment',
+]);
 
 export interface PaymentFeatureFlags {
   PAYMENT_ENABLED: boolean;
@@ -456,6 +512,15 @@ export function isValidMinorUnitAmount(amount: unknown, currency: string, allowZ
   if (!Object.prototype.hasOwnProperty.call(SUPPORTED_CURRENCIES, cur)) return false;
   if (typeof amount !== 'number' || !Number.isFinite(amount) || !Number.isSafeInteger(amount)) return false;
   return allowZero ? amount >= 0 : amount > 0;
+}
+
+/**
+ * Strict validator that rejects numeric strings with decimals, floats, NaN, Infinity,
+ * or non-integer minor units WITHOUT silently rounding via Math.round.
+ */
+export function isStrictIntegerMinorUnitAmount(amount: unknown, currency: string, allowZero = false): amount is number {
+  if (typeof amount !== 'number') return false;
+  return isValidMinorUnitAmount(amount, currency, allowZero);
 }
 
 export function toMinorUnits(majorAmount: number, currency: string): number {

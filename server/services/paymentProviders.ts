@@ -260,9 +260,11 @@ function resolveEnvOnlyStatus(providerId: PaymentProviderId): ProviderStatus {
 }
 
 /**
- * Strict checkout eligibility filter (V3.9.6 §12):
+ * Strict checkout eligibility filter (V3.9.7 §12):
  * CONFIGURED alone is NOT enough — must satisfy feature flags, implementation state,
- * currency, and environment isolation.
+ * currency, environment isolation, AND (for live external gateways) a valid persisted
+ * ProviderVerificationRecord matching the current configuration version.
+ * Enforced identically by both checkout eligibility endpoint and createServerPaymentIntent.
  */
 export function isMethodEligibleForCheckout(params: {
   providerId: PaymentProviderId;
@@ -271,6 +273,8 @@ export function isMethodEligibleForCheckout(params: {
   environment: PaymentEnvironmentMode;
   flags: PaymentFeatureFlags;
   hasApprovedBankAccount?: boolean;
+  providerVerificationValid?: boolean;
+  requiresPersistedVerification?: boolean;
 }): boolean {
   const desc = PAYMENT_PROVIDER_MAP[params.providerId];
   if (!desc) return false;
@@ -279,11 +283,19 @@ export function isMethodEligibleForCheckout(params: {
 
   if (params.environment === 'live') {
     if (!params.flags.PAYMENT_ENABLED || !params.flags.LIVE_PAYMENT_ENABLED) return false;
-    if (params.providerId === 'PAYOS') return params.status === 'LIVE_VERIFIED';
+    if (params.providerId === 'PAYOS') {
+      if (params.requiresPersistedVerification !== false) {
+        return params.status === 'LIVE_VERIFIED' && params.providerVerificationValid === true;
+      }
+      return params.status === 'LIVE_VERIFIED';
+    }
     if (params.providerId === 'VIETQR' || params.providerId === 'BANK_TRANSFER') {
       return Boolean(params.hasApprovedBankAccount) && params.status !== 'NOT_CONFIGURED';
     }
-    return params.status === 'LIVE_VERIFIED' || params.status === 'CONFIGURED';
+    if (params.providerId === 'CORPORATE_CREDIT') {
+      return params.status === 'LIVE_VERIFIED' || params.status === 'CONFIGURED';
+    }
+    return params.status === 'LIVE_VERIFIED' && params.providerVerificationValid === true;
   }
 
   if (params.environment === 'sandbox' || params.environment === 'mock') {

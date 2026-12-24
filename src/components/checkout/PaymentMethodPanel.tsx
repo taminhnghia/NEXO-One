@@ -34,7 +34,7 @@ interface PaymentMethodPanelProps {
 }
 
 /**
- * Upgraded Checkout Payment Panel (V3.9.6 Mega Prompt 19)
+ * Upgraded Checkout Payment Panel (V3.9.7 Mega Prompt 20)
  * - Uses installed `qrcode` library for real scannable QR rendering & PNG download.
  * - Hides disabled/scaffolded providers and ineligible methods.
  * - Honest clipboard copy status reporting (never falsely shows "Copied" on failure).
