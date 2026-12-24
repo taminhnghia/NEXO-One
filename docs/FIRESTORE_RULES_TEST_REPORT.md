@@ -1,34 +1,26 @@
-# NEXO ONE — FIRESTORE RULES TEST REPORT (V3.9.9 · Prompt 22B)
+# NEXO ONE — FIRESTORE RULES TEST REPORT (V3.9.9 · Final Prompt 23)
 
-- **Gate `G15` (Firestore Emulator Rules):** **`BLOCKED`** locally (`JAVA=ABSENT` in build container — cannot run Emulator here)
-- **Gate `G12` (GitHub Actions CI):** **`CONFIGURED_NOT_VERIFIED`** (previous Run `51564143582` / Job `159366395284` failed on `npm` cache mismatch; repaired for Bun `1.4.5`, awaiting remote rerun)
-- **Live `firestore.rules`:** Untouched (not deployed or weakened in Prompt 22B)
-- **Draft Rules (`DRAFT_firestore.rules`):** Present separately for payment/finance/reconciliation collections; pending owner review
+- **Gate `G12` (GitHub Actions CI):** **`PASSED`** (Run `51568846413` · Job `159382227500` · `SUCCESS`)
+- **Gate `G15` (Firestore Emulator Rules):** **`PASSED`** (`13/13` passed, exit code `0`, isolated emulator project `demo-nexo-one-rules`)
+- **Live Rules Deployment (`G16-D`):** **`BLOCKED_OWNER_ACTION`** — **Emulator verification is NOT live Firestore rules deployment.** Live `firestore.rules` remains untouched until owner reviews diff and explicitly approves deployment.
 
-## Latest Local Test Output (`bun run test:run`)
+## Verified External Evidence (GitHub Actions Run `51568846413`)
 
-- Unit & behavioral suites: **288 passed (20 files)**.
-- `tests/firestore.rules.test.ts`: **13 skipped (13)** because `FIRESTORE_EMULATOR_HOST` / Java 21 is absent locally.
-- Non-skip guard test (`REQUIRE_FIRESTORE_EMULATOR=1 ./node_modules/.bin/vitest run tests/firestore.rules.test.ts`): **PASS (failed closed)** — refused to silently skip without emulator host.
+- **Job:** `159382227500` (`ubuntu-latest`, Bun `1.4.5`, Node.js `22`, Java `21` Temurin, `firebase-tools@15.39.0`)
+- **Combined tests:** **`301 passed`** (`288` unit/behavioral + `13` Firestore Emulator rules, `0` skipped)
+- **Emulator script exit code:** `0` (`REQUIRE_FIRESTORE_EMULATOR=1` enforced)
 
-## Named Database & Isolation Notes
+## Target Database & Deployment Plan
 
-- `firebase.json` targets named DB `ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3`.
-- In Prompt 22B, `tests/firestore.rules.test.ts` reads `process.env.GCLOUD_PROJECT || 'demo-nexo-one-rules'` so CI runs in an isolated `demo-*` offline emulator project while preserving `package.json` `test:rules` compatibility with `lucky-etching-j3zd3`.
-- `@firebase/rules-unit-testing` v6 uploads the exact `firestore.rules` and `DRAFT_firestore.rules` strings into the isolated emulator rules endpoint for the test project.
-
-## Coverage Defined in `tests/firestore.rules.test.ts` (13 Tests Total)
-
-1. Live baseline: guest read/write denial, member own-profile isolation/no role escalation, admin marker protection (**3 tests**).
-2. `DRAFT_firestore.rules` matrix: guest public/private catalog & CMS, customer order/quote ownership & no forged paid status, org membership & org-specific roles, revoked membership denial, cross-tenant isolation, published vs. private catalog, partner isolation & immutable audit logs, V3.9.5 payment/journal/refund/audit protection, V3.9.6 payment integrity collections, V3.9.7 `obligationReservations` & financial integrity isolation (**10 tests**).
-
-## Repaired Free-Tier CI Command (`.github/workflows/ci.yml`)
-
-```yaml
-- name: Firestore Emulator rules tests (isolated, no production secrets)
-  env:
-    REQUIRE_FIRESTORE_EMULATOR: "1"
-  run: npx --yes firebase-tools@15.39.0 emulators:exec --only firestore --project demo-nexo-one-rules "./node_modules/.bin/vitest run tests/firestore.rules.test.ts"
-```
-
-Do not mark `G15` as `PASSED` until real CI or local Java 21 logs confirm `13 passed (13)` with `0 skipped`.
+- **Firebase Project:** `lucky-etching-j3zd3`
+- **Named Firestore Database:** `ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3` (`firebase.json`)
+- **Draft Rules:** `DRAFT_firestore.rules` (covers customer ownership, org isolation, revoked memberships, partner isolation, payment/refund/journal/audit immutability, `obligationReservations`)
+- **Composite Indexes:** `database/firestore.indexes.json`
+- **Backup before deploy:** Export current live rules text & note revision ID in Firebase Console History.
+- **Deploy (only after explicit owner approval):**
+  ```bash
+  firebase deploy --only firestore:rules --project lucky-etching-j3zd3
+  firebase deploy --only firestore:indexes --project lucky-etching-j3zd3
+  ```
+- **Rollback:** Restore prior revision from Firebase Console → Firestore → Rules → History; never delete ledger/audit/idempotency collections.
+- **Local container note:** `JAVA=ABSENT` in build container, so local `bun run test:run` skips the 13 emulator tests while external CI Run `51568846413` executed and passed all 13.

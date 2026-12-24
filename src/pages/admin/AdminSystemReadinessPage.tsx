@@ -41,6 +41,26 @@ interface PublicConfigResponse {
   checkedAt: string;
 }
 
+interface HealthResponse {
+  ok: boolean;
+  version?: string;
+  databaseState?: string;
+  databaseMeta?: {
+    projectId?: string | null;
+    databaseId?: string;
+    expectedDatabaseId?: string;
+    credentialSource?: string;
+    canVerifyIdTokens?: boolean;
+    canAccessFirestoreServerSide?: boolean;
+    readVerified?: boolean;
+    writeVerified?: boolean;
+    projectMismatchWarning?: string | null;
+    databaseMismatchWarning?: string | null;
+    invalidJsonWarning?: string | null;
+    invalidPrivateKeyWarning?: string | null;
+  };
+}
+
 interface ReadinessItem {
   id: string;
   group: GroupKey;
@@ -101,6 +121,7 @@ function StatusBadge({ status }: { status: CheckState }) {
 export const AdminSystemReadinessPage: React.FC = () => {
   const db = useNexoStore((s) => s.db);
   const [config, setConfig] = useState<PublicConfigResponse | null>(null);
+  const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthOk, setHealthOk] = useState<boolean | null>(null);
   const [domainCheckOk, setDomainCheckOk] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
@@ -120,6 +141,11 @@ export const AdminSystemReadinessPage: React.FC = () => {
         setConfig((await cfgRes.json()) as PublicConfigResponse);
       } else {
         setConfig(null);
+      }
+      if (healthRes.ok) {
+        setHealth((await healthRes.json()) as HealthResponse);
+      } else {
+        setHealth(null);
       }
       setHealthOk(healthRes.ok);
       setDomainCheckOk(domRes ? domRes.ok : false);
@@ -482,13 +508,13 @@ export const AdminSystemReadinessPage: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[#155EEF] inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4" /> Production Readiness Center V3.9.9 · Mega 22 (Freeze)
+            <ShieldCheck className="w-4 h-4" /> Production Readiness Center V3.9.9 · Final Prompt 23 (Freeze)
           </p>
           <h1 className="text-2xl font-bold text-[#081B33] dark:text-white mt-1">
-            Trung tâm Kiểm tra Sẵn sàng V3.9.9 (6 nhóm A–F)
+            Trung tâm Kiểm tra Sẵn sàng V3.9.9 (6 nhóm A–F · Checklist A–K)
           </h1>
           <p className="text-xs text-[#667085] mt-1">
-            Trạng thái nghiệm thu: <strong>IMPLEMENTED - LIVE_ACCEPTANCE_PENDING</strong>. Phân loại chuẩn: <span className="font-mono">NOT_CONFIGURED | CONFIGURED_NOT_VERIFIED | READ_VERIFIED | WRITE_VERIFIED | DATABASE_MISMATCH | SANDBOX_VERIFIED | LIVE_VERIFIED | BLOCKED</span>. Official: <span className="font-mono">https://nexoone.asia</span> · Fallback: <span className="font-mono">https://nexo-one-drab.vercel.app</span>.
+            Trạng thái nghiệm thu: <strong>{health?.databaseState === 'READ_VERIFIED' ? 'DB_READ_VERIFIED — PENDING_LIVE_UAT' : 'IMPLEMENTED - BLOCKED_OWNER_ACTION'}</strong>. CI &amp; Emulator (G12/G15): <strong>PASSED</strong> (Run <span className="font-mono">51568846413</span> · Job <span className="font-mono">159382227500</span> · 301/301). DB state: <span className="font-mono font-semibold">{health?.databaseState || 'NOT_CONFIGURED'}</span>.
           </p>
         </div>
         <button
@@ -720,7 +746,7 @@ export const AdminSystemReadinessPage: React.FC = () => {
         </table>
       </section>
 
-      {/* Mega 22: Unified 18-Step Vietnamese Owner Setup Wizard (Read-only, Zero Secrets) */}
+      {/* Mega 22/23: Unified 18-Step Vietnamese Owner Setup Wizard (Read-only, Zero Secrets) */}
       <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
         <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800">
           <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
@@ -730,6 +756,15 @@ export const AdminSystemReadinessPage: React.FC = () => {
             Project: <span className="font-mono">lucky-etching-j3zd3</span> · Named DB: <span className="font-mono">ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3</span>. Không bao giờ hiển thị giá trị bí mật hoặc bật thanh toán thật từ client.
           </p>
         </div>
+        {(health?.databaseMeta?.databaseMismatchWarning ||
+          health?.databaseMeta?.invalidJsonWarning ||
+          health?.databaseMeta?.invalidPrivateKeyWarning) && (
+          <div className="m-4 p-3 rounded-md border border-red-200 bg-red-50 text-xs text-[#DC2626] space-y-1">
+            {health.databaseMeta.databaseMismatchWarning && <p>{health.databaseMeta.databaseMismatchWarning}</p>}
+            {health.databaseMeta.invalidJsonWarning && <p>{health.databaseMeta.invalidJsonWarning}</p>}
+            {health.databaseMeta.invalidPrivateKeyWarning && <p>{health.databaseMeta.invalidPrivateKeyWarning}</p>}
+          </div>
+        )}
         <table className="w-full text-xs border-collapse min-w-[820px]">
           <thead>
             <tr className="bg-[#F7F9FC] dark:bg-slate-800/60 border-b border-[#E4E7EC] dark:border-slate-700 text-left">
@@ -743,29 +778,29 @@ export const AdminSystemReadinessPage: React.FC = () => {
           </thead>
           <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
             {[
-              ['01', 'Vercel deployment', 'NOT_VERIFIED', 'Xác nhận commit SHA & build status trên Vercel Dashboard.', 'Không có quyền truy cập Vercel từ container', 'https://vercel.com/dashboard'],
-              ['02', 'Official domain & SSL', 'NOT_VERIFIED', 'Kiểm tra HTTPS hợp lệ trên nexoone.asia và fallback.', 'Phụ thuộc xác minh DNS/SSL trực tiếp', 'https://nexoone.asia'],
-              ['03', 'Firebase Admin', config?.integrations?.firebaseAdminServer === 'configured' ? 'CONFIGURED_NOT_VERIFIED' : 'NOT_CONFIGURED', 'Thiết lập FIREBASE_SERVICE_ACCOUNT_JSON trên Vercel.', 'Thiếu credential trong môi trường hiện tại', 'https://console.firebase.google.com/project/lucky-etching-j3zd3/settings/serviceaccounts/adminsdk'],
-              ['04', 'Named database', 'CONFIGURED_NOT_VERIFIED', 'Xác nhận DB ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3.', 'Chưa verify live DB trực tiếp', 'https://console.firebase.google.com/project/lucky-etching-j3zd3/firestore'],
-              ['05', 'Database read verification', 'NOT_RUN', 'Gọi GET /api/health?probe=db sau khi cấp Admin SDK.', 'Chờ bước 03', 'https://nexoone.asia/api/health?probe=db'],
-              ['06', 'Authorized diagnostic write', 'NOT_RUN', 'Chạy write test cô lập trên collection chẩn đoán (có duyệt).', 'Không ghi vào collection thương mại', 'https://console.firebase.google.com/project/lucky-etching-j3zd3/firestore'],
-              ['07', 'Firestore Emulator', 'BLOCKED', 'Cài Java 21 và chạy npm run test:rules (hoặc GitHub CI).', 'Container không có Java runtime', 'https://github.com/taminhnghia/NEXO-One/actions'],
-              ['08', 'Rules & indexes approval', 'PENDING_REVIEW', 'Review DRAFT_firestore.rules & deploy thủ công sau bước 07.', 'Chưa deploy rules nháp lên live', 'https://console.firebase.google.com/project/lucky-etching-j3zd3/firestore/rules'],
-              ['09', 'Authentication domains', 'MANUAL_VERIFY', 'Thêm nexoone.asia & nexo-one-drab.vercel.app vào Auth Domains.', 'Cần chủ sở hữu kiểm tra trên Console', 'https://console.firebase.google.com/project/lucky-etching-j3zd3/authentication/settings'],
-              ['10', 'Session & receipt secrets', config?.integrations?.sessionSigning === 'configured' ? 'CONFIGURED_NOT_VERIFIED' : 'NOT_CONFIGURED', 'Đặt SESSION_SECRET, ORDER_RECEIPT_SECRET, WEBHOOK_SIGNING_SECRET.', 'Khóa ký chỉ lưu server-side trên Vercel', 'https://vercel.com/dashboard'],
-              ['11', 'Approved master data', 'MANUAL_VERIFY', 'Chạy import dry-run & duyệt SKU/giá trước khi publish.', 'Không tự seed dữ liệu live', 'https://nexoone.asia/admin/master-data'],
-              ['12', 'Merchant registration', 'COMMERCIAL_ONLY', 'Hoàn tất KYC doanh nghiệp với payOS / ngân hàng.', 'Chờ phê duyệt pháp lý thương mại', 'https://my.payos.vn'],
-              ['13', 'Merchant configuration', config?.integrations?.payos === 'configured' ? 'CONFIGURED_NOT_VERIFIED' : 'NOT_CONFIGURED', 'Đặt đủ 4 biến PAYOS_* gồm PAYOS_MERCHANT_ACCOUNT_NUMBER.', 'Không chấp nhận fallback COMPANY_BANK_ACCOUNT', 'https://vercel.com/dashboard'],
-              ['14', 'Webhook registration', 'NOT_RUN', 'Đăng ký /api/ops?action=payment_webhook&provider=payos.', 'Chờ bước 12–13', 'https://my.payos.vn'],
+              ['01', 'Vercel deployment', 'NOT_VERIFIED', 'Vercel commit status SUCCESS; cần nghiệm thu chức năng trực tiếp trên URL deploy.', 'Phân biệt deploy thành công với UAT live (G17)', 'https://vercel.com/dashboard'],
+              ['02', 'Official domain & SSL', 'NOT_VERIFIED', 'Kiểm tra HTTPS hợp lệ, redirect www & refresh deep-link trên nexoone.asia.', 'Phụ thuộc kiểm thử trực tiếp (G17)', 'https://nexoone.asia'],
+              ['03', 'Firebase Admin', config?.integrations?.firebaseAdminServer === 'configured' ? 'CONFIGURED_NOT_VERIFIED' : 'BLOCKED_OWNER_ACTION', 'Thiết lập FIREBASE_SERVICE_ACCOUNT_JSON trên Vercel (hoặc split vars).', 'Thiếu credential Admin SDK trong runtime (G16)', 'https://console.firebase.google.com/project/lucky-etching-j3zd3/settings/serviceaccounts/adminsdk'],
+              ['04', 'Named database', health?.databaseState === 'DATABASE_MISMATCH' ? 'DATABASE_MISMATCH' : health?.databaseState === 'READ_VERIFIED' ? 'READ_VERIFIED' : 'CONFIGURED_NOT_VERIFIED', 'Xác nhận DB ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3.', 'Chưa verify live DB trực tiếp (G16)', 'https://console.firebase.google.com/project/lucky-etching-j3zd3/firestore'],
+              ['05', 'Database read verification', health?.databaseState === 'READ_VERIFIED' ? 'READ_VERIFIED' : 'BLOCKED_OWNER_ACTION', 'Gọi GET /api/health?probe=db sau khi cấp Admin SDK.', 'Chờ bước 03 (G16)', 'https://nexoone.asia/api/health?probe=db'],
+              ['06', 'Authorized diagnostic write', 'NOT_RUN', 'Chạy create/read/delete cô lập trên collection chẩn đoán (sau khi owner duyệt).', 'Không ghi vào collection thương mại', 'https://console.firebase.google.com/project/lucky-etching-j3zd3/firestore'],
+              ['07', 'Firestore Emulator (G15)', 'PASSED', 'CI Run 51568846413 · Job 159382227500: 13/13 rules tests passed (exit 0).', 'Chỉ xác minh trên Emulator, chưa deploy live rules', 'https://github.com/taminhnghia/NEXO-One/actions'],
+              ['08', 'Rules & indexes approval', 'BLOCKED_OWNER_ACTION', 'Review DRAFT_firestore.rules & database/firestore.indexes.json trước khi deploy.', 'Chưa deploy rules/indexes lên live DB', 'https://console.firebase.google.com/project/lucky-etching-j3zd3/firestore/rules'],
+              ['09', 'Authentication domains', 'NOT_VERIFIED', 'Thêm nexoone.asia & nexo-one-drab.vercel.app vào Auth Authorized Domains.', 'Cần chủ sở hữu kiểm tra trên Console', 'https://console.firebase.google.com/project/lucky-etching-j3zd3/authentication/settings'],
+              ['10', 'Session & receipt secrets', config?.integrations?.sessionSigning === 'configured' ? 'CONFIGURED_NOT_VERIFIED' : 'BLOCKED_OWNER_ACTION', 'Đặt SESSION_SECRET, ORDER_RECEIPT_SECRET, WEBHOOK_SIGNING_SECRET trên Vercel.', 'Khóa ký chỉ lưu server-side trên Vercel', 'https://vercel.com/dashboard'],
+              ['11', 'Approved master data', 'NOT_VERIFIED', 'Chạy import dry-run & duyệt SKU/giá trước khi publish.', 'Không tự seed dữ liệu thương mại giả', 'https://nexoone.asia/admin/master-data'],
+              ['12', 'Merchant registration', 'BLOCKED_OWNER_ACTION', 'Hoàn tất KYC doanh nghiệp với payOS / ngân hàng.', 'Chờ phê duyệt pháp lý thương mại (G18)', 'https://my.payos.vn'],
+              ['13', 'Merchant configuration', config?.integrations?.payos === 'configured' ? 'CONFIGURED_NOT_VERIFIED' : 'BLOCKED_OWNER_ACTION', 'Đặt đủ 4 biến PAYOS_* gồm PAYOS_MERCHANT_ACCOUNT_NUMBER.', 'Không chấp nhận fallback COMPANY_BANK_ACCOUNT', 'https://vercel.com/dashboard'],
+              ['14', 'Webhook registration', 'NOT_RUN', 'Đăng ký /api/ops?action=payment_webhook&provider=payos trên payOS.', 'Chờ bước 12–13', 'https://my.payos.vn'],
               ['15', 'Payment provider acceptance', 'NOT_RUN', 'Test probe + giao dịch thật giá trị nhỏ có chủ sở hữu duyệt.', 'Giữ PAYMENT_ENABLED=false cho tới khi pass', 'https://nexoone.asia/admin/finance'],
-              ['16', 'Business workflow UAT', 'LOCAL_MOCK_PASSED', 'Nghiệm thu U01–U20 trên dữ liệu pilot thật ở bước live.', 'U01–U20 live chưa chạy DB thật', 'https://nexoone.asia/admin/readiness'],
-              ['17', 'Pilot approval', 'PENDING_OWNER', 'Ký duyệt PRECOMMERCIAL_PILOT_READY sau bước 05–09.', 'Phụ thuộc G15–G17', 'https://nexoone.asia/admin/readiness'],
-              ['18', 'Commercial approval', 'NO_GO_LOCKED', 'Duyệt VAT, pháp lý, chính sách hoàn tiền rồi mới mở live.', 'Khóa cứng LIVE_PAYMENT_ENABLED=false', 'https://nexoone.asia/admin/finance'],
+              ['16', 'Business workflow UAT', 'NOT_VERIFIED', 'Nghiệm thu J01–J15 & A01–A15 trực tiếp trên URL deploy thật.', 'Unit/mock passed; live browser UAT chưa chạy', 'https://nexoone.asia/admin/readiness'],
+              ['17', 'Pilot approval', 'BLOCKED_OWNER_ACTION', 'Ký duyệt PRECOMMERCIAL_PILOT_READY sau khi G16 & G17 đạt.', 'Phụ thuộc G16 & G17', 'https://nexoone.asia/admin/readiness'],
+              ['18', 'Commercial approval', 'BLOCKED_OWNER_ACTION', 'Duyệt VAT, pháp lý, chính sách hoàn tiền & G18 rồi mới mở live.', 'Khóa cứng LIVE_PAYMENT_ENABLED=false', 'https://nexoone.asia/admin/finance'],
             ].map(([step, label, st, action, blocker, href]) => (
               <tr key={step} className="align-top">
                 <td className="p-3 font-mono font-bold text-[#155EEF] whitespace-nowrap">STEP {step}</td>
                 <td className="p-3 font-semibold text-[#101828] dark:text-white whitespace-nowrap">{label}</td>
-                <td className="p-3 font-mono text-[11px] whitespace-nowrap">{st}</td>
+                <td className={`p-3 font-mono text-[11px] font-semibold whitespace-nowrap ${st === 'PASSED' || st === 'READ_VERIFIED' ? 'text-[#16A34A]' : st === 'DATABASE_MISMATCH' ? 'text-[#DC2626]' : st === 'BLOCKED_OWNER_ACTION' ? 'text-[#D97706]' : 'text-[#475467]'}`}>{st}</td>
                 <td className="p-3 text-[#475467] dark:text-slate-300">
                   <p>{action}</p>
                   <a href={href} target="_blank" rel="noopener noreferrer" className="text-[11px] text-[#155EEF] underline">
@@ -776,6 +811,59 @@ export const AdminSystemReadinessPage: React.FC = () => {
                 <td className="p-3 font-mono text-[11px] text-[#667085] whitespace-nowrap">
                   {config?.checkedAt ? config.checkedAt.slice(0, 10) : '—'}
                 </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      {/* Prompt 23 §06: Unified Configuration Checklist A–K (Zero Secrets Stored or Displayed) */}
+      <section className="bg-white dark:bg-[#0F172A] border border-[#E4E7EC] dark:border-slate-800 rounded-lg overflow-x-auto">
+        <div className="p-4 border-b border-[#E4E7EC] dark:border-slate-800">
+          <h2 className="text-sm font-bold text-[#081B33] dark:text-white">
+            Checklist Cấu hình Chủ sở hữu (A–K · Zero Secret Values)
+          </h2>
+          <p className="text-[11px] text-[#667085] mt-0.5">
+            Tất cả giá trị bí mật chỉ cấu hình trên Vercel Environment Variables / Provider Console; tuyệt đối không nhập hoặc lưu trên trình duyệt.
+          </p>
+        </div>
+        <table className="w-full text-xs border-collapse min-w-[920px]">
+          <thead>
+            <tr className="bg-[#F7F9FC] dark:bg-slate-800/60 border-b border-[#E4E7EC] dark:border-slate-700 text-left">
+              <th className="p-3">Mục</th>
+              <th className="p-3">Mức độ</th>
+              <th className="p-3">Biến môi trường</th>
+              <th className="p-3">Hướng dẫn &amp; Cách xác minh</th>
+              <th className="p-3">Trạng thái</th>
+              <th className="p-3">Hành động còn thiếu</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#E4E7EC] dark:divide-slate-800">
+            {[
+              ['A. Firebase Admin', 'Required', 'FIREBASE_SERVICE_ACCOUNT_JSON (hoặc PROJECT_ID, CLIENT_EMAIL, PRIVATE_KEY)', 'Cấp IAM tối thiểu (roles/datastore.user) và thêm vào Vercel Production. Xác minh: GET /api/health?probe=db.', config?.integrations?.firebaseAdminServer === 'configured' ? 'CONFIGURED_NOT_VERIFIED' : 'BLOCKED_OWNER_ACTION', 'Thêm credential Admin SDK lên Vercel & redeploy.', 'https://console.firebase.google.com/project/lucky-etching-j3zd3/settings/serviceaccounts/adminsdk'],
+              ['B. Firebase Authentication', 'Required', '(Client SDK config sẵn)', 'Bật Google Sign-In & thêm domain nexoone.asia, www.nexoone.asia, nexo-one-drab.vercel.app. Xác minh: đăng nhập thử trên live URL.', 'NOT_VERIFIED', 'Xác nhận Authorized Domains trên Firebase Console.', 'https://console.firebase.google.com/project/lucky-etching-j3zd3/authentication/settings'],
+              ['C. Named Firestore Database', 'Required', 'FIREBASE_DATABASE_ID', 'Đặt đúng ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3. Sai tên DB sẽ báo DATABASE_MISMATCH trên /api/health.', health?.databaseState === 'READ_VERIFIED' ? 'READ_VERIFIED' : health?.databaseState === 'DATABASE_MISMATCH' ? 'DATABASE_MISMATCH' : 'BLOCKED_OWNER_ACTION', 'Đặt FIREBASE_DATABASE_ID đúng tên & kiểm tra probe=db.', 'https://console.firebase.google.com/project/lucky-etching-j3zd3/firestore'],
+              ['D. Firestore Rules & Indexes', 'Required', '(firebase.json · DRAFT_firestore.rules · database/firestore.indexes.json)', 'Emulator CI đã PASS 13/13 (Run 51568846413). Sao lưu rules live, rà soát diff rồi mới deploy thủ công khi có duyệt.', 'PASSED (Emulator) / BLOCKED_OWNER_ACTION (Live)', 'Chủ sở hữu duyệt kế hoạch deploy rules & indexes live.', 'https://console.firebase.google.com/project/lucky-etching-j3zd3/firestore/rules'],
+              ['E. Session & Receipt Secrets', 'Required', 'SESSION_SECRET, ORDER_RECEIPT_SECRET', 'Tạo chuỗi ngẫu nhiên (openssl rand -hex 32) và đặt trên Vercel Production. Xác minh: /api/config/public báo sessionSigning: configured.', config?.integrations?.sessionSigning === 'configured' ? 'CONFIGURED_NOT_VERIFIED' : 'BLOCKED_OWNER_ACTION', 'Thiết lập 2 khóa ký server-side trên Vercel.', 'https://vercel.com/dashboard'],
+              ['F. Official Domain Config', 'Required', 'OFFICIAL_SITE_URL, APP_URL, VERCEL_FALLBACK_URL', 'Kiểm tra HTTPS/SSL, redirect www -> apex, refresh deep-link & meta noindex trên nexoone.asia.', 'NOT_VERIFIED', 'Nghiệm thu trực tiếp domain live (G17).', 'https://nexoone.asia'],
+              ['G. Vercel Environment', 'Required', 'APP_ENV, BUSINESS_MODE, 6 payment flags (=false)', 'Giữ nguyên Bun 1.4.5/bun.lock, <=12 API files, toàn bộ cờ thanh toán = false. Commit status CI/Vercel: SUCCESS.', 'NOT_VERIFIED', 'Hoàn tất UAT J01–J15 & A01–A15 trên URL deploy.', 'https://vercel.com/dashboard'],
+              ['H. PayOS Merchant Config', 'Optional (Commercial)', 'PAYOS_CLIENT_ID, PAYOS_API_KEY, PAYOS_CHECKSUM_KEY, PAYOS_MERCHANT_ACCOUNT_NUMBER, WEBHOOK_SIGNING_SECRET', 'Hoàn tất KYC tại payOS, đặt đủ 4 biến + đăng ký webhook /api/ops?action=payment_webhook&provider=payos. Không dùng fallback.', config?.integrations?.payos === 'configured' ? 'CONFIGURED_NOT_VERIFIED' : 'BLOCKED_OWNER_ACTION', 'Hoàn tất KYC & cấu hình đủ 4 biến (G18).', 'https://payos.vn/docs/api/'],
+              ['I. Company Bank Account', 'Optional (Commercial)', 'COMPANY_BANK_ACCOUNT, VIETQR_BANK_BIN, VIETQR_ACCOUNT_NAME', 'Chỉ dùng cho chuyển khoản thủ công & đối soát maker-checker (không tự ghi nhận đã thanh toán).', config?.integrations?.bankTransferManual === 'configured' ? 'CONFIGURED_NOT_VERIFIED' : 'BLOCKED_OWNER_ACTION', 'Nhập tài khoản công ty chính thức khi mở thương mại.', 'https://vercel.com/dashboard'],
+              ['J. Email Service Config', 'Optional', 'EMAIL_PROVIDER_API_KEY, EMAIL_FROM', 'Cấu hình Resend/SendGrid/SMTP kèm bản ghi SPF/DKIM để gửi xác nhận đơn hàng.', config?.integrations?.emailProvider === 'configured' ? 'CONFIGURED_NOT_VERIFIED' : 'NOT_CONFIGURED', 'Thiết lập nhà cung cấp email giao dịch.', 'https://vercel.com/dashboard'],
+              ['K. Commercial Approval', 'Commercial Only', 'BUSINESS_MODE=commercial (CHỈ KHI DUYỆT)', 'Khóa cứng precommercial, noindex & tất cả payment flags = false cho tới khi G16–G18, VAT & pháp lý hoàn tất.', 'BLOCKED_OWNER_ACTION', 'Chờ phê duyệt bằng văn bản của chủ sở hữu.', 'https://nexoone.asia/admin/finance'],
+            ].map(([name, req, envs, guide, st, missing, href]) => (
+              <tr key={name} className="align-top">
+                <td className="p-3 font-semibold text-[#101828] dark:text-white whitespace-nowrap">{name}</td>
+                <td className="p-3 whitespace-nowrap font-mono text-[11px] text-[#475467]">{req}</td>
+                <td className="p-3 font-mono text-[11px] text-[#081B33] dark:text-slate-200 max-w-[260px] break-words">{envs}</td>
+                <td className="p-3 text-[#475467] dark:text-slate-300">
+                  <p>{guide}</p>
+                  <a href={href} target="_blank" rel="noopener noreferrer" className="text-[11px] text-[#155EEF] underline">
+                    Mở console / tài liệu →
+                  </a>
+                </td>
+                <td className={`p-3 font-mono text-[11px] font-semibold whitespace-nowrap ${st.includes('PASSED') || st === 'READ_VERIFIED' ? 'text-[#16A34A]' : st.includes('MISMATCH') ? 'text-[#DC2626]' : st.includes('BLOCKED') ? 'text-[#D97706]' : 'text-[#475467]'}`}>{st}</td>
+                <td className="p-3 text-[#667085]">{missing}</td>
               </tr>
             ))}
           </tbody>
