@@ -60,16 +60,26 @@ describe('Mega 22 (V3.9.9) — Final Release Candidate Diagnostics, CI & Freeze 
     expect((body.databaseMeta as Record<string, unknown>).writeVerified).toBe(false);
   });
 
-  it('verifies free-tier GitHub Actions CI workflow covers typecheck, test, build & emulator rules', () => {
+  it('verifies free-tier GitHub Actions CI workflow uses Bun with bun.lock, pinned Firebase CLI & isolated emulator rules', () => {
     const ciPath = path.resolve(process.cwd(), '.github/workflows/ci.yml');
     expect(fs.existsSync(ciPath)).toBe(true);
     const ci = fs.readFileSync(ciPath, 'utf8');
-    expect(ci).toContain('npm ci');
-    expect(ci).toContain('npm run typecheck');
-    expect(ci).toContain('npm run test:run');
-    expect(ci).toContain('npm run build');
-    expect(ci).toContain('firestore.rules.test.ts');
+    expect(ci).toContain('workflow_dispatch:');
+    expect(ci).toContain('oven-sh/setup-bun@v2');
+    expect(ci).toContain('bun-version: "1.4.5"');
+    expect(ci).toContain('bun install --frozen-lockfile');
+    expect(ci).toContain('bun run typecheck');
+    expect(ci).toContain('bun run test:run');
+    expect(ci).toContain('bun run build');
+    expect(ci).toContain('node-version: "22"');
     expect(ci).toContain('java-version: "21"');
+    expect(ci).toContain('firebase-tools@15.39.0');
+    expect(ci).toContain('demo-nexo-one-rules');
+    expect(ci).toContain('REQUIRE_FIRESTORE_EMULATOR: "1"');
+    expect(ci).toContain('firestore.rules.test.ts');
+    expect(ci).not.toContain('cache: "npm"');
+    expect(ci).not.toContain('npm ci');
+    expect(ci).not.toContain('firebase-tools@latest');
     expect(ci).not.toContain('secrets.FIREBASE_SERVICE_ACCOUNT');
   });
 
