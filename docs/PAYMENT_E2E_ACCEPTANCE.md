@@ -1,14 +1,24 @@
-# NEXO ONE V3.9.8 — Payment E2E Acceptance
+# NEXO ONE — PAYMENT E2E ACCEPTANCE (V3.9.9)
 
-- **Overall Payment Readiness**: **`IMPLEMENTED - LIVE_ACCEPTANCE_PENDING`**
-- **PayOS Merchant Identity Validation (`T81`–`T83`)**: `PASSED` (`UNIT` / `MOCK`)
-- **Provider Verification Policy (`T84`)**: `PASSED` (`UNIT`)
-- **FinancialScope Isolation (`T85`, `T92`)**: `PASSED` (`UNIT` / `MOCK`)
-- **Concurrent Reservation Protection (`T86`)**: `PASSED` (`MOCK` strict read-before-write tx fake)
-- **Webhook Retry & Deterministic Posting (`T87`)**: `PASSED` (`MOCK` strict read-before-write tx fake)
-- **Guest Receipt Token Authorization (`T93`)**: `PASSED` (`UNIT`)
-- **Customer Billing Data Isolation (`T94`)**: `PASSED` (`LOCAL` code contract check)
-- **Payment-Disabled Checkout (`T95`)**: `PASSED` (`UNIT`)
-- **Live Provider Sandbox / Live Merchant E2E (`G18`)**: **`NOT_RUN`** (`PROVIDER_SANDBOX` / live credentials absent)
+- **Overall Status:** **`IMPLEMENTED - LIVE_ACCEPTANCE_PENDING`**
+- **Safety Posture:** `PAYMENT_ENABLED=false`, `LIVE_PAYMENT_ENABLED=false`, `PAYMENT_SANDBOX_ENABLED=false`, `AUTO_REFUND_ENABLED=false`
 
-> Mock and unit test results do NOT constitute live merchant verification.
+## Automated Acceptance Coverage (Unit / Mocked Service Level)
+
+- Fail-closed checkout blocking in `precommercial` mode (`demo_sim` rejected, honest 503 when gateway/DB unconfigured).
+- PayOS 4-key merchant identity enforcement (no `payos_default` or `COMPANY_BANK_ACCOUNT` fallback).
+- Live webhook signature check + `expectedMerchantAccountNumber` mismatch rejection (`MERCHANT_MISMATCH`).
+- Idempotent webhook event handling & atomic read-before-write transaction guards.
+- Refund evidence lifecycle and maker-checker approval validation.
+- Reconciliation posting determinism (SHA-256 posting IDs) and strict minor-unit arithmetic.
+
+## Live Provider E2E Acceptance (`G18`)
+
+| Scenario | Environment | Status |
+| --- | --- | --- |
+| Live checkout creation with real merchant | Production/Sandbox | `NOT_RUN` |
+| Real signed webhook delivery & retry idempotency | Production/Sandbox | `NOT_RUN` |
+| Partial/full refund settlement with provider proof | Production/Sandbox | `NOT_RUN` |
+| Bank statement reconciliation against live settlement | Production/Sandbox | `NOT_RUN` |
+
+Live acceptance remains blocked until owner completes Steps 12–15 (`G18`).

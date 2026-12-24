@@ -1,18 +1,29 @@
-# NEXO ONE V3.9.8 — Release Candidate Report
+# NEXO ONE — RELEASE CANDIDATE REPORT (V3.9.9)
 
-- **Version**: `V3.9.8` (`3.9.8`)
-- **Designation**: **`IMPLEMENTED - LIVE_ACCEPTANCE_PENDING`**
-- **Official Site**: `https://nexoone.asia/`
-- **Vercel Fallback**: `https://nexo-one-drab.vercel.app/`
-- **Firebase Project**: `lucky-etching-j3zd3`
-- **Firestore Named DB**: `ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3`
+- **Version:** `V3.9.9` (`3.9.9`)
+- **Milestone:** Mega Prompt 22 — Final Release Candidate (Development Freeze)
+- **Baseline Commit:** `3c4be7697f4f9ee1a3a98f5e4ce53eff32491aca`
+- **Status:** **`IMPLEMENTED - LIVE_ACCEPTANCE_PENDING`**
+- **Freeze Rule:** Only confirmed defect fixes, security fixes, and owner acceptance steps are permitted. No new modules, no V4.0 features.
 
-## Summary
-- Pre-commercial release candidate hardened for PayOS merchant security, honest provider statuses (`CONFIGURED_NOT_VERIFIED`), strict financial scope isolation, concurrent reservation protection, maker-checker refund/reconciliation flows, and clean public assets.
-- All 6 commercial/payment flags remain locked `false`, `noindex, nofollow` active, and API route count remains `12 / 12`.
-- Open acceptance items remain external to the container: Java-backed Firestore Emulator (`G15`), live Firestore read/write (`G16`), live Vercel verification (`G17`), and real merchant E2E (`G18`).
+## Build & Quality Verification
 
-## Known Limitations
-- No automated live payment collection, automatic refunds, real payouts, or auto-settlement are enabled.
-- Non-PayOS/non-bank providers (`VNPAY`, `MOMO`, `ZALOPAY`, `STRIPE`, `PAYPAL`) remain scaffolded `DISABLED`.
-- Live deployment verification (`G17`) could not be executed from this environment (`NOT_VERIFIED`).
+| Check | Result | Detail |
+| --- | --- | --- |
+| `npm run test:run` | `PASS (WITH SKIP)` | `20 passed \| 1 skipped (21)` files · `288 passed \| 13 skipped (301)` tests |
+| `npm run test:rules` (`G15`) | `BLOCKED` | `JAVA=ABSENT` in build container (`tests/firestore.rules.test.ts` skipped 13/13) |
+| TypeScript (`tsc --noEmit`) | `PASS` | Verified cleanly at V3.9.9 |
+| Vite Production Build | `PASS` | Verified cleanly at V3.9.9 |
+| API Route Budget | `PASS` | `12 / 12` serverless files under `/api` |
+| Clean Public Assets | `PASS` | `public/assets/aistudio` and `dist/assets/aistudio` both absent |
+| Free-tier CI | `CONFIGURED_NOT_VERIFIED` | `.github/workflows/ci.yml` ready for GitHub Actions Java 21 runner |
+
+## Readiness Classification
+
+- **Engineering Code Freeze:** Complete (`V3.9.9`).
+- **Precommercial Pilot Ready (`PRECOMMERCIAL_PILOT_READY`):** **NO** — pending `G15` (Emulator), `G16` (live named DB verification), and `G17` (live Vercel/domain verification).
+- **Commercial Ready (`COMMERCIAL_READY`):** **NO** — pending pilot sign-off, legal/tax/e-invoice readiness, merchant verification, and `G18` owner approval.
+
+## Mandatory Safety Posture
+
+All commercial execution flags remain locked `false`: `PAYMENT_ENABLED`, `LIVE_PAYMENT_ENABLED`, `PAYMENT_SANDBOX_ENABLED`, `AUTO_REFUND_ENABLED`, `REAL_PAYOUT_ENABLED`, `AUTO_SETTLEMENT_ENABLED`. `BUSINESS_MODE=precommercial` and `noindex, nofollow` remain active.

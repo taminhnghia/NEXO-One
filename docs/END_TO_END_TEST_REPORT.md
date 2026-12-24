@@ -1,34 +1,29 @@
-# NEXO ONE V3.9.8 — End-to-End Test Report
+# NEXO ONE — END-TO-END TEST REPORT (V3.9.9)
 
-## Test Environments
-- `UNIT` / `MOCK` / `LOCAL`: Executed via `npm run test:run` (Vitest)
-- `EMULATOR`: **BLOCKED** (`java: not found`)
-- `VERCEL_LIVE`: **NOT_RUN** (`NOT_VERIFIED` — no Vercel access)
-- `PROVIDER_SANDBOX`: **NOT_RUN** (no merchant sandbox keys)
+- **Automated Test Run (`npm run test:run`):** `20 passed | 1 skipped (21)` files · **`288 passed | 13 skipped (301)`** tests
+- **Container Limitations:** `JAVA=ABSENT` (`G15: BLOCKED`), no live Firebase Admin credentials (`G16: NOT_RUN`), no live Vercel/merchant access (`G17`–`G18: NOT_VERIFIED`).
 
-## Mega 21 Matrix (`T81`–`T100`)
+## User & Operations Journeys (`U01`–`U20`)
 
-| ID | Scope | Environment | Status |
+| ID | Journey | Unit / Mock Status | Live / Real Status |
 | --- | --- | --- | --- |
-| T81 | Missing `PAYOS_MERCHANT_ACCOUNT_NUMBER` rejected | `UNIT` | `PASSED` |
-| T82 | PayOS live merchant mismatch rejected | `UNIT` | `PASSED` |
-| T83 | Unsafe `payos_default` & `COMPANY_BANK_ACCOUNT` fallback blocked | `UNIT` / `MOCK` | `PASSED` |
-| T84 | Provider verification invalidation (merchant/version/time/evidence) | `UNIT` | `PASSED` |
-| T85 | Cross-scope payment isolation (`MOCK/SANDBOX/PILOT/LIVE`) | `UNIT` / `MOCK` | `PASSED` |
-| T86 | Concurrent payment reservation across distinct idempotency keys | `MOCK` | `PASSED` |
-| T87 | Webhook retry & duplicate posting prevention | `MOCK` | `PASSED` |
-| T88 | Concurrent refund reservation balance guard | `UNIT` | `PASSED` |
-| T89 | Refund evidence reuse blocked (`EVIDENCE_ALREADY_CONSUMED`) | `UNIT` | `PASSED` |
-| T90 | Cross-organization finance access denied | `MOCK` | `PASSED` |
-| T91 | Reconciliation duplicate bank transaction blocked | `MOCK` | `PASSED` |
-| T92 | Pilot/sandbox revenue & commission exclusion | `UNIT` | `PASSED` |
-| T93 | Guest HMAC `paymentAccessToken` verification & tamper check | `UNIT` | `PASSED` |
-| T94 | Customer billing data isolation contract (`AbortController`, cache clear) | `LOCAL` | `PASSED` |
-| T95 | Payment-disabled checkout eligibility & 8-provider catalog | `UNIT` | `PASSED` |
-| T96 | `firebase.json` named DB & `DRAFT_firestore.rules` financial collections | `LOCAL` | `PASSED` |
-| T97 | Health endpoint `V3.9.8` & clean runtime defaults | `LOCAL` | `PASSED` |
-| T98 | Vercel live runtime health (`nexoone.asia` / fallback) | `VERCEL_LIVE` | `NOT_RUN` |
-| T99 | Checkout QR warning & asset hygiene contract | `LOCAL` | `PASSED` |
-| T100 | Commercial safety locks, `noindex, nofollow`, `API <= 12` | `LOCAL` | `PASSED` |
-
-> Automated `UNIT`/`MOCK` results are NOT reported as live database, Vercel, or merchant verification.
+| `U01` | Guest visits landing/pricing & checks `noindex` | `PASS` | `NOT_RUN` (`G17`) |
+| `U02` | Public domain availability lookup | `PASS` | `NOT_RUN` (`G17`) |
+| `U03` | Guest contact form rejects honeypot & DB-less 503 honesty | `PASS` | `NOT_RUN` (`G16`) |
+| `U04` | Customer sign-in & session cookie / ID token check | `PASS` | `NOT_RUN` (`G16`/`G17`) |
+| `U05` | Protected API denies unauthenticated access (401) | `PASS` | `NOT_RUN` (`G17`) |
+| `U06` | Order draft creation blocks fake `demo_sim` payment | `PASS` | `NOT_RUN` (`G16`) |
+| `U07` | Order receipt signing rejects missing secret cleanly | `PASS` | `NOT_RUN` (`G17`) |
+| `U08` | Customer billing center shows locked payment flags | `PASS` | `NOT_RUN` (`G17`) |
+| `U09` | PayOS rejects missing `PAYOS_MERCHANT_ACCOUNT_NUMBER` | `PASS` | `NOT_RUN` (`G18`) |
+| `U10` | PayOS webhook rejects `MERCHANT_MISMATCH` in live mode | `PASS` | `NOT_RUN` (`G18`) |
+| `U11` | Duplicate webhook delivery handled idempotently | `PASS` | `NOT_RUN` (`G18`) |
+| `U12` | Manual refund requires evidence & maker-checker | `PASS` | `NOT_RUN` (`G16`/`G18`) |
+| `U13` | Reconciliation deterministic posting IDs (SHA-256) | `PASS` | `NOT_RUN` (`G16`) |
+| `U14` | Non-commercial commission/payable KPI exclusion | `PASS` | `NOT_RUN` (`G16`) |
+| `U15` | Org isolation & revoked membership rules | `BLOCKED` (Emulator) | `NOT_RUN` (`G15`) |
+| `U16` | Partner portal read/commission scope boundaries | `PASS` | `NOT_RUN` (`G16`) |
+| `U17` | Admin health detects `DATABASE_MISMATCH` safely | `PASS` | `NOT_RUN` (`G16`) |
+| `U18` | Invalid Firebase Admin JSON/PEM leaks zero secrets | `PASS` | `NOT_RUN` (`G16`) |
+| `U19` | Admin 18-step Owner Setup Wizard renders accurately | `PASS` (build/typecheck) | `NOT_RUN` (`G17`) |
+| `U20` | Live commercial payment, payout & e-invoice flow | `BLOCKED` (flags locked) | `NOT_RUN` (`G18`) |

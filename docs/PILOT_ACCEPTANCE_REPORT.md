@@ -1,10 +1,18 @@
-# NEXO ONE V3.9.8 — Pilot Acceptance Report
+# NEXO ONE — PILOT ACCEPTANCE REPORT (V3.9.9)
 
-- **Status**: **`IMPLEMENTED - LIVE_ACCEPTANCE_PENDING`**
-- **Pilot Safety**: `BUSINESS_MODE=precommercial`, all payment/refund/payout/settlement flags `false`, `noindex, nofollow` enabled.
-- **Pilot Revenue Exclusion**: Verified in `T92` (`UNIT`) — `PILOT`, `MOCK`, and `SANDBOX` orders, cash transactions, commissions, and payables are excluded from commercial KPIs.
-- **Pending Owner Pilot Gates**:
-  1. Run `npm run test:rules` locally with Java (`G15`).
-  2. Configure Firebase Admin on Vercel and confirm `GET /api/health?probe=db` (`G16`).
-  3. Complete live Vercel smoke tests on `nexoone.asia` and `nexo-one-drab.vercel.app` (`G17`).
-  4. Execute approved internal pilot lifecycle UAT (`Visitor -> Lead -> Quote -> Order -> Pending Payment -> Work Order -> Delivery -> Acceptance -> Ticket`) against the real database.
+- **Pilot Designation:** **`NOT READY — PENDING G15, G16, G17`**
+- **Current RC Designation:** **`IMPLEMENTED - LIVE_ACCEPTANCE_PENDING`**
+- **Scope:** Internal/invited precommercial pilot only (all online payments, refunds, payouts, and auto-settlement remain disabled).
+
+## Required Exit Criteria to Approve Pilot
+
+| Criterion | Gate | Current Status |
+| --- | --- | --- |
+| Automated unit/integration suite green | `G08` | `PASS` (288 passed, 13 skipped) |
+| Build, typecheck, API `<= 12`, clean assets | `G04`–`G07` | `PASS` |
+| Firestore Emulator security rules (`13/13`) | `G15` | **`BLOCKED`** (no Java locally; CI workflow ready) |
+| Live named DB read (`READ_VERIFIED`) & diagnostic write | `G16` | **`NOT_RUN`** |
+| Live Vercel & `nexoone.asia` SSL smoke verification | `G17` | **`NOT_VERIFIED`** |
+| Owner sign-off (`STEP 17`) | Pilot GO | `PENDING` |
+
+No commercial revenue collection may occur during precommercial pilot unless `G18` and explicit owner approval (`STEP 18`) are completed.

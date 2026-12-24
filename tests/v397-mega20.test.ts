@@ -758,9 +758,9 @@ describe('Mega 20 (V3.9.7) — Final Financial Integrity, Concurrency, Evidence 
 
   // F32–F34 & J01–J20: Version, Policy Locks, API Budget <= 12, Draft Rules Coverage, Pilot Cleanup Dry-Run
   it('F32–F34 & J01–J20: preserves V3.9.7 locks, noindex/nofollow, API <= 12, DRAFT rules & pilot cleanup dry-run', async () => {
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V3.9.8');
-    expect(CLIENT_ENV.version).toBe('V3.9.8');
-    expect(getPublicRuntimeConfig().version).toBe('V3.9.8');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V3.9.9');
+    expect(CLIENT_ENV.version).toBe('V3.9.9');
+    expect(getPublicRuntimeConfig().version).toBe('V3.9.9');
 
     delete process.env.PAYMENT_SANDBOX_ENABLED;
     const flags = getServerPaymentFeatureFlags();

@@ -1,0 +1,59 @@
+name: NEXO ONE CI (Free Tier)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APP_ENV: production
+      BUSINESS_MODE: precommercial
+      PAYMENT_ENABLED: "false"
+      LIVE_PAYMENT_ENABLED: "false"
+      PAYMENT_SANDBOX_ENABLED: "false"
+      AUTO_REFUND_ENABLED: "false"
+      REAL_PAYOUT_ENABLED: "false"
+      AUTO_SETTLEMENT_ENABLED: "false"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Setup Java 21 (for Firestore Emulator)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit & behavioral tests
+        run: npm run test:run
+
+      - name: Production build
+        run: npm run build
+
+      - name: Verify clean public assets
+        run: |
+          test ! -e public/assets/aistudio
+          test ! -e dist/assets/aistudio
+
+      - name: Firestore Emulator rules tests (isolated, no production secrets)
+        run: npx --yes firebase-tools@latest emulators:exec --only firestore --project lucky-etching-j3zd3 "npx vitest run tests/firestore.rules.test.ts"

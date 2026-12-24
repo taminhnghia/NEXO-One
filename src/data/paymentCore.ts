@@ -1,11 +1,11 @@
 /**
- * NEXO ONE V3.9.8 — Unified Payment, Finance, Billing & Reconciliation Core Contract
+ * NEXO ONE V3.9.9 — Unified Payment, Finance, Billing & Reconciliation Core Contract
  *
  * ZERO secrets in this module. Safe to import from both client and server.
  * All defaults are FAIL-CLOSED for Pre-Commercial Production safety.
  */
 
-export const PAYMENT_PLATFORM_VERSION = 'V3.9.8';
+export const PAYMENT_PLATFORM_VERSION = 'V3.9.9';
 
 export type PaymentProviderId =
   | 'PAYOS'

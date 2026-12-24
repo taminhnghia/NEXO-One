@@ -588,9 +588,9 @@ describe('Mega 21 (V3.9.8) — System Stability, PayOS Merchant Security & UAT (
   });
 
   it('T97–T100: verifies health handler V3.9.8, mobile checkout controls, clean public assets, API <= 12 & commercial locks [LOCAL]', async () => {
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V3.9.8');
-    expect(CLIENT_ENV.version).toBe('V3.9.8');
-    expect(getPublicRuntimeConfig().version).toBe('V3.9.8');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V3.9.9');
+    expect(CLIENT_ENV.version).toBe('V3.9.9');
+    expect(getPublicRuntimeConfig().version).toBe('V3.9.9');
 
     const flags = getServerPaymentFeatureFlags();
     expect(flags.PAYMENT_ENABLED).toBe(false);
@@ -617,7 +617,7 @@ describe('Mega 21 (V3.9.8) — System Stability, PayOS Merchant Security & UAT (
       } as unknown as Parameters<typeof healthHandler>[1]
     );
     expect(statusCode).toBe(200);
-    expect(payload.version).toBe('V3.9.8');
+    expect(payload.version).toBe('V3.9.9');
     expect(payload.databaseState).toBe('NOT_CONFIGURED');
 
     const panelSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/checkout/PaymentMethodPanel.tsx'), 'utf8');

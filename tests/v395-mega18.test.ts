@@ -613,7 +613,7 @@ describe('Mega 18 (V3.9.5) — Unified Payment, Finance, Billing & Reconciliatio
     expect(DEFAULT_PAYMENT_FEATURE_FLAGS.PAYMENT_SANDBOX_ENABLED).toBe(false);
 
     const pub = getPublicRuntimeConfig();
-    expect(pub.version).toBe('V3.9.8');
+    expect(pub.version).toBe('V3.9.9');
     expect(pub.paymentFeatureFlags.LIVE_PAYMENT_ENABLED).toBe(false);
   });
 
@@ -795,8 +795,8 @@ describe('Mega 18 (V3.9.5) — Unified Payment, Finance, Billing & Reconciliatio
 
   // T40: Version, DRAFT_firestore.rules coverage, /api/ <= 12, and noindex policy
   it('T40: preserves V3.9.7 version, DRAFT rules payment coverage, /api/ <= 12, and noindex/nofollow', () => {
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V3.9.8');
-    expect(CLIENT_ENV.version).toBe('V3.9.8');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V3.9.9');
+    expect(CLIENT_ENV.version).toBe('V3.9.9');
     const draftRules = fs.readFileSync(path.resolve(process.cwd(), 'DRAFT_firestore.rules'), 'utf8');
     for (const coll of [
       'paymentProviders',

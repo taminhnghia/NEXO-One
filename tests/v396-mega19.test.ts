@@ -600,9 +600,9 @@ describe('Mega 19 (V3.9.6) — Payment Integrity, Checkout Completion & Financia
 
   // P40 & J01–J10: Safety locks, version V3.9.6, maturity labels, routes, /api/ <= 12, zero external_webhook
   it('P40 & J01–J10: preserves all safety locks, 17 maturity-labeled finance tabs, 5 payment result routes, and 12 API budget', () => {
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V3.9.8');
-    expect(CLIENT_ENV.version).toBe('V3.9.8');
-    expect(getPublicRuntimeConfig().version).toBe('V3.9.8');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V3.9.9');
+    expect(CLIENT_ENV.version).toBe('V3.9.9');
+    expect(getPublicRuntimeConfig().version).toBe('V3.9.9');
 
     const flags = getServerPaymentFeatureFlags();
     expect(flags.LIVE_PAYMENT_ENABLED).toBe(false);

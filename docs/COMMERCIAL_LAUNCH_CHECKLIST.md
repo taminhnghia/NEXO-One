@@ -1,12 +1,12 @@
-# NEXO ONE V3.9.8 — Commercial Launch Checklist (HOLD)
+# NEXO ONE — COMMERCIAL LAUNCH CHECKLIST (V3.9.9)
 
-**Status: NO-GO (Do NOT activate commercial mode or live payments yet.)**
+**Current Status:** **DO NOT LAUNCH COMMERCIALLY** (`IMPLEMENTED - LIVE_ACCEPTANCE_PENDING`, all payment flags locked `false`).
 
-- [ ] `G15` Firestore Emulator tests (`npm run test:rules`) pass 100% with Java.
-- [ ] `DRAFT_firestore.rules` reviewed, finalized, and deployed manually by owner to `lucky-etching-j3zd3` / `ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3`.
-- [ ] `G16` Live named Firestore DB read/write acceptance verified.
-- [ ] `G17` Live Vercel deployment verified on `https://nexoone.asia/` (SSL, Auth domains, health probe, mobile responsive checks at 360–1920px).
-- [ ] `G18` PayOS merchant account KYC completed; all 4 `PAYOS_*` env vars configured (including `PAYOS_MERCHANT_ACCOUNT_NUMBER`); webhook verified with real signed probe + approved test payment.
-- [ ] Legal, VAT e-invoice compliance (`EINVOICE_PROVIDER_API_KEY`), refund policy, and pricing rules formally approved by owner.
-- [ ] Distributed rate limiting (`UPSTASH_REDIS_*`) and error monitoring (`SENTRY_DSN`) configured for production scale.
-- [ ] Explicit owner sign-off before toggling `BUSINESS_MODE=commercial`, `PAYMENT_ENABLED=true`, or `LIVE_PAYMENT_ENABLED=true`.
+## Mandatory Pre-Commercial Sign-Offs
+
+- [ ] **Infrastructure (`G15`–`G17`):** Firestore Emulator `13/13` PASS, live named DB verified, `DRAFT_firestore.rules` reviewed & deployed, indexes deployed, Vercel live & SSL verified.
+- [ ] **Observability & Scale:** `SENTRY_DSN`, `UPSTASH_REDIS_REST_URL` / `TOKEN`, transactional email (`EMAIL_PROVIDER_API_KEY`, `EMAIL_FROM`), automated Firestore backups configured.
+- [ ] **Security:** Strong random `SESSION_SECRET` and `ORDER_RECEIPT_SECRET`, Firebase Auth authorized domains locked, least-privilege IAM reviewed, secret rotation policy established.
+- [ ] **Payment Merchant (`G18`):** KYB completed, all 4 payOS env vars configured (no defaults), `WEBHOOK_SIGNING_SECRET` set, webhook URL registered, live test reference & `verifiedAt` recorded, refund/reconciliation acceptance passed.
+- [ ] **Legal / Tax / Compliance:** Terms of Service, Privacy Policy, Refund Policy, e-invoice integration (`EINVOICE_PROVIDER_API_KEY`), accounting SOPs verified.
+- [ ] **SEO & Mode Flip (LAST STEP):** Written owner approval before setting `BUSINESS_MODE=commercial`, enabling any payment flag, and removing `noindex, nofollow`.

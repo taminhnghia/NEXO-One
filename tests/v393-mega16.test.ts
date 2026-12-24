@@ -230,8 +230,8 @@ describe('Mega 16 (V3.9.3) — T51 to T60 Behavioral Acceptance Suite', () => {
       },
     } as unknown as Parameters<typeof healthHandler>[1];
     await healthHandler(req, res);
-    expect(body.version).toBe('V3.9.8');
-    expect(CLIENT_ENV.version).toBe('V3.9.8');
+    expect(body.version).toBe('V3.9.9');
+    expect(CLIENT_ENV.version).toBe('V3.9.9');
     const meta = body.databaseMeta as Record<string, unknown>;
     expect(meta.writeVerified).toBe(false);
     expect(body.databaseState).not.toBe('CONNECTED');

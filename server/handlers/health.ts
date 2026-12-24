@@ -9,6 +9,7 @@ export type DatabaseRuntimeState =
   | 'READ_VERIFIED'
   | 'WRITE_VERIFIED'
   | 'PERMISSION_DENIED'
+  | 'DATABASE_MISMATCH'
   | 'CONNECTION_FAILED'
   | 'TIMEOUT'
   | 'UNAVAILABLE';
@@ -42,14 +43,16 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
   const cfg = getPublicRuntimeConfig();
   const fbStatus = getFirebaseAdminStatus();
 
-  let databaseState: DatabaseRuntimeState = fbStatus.canAccessFirestoreServerSide
-    ? 'CONFIGURED_NOT_VERIFIED'
-    : 'NOT_CONFIGURED';
+  let databaseState: DatabaseRuntimeState = fbStatus.databaseMismatchWarning
+    ? 'DATABASE_MISMATCH'
+    : fbStatus.canAccessFirestoreServerSide
+      ? 'CONFIGURED_NOT_VERIFIED'
+      : 'NOT_CONFIGURED';
 
   // Optional non-mutating live read probe when explicitly requested via ?probe=db
-  // Note: read probe NEVER sets WRITE_VERIFIED.
+  // Note: read probe NEVER sets WRITE_VERIFIED and never writes commercial collections.
   const shouldProbeDb = req.query?.probe === 'db';
-  if (shouldProbeDb && fbStatus.canAccessFirestoreServerSide) {
+  if (shouldProbeDb && fbStatus.canAccessFirestoreServerSide && !fbStatus.databaseMismatchWarning) {
     const db = getAdminDb();
     if (!db) {
       databaseState = 'UNAVAILABLE';
@@ -96,12 +99,16 @@ export async function healthHandler(req: Request, res: Response): Promise<void> 
     databaseMeta: {
       projectId: fbStatus.projectId,
       databaseId: fbStatus.databaseId,
+      expectedDatabaseId: fbStatus.expectedDatabaseId,
       credentialSource: fbStatus.credentialSource,
       canVerifyIdTokens: fbStatus.canVerifyIdTokens,
       canAccessFirestoreServerSide: fbStatus.canAccessFirestoreServerSide,
       readVerified,
       writeVerified,
       projectMismatchWarning: fbStatus.projectMismatchWarning,
+      databaseMismatchWarning: fbStatus.databaseMismatchWarning,
+      invalidJsonWarning: fbStatus.invalidJsonWarning,
+      invalidPrivateKeyWarning: fbStatus.invalidPrivateKeyWarning,
     },
     checks: {
       api: 'ok',

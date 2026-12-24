@@ -39,18 +39,33 @@ function isPlaceholder(val: string | undefined): boolean {
 export interface FirebaseAdminConfigStatus {
   projectId: string | null;
   databaseId: string;
+  expectedDatabaseId: string;
   hasServiceAccountCredentials: boolean;
   credentialSource: 'service_account_json' | 'split_env_vars' | 'none';
   canVerifyIdTokens: boolean;
   canAccessFirestoreServerSide: boolean;
   projectMismatchWarning: string | null;
+  databaseMismatchWarning: string | null;
+  invalidJsonWarning: string | null;
+  invalidPrivateKeyWarning: string | null;
+}
+
+const EXPECTED_NAMED_DATABASE_ID = 'ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3';
+
+function isValidPemPrivateKey(key: string): boolean {
+  const normalized = key.replace(/\\n/g, '\n').trim();
+  return normalized.includes('BEGIN PRIVATE KEY') && normalized.includes('END PRIVATE KEY');
 }
 
 function parseServiceAccountFromEnv(): {
   account: ServiceAccount | null;
   source: 'service_account_json' | 'split_env_vars' | 'none';
   projectIdFromEnv: string | null;
+  invalidJsonWarning: string | null;
+  invalidPrivateKeyWarning: string | null;
 } {
+  let invalidJsonWarning: string | null = null;
+  let invalidPrivateKeyWarning: string | null = null;
   const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (rawJson && !isPlaceholder(rawJson)) {
     try {
@@ -60,17 +75,26 @@ function parseServiceAccountFromEnv(): {
         typeof parsed.client_email === 'string' &&
         typeof parsed.private_key === 'string'
       ) {
-        return {
-          account: {
-            projectId: parsed.project_id,
-            clientEmail: parsed.client_email,
-            privateKey: parsed.private_key.replace(/\\n/g, '\n'),
-          },
-          source: 'service_account_json',
-          projectIdFromEnv: parsed.project_id,
-        };
+        if (!isValidPemPrivateKey(parsed.private_key)) {
+          invalidPrivateKeyWarning = 'FIREBASE_SERVICE_ACCOUNT_JSON chứa private_key không đúng định dạng PEM.';
+        } else {
+          return {
+            account: {
+              projectId: parsed.project_id,
+              clientEmail: parsed.client_email,
+              privateKey: parsed.private_key.replace(/\\n/g, '\n'),
+            },
+            source: 'service_account_json',
+            projectIdFromEnv: parsed.project_id,
+            invalidJsonWarning: null,
+            invalidPrivateKeyWarning: null,
+          };
+        }
+      } else {
+        invalidJsonWarning = 'FIREBASE_SERVICE_ACCOUNT_JSON thiếu trường project_id, client_email hoặc private_key.';
       }
     } catch {
+      invalidJsonWarning = 'FIREBASE_SERVICE_ACCOUNT_JSON không phải JSON hợp lệ.';
       serverLogger.warn('firebase_admin_invalid_json_env');
     }
   }
@@ -80,21 +104,29 @@ function parseServiceAccountFromEnv(): {
   const privateKey = process.env.FIREBASE_PRIVATE_KEY;
 
   if (!isPlaceholder(projectId) && !isPlaceholder(clientEmail) && !isPlaceholder(privateKey)) {
-    return {
-      account: {
-        projectId: projectId!.trim(),
-        clientEmail: clientEmail!.trim(),
-        privateKey: privateKey!.replace(/\\n/g, '\n'),
-      },
-      source: 'split_env_vars',
-      projectIdFromEnv: projectId!.trim(),
-    };
+    if (!isValidPemPrivateKey(privateKey!)) {
+      invalidPrivateKeyWarning = 'FIREBASE_PRIVATE_KEY không đúng định dạng PEM (thiếu BEGIN/END PRIVATE KEY).';
+    } else {
+      return {
+        account: {
+          projectId: projectId!.trim(),
+          clientEmail: clientEmail!.trim(),
+          privateKey: privateKey!.replace(/\\n/g, '\n'),
+        },
+        source: 'split_env_vars',
+        projectIdFromEnv: projectId!.trim(),
+        invalidJsonWarning,
+        invalidPrivateKeyWarning: null,
+      };
+    }
   }
 
   return {
     account: null,
     source: 'none',
     projectIdFromEnv: !isPlaceholder(projectId) ? projectId!.trim() : null,
+    invalidJsonWarning,
+    invalidPrivateKeyWarning,
   };
 }
 
@@ -117,14 +149,25 @@ export function getFirebaseAdminStatus(): FirebaseAdminConfigStatus {
       ? `FIREBASE_PROJECT_ID (${envCreds.projectIdFromEnv}) khác với firebase-applet-config.json (${appletCfg.projectId}).`
       : null;
 
+  const expectedDatabaseId = appletCfg.firestoreDatabaseId || EXPECTED_NAMED_DATABASE_ID;
+  const databaseMismatchWarning =
+    !isPlaceholder(process.env.FIREBASE_DATABASE_ID) &&
+    process.env.FIREBASE_DATABASE_ID!.trim() !== expectedDatabaseId
+      ? `FIREBASE_DATABASE_ID (${process.env.FIREBASE_DATABASE_ID!.trim()}) khác với database chuẩn (${expectedDatabaseId}).`
+      : null;
+
   return {
     projectId,
     databaseId,
+    expectedDatabaseId,
     hasServiceAccountCredentials: Boolean(envCreds.account),
     credentialSource: envCreds.source,
     canVerifyIdTokens: Boolean(projectId),
     canAccessFirestoreServerSide: Boolean(envCreds.account && projectId),
     projectMismatchWarning,
+    databaseMismatchWarning,
+    invalidJsonWarning: envCreds.invalidJsonWarning,
+    invalidPrivateKeyWarning: envCreds.invalidPrivateKeyWarning,
   };
 }
 
