@@ -90,6 +90,7 @@ function statusColor(status: ProviderStatus) {
     case 'SANDBOX_VERIFIED':
       return 'text-[#155EEF]';
     case 'CONFIGURED':
+    case 'CONFIGURED_NOT_VERIFIED':
       return 'text-[#D97706]';
     case 'ERROR':
       return 'text-[#DC2626]';

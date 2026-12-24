@@ -1,19 +1,22 @@
-# NEXO ONE V3.0 — Rollback Guide
+# NEXO ONE V3.9.8 — Rollback Guide
 
-## 1. Vercel Deployment Rollback
-1. Mở Vercel Project Dashboard → **Deployments**.
-2. Chọn bản deployment ổn định trước đó (V2.5).
-3. Nhấn **Instant Rollback** (không mất dữ liệu Firestore).
+## Immediate Payment Kill-Switch (No Redeploy Required Beyond Env Update)
+1. Set on Vercel Environment Variables and redeploy:
+   - `PAYMENT_ENABLED=false`
+   - `LIVE_PAYMENT_ENABLED=false`
+   - `PAYMENT_SANDBOX_ENABLED=false`
+   - `AUTO_REFUND_ENABLED=false`
+   - `REAL_PAYOUT_ENABLED=false`
+   - `AUTO_SETTLEMENT_ENABLED=false`
+   - `BUSINESS_MODE=precommercial`
+2. Verify via `GET /api/health` that runtime returns `businessMode: "precommercial"` and all payment flags are locked `false`.
 
-## 2. Firestore Rules Rollback
-- Trong bản V3.0, live `/firestore.rules` **KHÔNG bị chỉnh sửa**.
-- Sau này khi chủ dự án chủ động deploy từ `DRAFT_firestore.rules`, nếu xảy ra `PERMISSION_DENIED`:
-  - Firebase Console → **Firestore Database** → **Rules** → chọn version trước đó và nhấn **Publish**.
+## Code & Deployment Rollback
+- In Vercel Dashboard > Deployments, promote the last known healthy deployment (`2decbdf483b305ae993c88f015519c25cc50087b` / V3.9.7 or earlier verified build) using **Instant Rollback**.
 
-## 3. Feature Flags / Business Mode Emergency Lock
-- Đặt lại `BUSINESS_MODE=precommercial` trên Vercel Environment Variables và redeploy.
-- Mọi thanh toán trực tuyến, email gửi ngoài và payout tự động sẽ lập tức khóa an toàn.
+## Firestore Rules Rollback
+- Keep a versioned copy of the previously deployed `firestore.rules` before deploying any draft rules.
+- If a rules deployment blocks legitimate access, restore the previous `firestore.rules` immediately in Firebase Console (`Rules > History`) targeting database `ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3`.
 
-## 4. Automation Outbox Safety
-- External scheduler đang ở trạng thái `not_configured` nên không có background job chạy ngầm.
-- Nếu cần tạm dừng hoàn toàn automation event processing, giữ nguyên `automationRules.enabled = false` hoặc không kích hoạt `POST /api/ops?action=automation_run`.
+## Financial Data Safety
+- Never delete `paymentTransactions`, `financialAuditLogs`, `journalEntries`, or `refundTransactions`. Use corrective reversal entries only after maker-checker reconciliation.

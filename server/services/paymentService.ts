@@ -17,7 +17,7 @@ import {
   type RefundEvidenceStatus,
   type RefundStatus,
 } from '../../src/data/paymentCore.js';
-import { getServerPaymentFeatureFlags } from '../envConfig.js';
+import { getServerPaymentFeatureFlags, isValidPayOsMerchantAccountNumber } from '../envConfig.js';
 import type { AuthenticatedActor } from '../lib/auth.js';
 import {
   assertActiveAuthenticatedActor,
@@ -158,9 +158,27 @@ function assertPaymentPermission(
 
 function resolveDefaultMerchantAccountId(providerId: PaymentProviderId, environment: PaymentEnvironmentMode): string {
   if (environment !== 'live') return `mock_${providerId.toLowerCase()}_default`;
-  if (providerId === 'PAYOS') return (process.env.PAYOS_MERCHANT_ACCOUNT_NUMBER || process.env.COMPANY_BANK_ACCOUNT || 'payos_default').trim();
+  if (providerId === 'PAYOS') {
+    const payosMerchant = (process.env.PAYOS_MERCHANT_ACCOUNT_NUMBER || '').trim();
+    if (!isValidPayOsMerchantAccountNumber(payosMerchant)) {
+      throw new AppError(
+        403,
+        'MERCHANT_MISMATCH',
+        'Thiếu hoặc không hợp lệ PAYOS_MERCHANT_ACCOUNT_NUMBER cho giao dịch payOS LIVE (không chấp nhận fallback payos_default hoặc COMPANY_BANK_ACCOUNT).'
+      );
+    }
+    return payosMerchant;
+  }
   if (providerId === 'VIETQR' || providerId === 'BANK_TRANSFER') {
-    return (process.env.COMPANY_BANK_ACCOUNT || 'bank_default').trim();
+    const bankAcct = (process.env.COMPANY_BANK_ACCOUNT || '').trim();
+    if (!bankAcct) {
+      throw new AppError(
+        403,
+        'PROVIDER_NOT_CONFIGURED',
+        'Chưa cấu hình COMPANY_BANK_ACCOUNT hợp lệ cho giao dịch ngân hàng LIVE.'
+      );
+    }
+    return bankAcct;
   }
   return `${providerId.toLowerCase()}_default`;
 }
@@ -1405,13 +1423,26 @@ export async function processVerifiedPaymentWebhook(params: {
   let isVerificationProbe = false;
 
   if (providerId === 'PAYOS') {
+    let expectedMerchantForWebhook: string | undefined;
+    if (params.environment === 'live') {
+      const candidate = (params.merchantAccountNumber ?? process.env.PAYOS_MERCHANT_ACCOUNT_NUMBER ?? '').trim();
+      if (!isValidPayOsMerchantAccountNumber(candidate)) {
+        throw new AppError(
+          403,
+          'MERCHANT_MISMATCH',
+          'Webhook payOS LIVE yêu cầu PAYOS_MERCHANT_ACCOUNT_NUMBER hợp lệ (không chấp nhận fallback COMPANY_BANK_ACCOUNT hoặc payos_default).'
+        );
+      }
+      expectedMerchantForWebhook = candidate;
+    } else if (params.merchantAccountNumber) {
+      expectedMerchantForWebhook = params.merchantAccountNumber.trim();
+    }
+
     const res = adapter.verifyWebhook({
       rawBody: params.rawBody,
       payload: parsedBody,
       signature: params.signatureHeader || '',
-      expectedMerchantAccountNumber:
-        params.merchantAccountNumber ??
-        (params.environment === 'live' ? process.env.PAYOS_MERCHANT_ACCOUNT_NUMBER || process.env.COMPANY_BANK_ACCOUNT || undefined : undefined),
+      expectedMerchantAccountNumber: expectedMerchantForWebhook,
       expectedEnvironment: params.environment,
     });
     if (!res.valid) {
@@ -1552,7 +1583,16 @@ export async function processVerifiedPaymentWebhook(params: {
       ) {
         throw new AppError(409, 'CONFLICT', 'paymentLinkId webhook không khớp PaymentIntent.');
       }
-      if (
+      if (params.environment === 'live' && providerId === 'PAYOS') {
+        if (
+          !verifiedMerchantAccount ||
+          !isValidPayOsMerchantAccountNumber(verifiedMerchantAccount) ||
+          !isValidPayOsMerchantAccountNumber(intent.merchantAccountId) ||
+          intent.merchantAccountId !== verifiedMerchantAccount
+        ) {
+          throw new AppError(409, 'MERCHANT_MISMATCH', 'Tài khoản merchant nhận tiền không khớp hoặc không hợp lệ cho payOS LIVE.');
+        }
+      } else if (
         verifiedMerchantAccount &&
         intent.merchantAccountId &&
         params.environment === 'live' &&

@@ -181,7 +181,7 @@ describe('Mega 17 (V3.9.4) — Live Readiness & Policy Lock Regression Suite', (
   });
 
   it('T80: enforces V3.9.7 version, precommercial locks, noindex/nofollow, /api/ <= 12, and BIZBOX registry', () => {
-    expect(CLIENT_ENV.version).toBe('V3.9.7');
+    expect(CLIENT_ENV.version).toBe('V3.9.8');
     const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
     expect(html).toContain('noindex, nofollow');
 
@@ -256,7 +256,7 @@ describe('Mega 17 (V3.9.4) — Live Readiness & Policy Lock Regression Suite', (
       devDependencies?: Record<string, string>;
     };
     expect(pkg.name).toBe('nexo-one');
-    expect(pkg.version).toBe('3.9.7');
+    expect(pkg.version).toBe('3.9.8');
     expect(pkg.scripts?.['test:rules']).toContain('firebase emulators:exec');
     expect(pkg.scripts?.['test:rules']).toContain('lucky-etching-j3zd3');
     expect(pkg.devDependencies?.['@firebase/rules-unit-testing']).toBeDefined();

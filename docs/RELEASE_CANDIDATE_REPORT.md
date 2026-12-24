@@ -1,27 +1,18 @@
-# NEXO ONE — RELEASE CANDIDATE REPORT (V3.9.4)
+# NEXO ONE V3.9.8 — Release Candidate Report
 
-- **Release Candidate**: `V3.9.4` (Mega Prompt 17 — Development Freeze)
-- **Status**: **`IMPLEMENTED — BLOCKED_OWNER_ACTION`**
-- **Official Domain**: `https://nexoone.asia/`
+- **Version**: `V3.9.8` (`3.9.8`)
+- **Designation**: **`IMPLEMENTED - LIVE_ACCEPTANCE_PENDING`**
+- **Official Site**: `https://nexoone.asia/`
 - **Vercel Fallback**: `https://nexo-one-drab.vercel.app/`
 - **Firebase Project**: `lucky-etching-j3zd3`
-- **Database ID**: `ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3`
+- **Firestore Named DB**: `ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3`
 
-## Summary of RC Progression
+## Summary
+- Pre-commercial release candidate hardened for PayOS merchant security, honest provider statuses (`CONFIGURED_NOT_VERIFIED`), strict financial scope isolation, concurrent reservation protection, maker-checker refund/reconciliation flows, and clean public assets.
+- All 6 commercial/payment flags remain locked `false`, `noindex, nofollow` active, and API route count remains `12 / 12`.
+- Open acceptance items remain external to the container: Java-backed Firestore Emulator (`G15`), live Firestore read/write (`G16`), live Vercel verification (`G17`), and real merchant E2E (`G18`).
 
-- **V3.9.2 (Mega 15)**: Pricing rule authorization, signed webhook event ID binding, explicit public search allowlists, pilot revenue helper isolation.
-- **V3.9.3 (Mega 16)**: Removed raw `product.basePrice` and static `BUSINESS_SOLUTION_PACKAGES_10` runtime fallbacks; hardened webhook lease recovery and dead-lettering; added `CONFIGURED_NOT_VERIFIED` DB health state; removed local `public/assets/aistudio/`.
-- **V3.9.4 (Mega 17)**: Made `expectedProvider` mandatory (fail-closed) on webhook verification; excluded pilot/demo/test commissions from commercial KPI aggregation; added canonical `/firebase.json` and missing `.env.example` keys; added 10-step Vietnamese Owner Setup checklist to `AdminSystemReadinessPage.tsx`; added `tests/v394-mega17.test.ts`.
-
-## Release Locks
-
-- `APP_ENV=production`
-- `BUSINESS_MODE=precommercial`
-- `REAL_PAYOUT_ENABLED=false`
-- `AUTO_SETTLEMENT_ENABLED=false`
-- `noindex, nofollow` active
-- Serverless API count: `12 / 12`
-
-## Open Owner Blockers
-
-See `docs/GO_NO_GO_REPORT.md` and `docs/OWNER_ACTION_REQUIRED_VI.md` for live DB verification, Firestore Emulator run, Git asset check, and Vercel env setup.
+## Known Limitations
+- No automated live payment collection, automatic refunds, real payouts, or auto-settlement are enabled.
+- Non-PayOS/non-bank providers (`VNPAY`, `MOMO`, `ZALOPAY`, `STRIPE`, `PAYPAL`) remain scaffolded `DISABLED`.
+- Live deployment verification (`G17`) could not be executed from this environment (`NOT_VERIFIED`).

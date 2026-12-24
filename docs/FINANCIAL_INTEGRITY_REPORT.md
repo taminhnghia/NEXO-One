@@ -1,8 +1,10 @@
-# NEXO ONE V3.9.7 — Financial Integrity Report
+# NEXO ONE V3.9.8 — Financial Integrity Report
 
-- **FinancialScope Isolation**: Canonical `MOCK | SANDBOX | PILOT | LIVE` scopes enforced in `resolveOrderObligationsForActor`, `createServerPaymentIntent`, `processVerifiedPaymentWebhook`, `approveReconciliationBatch`, `createRefundRequest`, `approveRefundRequest`, and `getFinanceOverview`.
-- **Minor-Unit Precision**: Replaced silent `Math.round` masking with strict `isStrictIntegerMinorUnitAmount` checks across billing obligations, order totals, invoice balances, webhook captures, reconciliation items, and refund requests.
-- **Atomic Reservations**: Added `obligationReservations/{scope}_{obligationId}` locked transactionally before any writes; closes concurrent double-reservation races.
-- **Read-Before-Write Atomic Posting**: Confirmed and fixed the V3.9.6 read-after-write transaction defect in `processVerifiedPaymentWebhook`. Verified via a strict transactional Firestore fake that throws immediately on any read-after-write.
-- **Deterministic Ledger IDs**: `buildDeterministicPostingIds` derives SHA-256 stable document IDs (`ptx_`, `palloc_`, `jrn_`, `comm_`, `spay_`) from canonical scope + provider + merchant + intent + tx identity.
-- **Status**: `IMPLEMENTED - ACCEPTANCE PENDING` (awaiting live Firestore Emulator + live DB verification).
+## Enforced Controls
+- **Integer Minor Units**: Strict safe-integer minor-unit validation with zero silent `Math.round` rounding.
+- **FinancialScope Isolation**: `MOCK`, `SANDBOX`, `PILOT`, and `LIVE` isolated across obligations, intents, transactions, allocations, receivables, refunds, journals, reconciliation, commissions, supplier payables, and KPI dashboards.
+- **Strict Read-Before-Write Transactions**: Verified via strict mock Firestore transactional test harness for webhooks, reservations, refunds, and reconciliation.
+- **Atomic Obligation Reservations**: Persistent `obligationReservations/{scope}_{obligationId}` prevents concurrent double-reservation across distinct idempotency keys.
+- **Deterministic Posting IDs**: SHA-256 deterministic IDs (`ptx_`, `palloc_`, `jrn_`, `comm_`, `spay_`) prevent duplicate ledger postings on retries/crash recovery.
+- **Refund & Reconciliation Controls**: Fresh refundable balance calculation, linked evidence state machine (`SUBMITTED -> VERIFIED -> CONSUMED`), independent maker-checker approval, duplicate bank tx blocking, and balanced reversal journals.
+- **Canonical KPI Audit Counter**: Excluded non-commercial orders, transactions, refunds, receivables, commissions, and supplier payables all increment `excludedNonCommercialCount`; returns `null` when canonical sources are unavailable.

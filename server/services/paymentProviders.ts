@@ -9,6 +9,7 @@ import {
   type ProviderCapabilities,
   type ProviderStatus,
 } from '../../src/data/paymentCore.js';
+import { isValidPayOsMerchantAccountNumber } from '../envConfig.js';
 
 /** Strict SSRF allowlist for outbound official provider API hosts (V3.9.6). */
 export const ALLOWED_PROVIDER_HOSTS: ReadonlySet<string> = new Set<string>([
@@ -247,16 +248,24 @@ function buildBaseDescriptor(providerId: PaymentProviderId, status: ProviderStat
 }
 
 /**
- * Presence of env vars sets CONFIGURED only — NEVER LIVE_VERIFIED or SANDBOX_VERIFIED.
+ * Presence of env vars sets CONFIGURED_NOT_VERIFIED only — NEVER LIVE_VERIFIED or SANDBOX_VERIFIED.
+ * Live PayOS additionally requires a valid PAYOS_MERCHANT_ACCOUNT_NUMBER (no unsafe fallback).
  */
 function resolveEnvOnlyStatus(providerId: PaymentProviderId): ProviderStatus {
   const desc = PAYMENT_PROVIDER_MAP[providerId];
   if (desc.adapterStatus === 'SCAFFOLDED_DISABLED') {
     const allSet = desc.requiredEnvKeys.length > 0 && desc.requiredEnvKeys.every(hasEnv);
-    return allSet ? 'CONFIGURED' : 'DISABLED';
+    return allSet ? 'CONFIGURED_NOT_VERIFIED' : 'DISABLED';
   }
-  if (desc.requiredEnvKeys.length === 0) return 'CONFIGURED';
-  return desc.requiredEnvKeys.every(hasEnv) ? 'CONFIGURED' : 'NOT_CONFIGURED';
+  if (providerId === 'PAYOS') {
+    const hasAllKeys = desc.requiredEnvKeys.every(hasEnv);
+    if (!hasAllKeys || !isValidPayOsMerchantAccountNumber(process.env.PAYOS_MERCHANT_ACCOUNT_NUMBER)) {
+      return 'NOT_CONFIGURED';
+    }
+    return 'CONFIGURED_NOT_VERIFIED';
+  }
+  if (desc.requiredEnvKeys.length === 0) return 'CONFIGURED_NOT_VERIFIED';
+  return desc.requiredEnvKeys.every(hasEnv) ? 'CONFIGURED_NOT_VERIFIED' : 'NOT_CONFIGURED';
 }
 
 /**
@@ -345,9 +354,17 @@ export class PayOsAdapter implements PaymentProviderAdapter {
         checkoutUrl: null,
         qrPayload: null,
         verificationLevel: 'NONE',
-        instructionNote: 'PAYOS credentials (PAYOS_CLIENT_ID, PAYOS_API_KEY, PAYOS_CHECKSUM_KEY) are not configured on the server.',
+        instructionNote:
+          'PAYOS credentials (PAYOS_CLIENT_ID, PAYOS_API_KEY, PAYOS_CHECKSUM_KEY, PAYOS_MERCHANT_ACCOUNT_NUMBER) are missing or invalid on the server.',
         status: 'NOT_CONFIGURED',
       };
+    }
+    const configuredMerchantAcct = (process.env.PAYOS_MERCHANT_ACCOUNT_NUMBER || '').trim();
+    if (!isValidPayOsMerchantAccountNumber(configuredMerchantAcct)) {
+      throw new Error('MERCHANT_MISMATCH: Invalid or unsafe PAYOS_MERCHANT_ACCOUNT_NUMBER for live payOS request.');
+    }
+    if (!isValidPayOsMerchantAccountNumber(req.merchantAccountId) || req.merchantAccountId.trim() !== configuredMerchantAcct) {
+      throw new Error('MERCHANT_MISMATCH: Request merchantAccountId does not match verified PAYOS_MERCHANT_ACCOUNT_NUMBER.');
     }
     if (req.currency.toUpperCase() !== 'VND') {
       throw new Error('UNSUPPORTED_CURRENCY: payOS supports VND only.');
@@ -585,9 +602,25 @@ export class PayOsAdapter implements PaymentProviderAdapter {
 
     // Merchant identity MUST match signed `data.accountNumber` (recipient merchant account),
     // NEVER `data.counterAccountNumber` (which is the payer's bank account!).
+    // In LIVE mode, missing or unsafe expectedMerchantAccountNumber MUST fail closed.
     const signedMerchantAccount = dataRecord.accountNumber ? String(dataRecord.accountNumber).trim() : '';
-    if (input.expectedMerchantAccountNumber) {
-      const expectedAcct = input.expectedMerchantAccountNumber.trim();
+    const expectedAcct = (input.expectedMerchantAccountNumber || '').trim();
+    if (input.expectedEnvironment === 'live') {
+      if (!isValidPayOsMerchantAccountNumber(expectedAcct)) {
+        return {
+          valid: false,
+          code: 'MERCHANT_MISMATCH',
+          reason: 'Live payOS webhook verification requires a valid PAYOS_MERCHANT_ACCOUNT_NUMBER (no fallback allowed).',
+        };
+      }
+      if (!signedMerchantAccount || signedMerchantAccount !== expectedAcct) {
+        return {
+          valid: false,
+          code: 'MERCHANT_MISMATCH',
+          reason: 'Signed merchant receiving accountNumber does not match expected PAYOS_MERCHANT_ACCOUNT_NUMBER.',
+        };
+      }
+    } else if (expectedAcct) {
       if (!signedMerchantAccount || signedMerchantAccount !== expectedAcct) {
         return {
           valid: false,

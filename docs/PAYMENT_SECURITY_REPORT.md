@@ -1,9 +1,12 @@
-# PAYMENT SECURITY REPORT — V3.9.6
+# NEXO ONE V3.9.8 — Payment Security Report
 
-- **Zero hardcoded secrets**: Credentials read strictly from server `process.env`.
-- **Recursive secret redaction**: Redacts `apiKey`, `checksumKey`, `token`, `signature`, `cardNumber`, `cvv`, and `idempotencyKey`.
-- **SSRF Allowlist**: Outbound provider calls enforce HTTPS and strict official host allowlist (`ALLOWED_PROVIDER_HOSTS`) with 10s timeout.
-- **Anti-spoofing & Auth**: Rejects client role/payment/credit/journal claims; enforces active user + organization-scoped RBAC.
-- **Guest status verification**: `/payment/*` pages verify status via signed HMAC `paymentAccessToken` (`scope: 'payment_read'`, `timingSafeEqual`).
-- **Ecosystem HMAC-SHA256**: Enforces registered app, timestamp skew window (default 300s), replay check via `idempotencyKeys`, and persisted `ecosystemConsents`.
-- **Draft Firestore Rules**: Added server-only deny-by-default rules for `providerOrderCodes`, `billingObligations`, `bankStatementTransactions`, `refundEvidence`, `financeSummaries`, `ecosystemApps`, `ecosystemConsents` in `DRAFT_firestore.rules`. Live `firestore.rules` untouched.
+## Verified Safeguards
+- **PayOS Merchant Identity Hardening (P0 Fixed)**: Live PayOS operations require explicit `PAYOS_MERCHANT_ACCOUNT_NUMBER`. Unsafe fallbacks (`payos_default`, `COMPANY_BANK_ACCOUNT`, `bank_default`, `mock_*`) are rejected with `MERCHANT_MISMATCH`.
+- **Fail-Closed Webhook Verification**: Live PayOS webhooks require matching signed `data.accountNumber` (never payer's `counterAccountNumber`), signed `data.code === '00'`, exact `paymentLinkId` and `orderCode` match, valid currency, and namespaced idempotency deduplication.
+- **Provider Readiness Binding**: Live eligibility binds strictly to `providerId`, `environment`, `merchantAccountId`, `configurationVersion`, valid `verifiedAt`, and non-empty `testReference`.
+- **SSRF & Secret Redaction**: Outbound provider calls restricted to `ALLOWED_PROVIDER_HOSTS` over HTTPS; secrets redacted in audit/logs and never exposed to client bundles.
+- **Server-Only Writes**: Financial collections in `DRAFT_firestore.rules` deny direct client writes, preventing client-side payment confirmation or journal manipulation.
+
+## Remaining Security Blockers
+- Firestore Emulator execution (`G15`) is **BLOCKED** (Java missing in container).
+- Live `firestore.rules` has NOT been updated with `DRAFT_firestore.rules` pending owner Emulator sign-off.

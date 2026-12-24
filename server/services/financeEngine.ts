@@ -1400,13 +1400,24 @@ export function validateProviderReadinessPolicy(params: {
   record: ProviderVerificationRecord | null;
 }): { verified: boolean; reason?: string } {
   if (params.environment !== 'live') return { verified: true };
+  const merchantId = (params.merchantAccountId || '').trim();
+  const lowerMerchant = merchantId.toLowerCase();
+  if (
+    !merchantId ||
+    lowerMerchant === 'payos_default' ||
+    lowerMerchant === 'bank_default' ||
+    lowerMerchant.startsWith('mock_') ||
+    lowerMerchant.endsWith('_default')
+  ) {
+    return { verified: false, reason: 'INVALID_MERCHANT_IDENTITY' };
+  }
   if (!params.record) {
     return { verified: false, reason: 'PROVIDER_VERIFICATION_RECORD_MISSING' };
   }
   if (params.record.providerId !== params.providerId) {
     return { verified: false, reason: 'PROVIDER_MISMATCH' };
   }
-  if (params.record.merchantAccountId !== params.merchantAccountId) {
+  if (params.record.merchantAccountId !== merchantId) {
     return { verified: false, reason: 'MERCHANT_ACCOUNT_MISMATCH' };
   }
   if (params.record.environment !== params.environment) {
@@ -1417,6 +1428,12 @@ export function validateProviderReadinessPolicy(params: {
   }
   if (params.record.configurationVersion !== params.currentConfigVersion) {
     return { verified: false, reason: 'INVALIDATED_BY_CONFIG_CHANGE' };
+  }
+  if (!params.record.verifiedAt || Number.isNaN(Date.parse(params.record.verifiedAt))) {
+    return { verified: false, reason: 'VERIFICATION_TIMESTAMP_MISSING' };
+  }
+  if (!params.record.testReference || !params.record.testReference.trim()) {
+    return { verified: false, reason: 'VERIFICATION_EVIDENCE_MISSING' };
   }
   return { verified: true };
 }
@@ -1539,7 +1556,10 @@ export function aggregateCanonicalFinanceKpis(params: {
     netCommissionAccrual = 0;
     for (const c of params.commissions) {
       if (c.currency.toUpperCase() !== cur) continue;
-      if (!isCommercialScope(c)) continue;
+      if (!isCommercialScope(c)) {
+        excludedNonCommercialCount += 1;
+        continue;
+      }
       netCommissionAccrual += c.reversal ? -Math.abs(c.amount || 0) : Math.max(0, c.amount || 0);
     }
   }
@@ -1549,7 +1569,10 @@ export function aggregateCanonicalFinanceKpis(params: {
     supplierPayablesTotal = 0;
     for (const s of params.supplierPayables) {
       if (s.currency.toUpperCase() !== cur) continue;
-      if (!isCommercialScope(s)) continue;
+      if (!isCommercialScope(s)) {
+        excludedNonCommercialCount += 1;
+        continue;
+      }
       supplierPayablesTotal += Math.max(0, s.amount || 0);
     }
   }

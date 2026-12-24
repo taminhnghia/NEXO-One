@@ -1,20 +1,21 @@
-# NEXO ONE V3.9.7 — GO / NO-GO Report
+# NEXO ONE V3.9.8 — Go / No-Go Release Report
 
-- **Version**: `V3.9.7`
-- **Decision**: **`NO-GO FOR COMMERCIAL / LIVE PAYMENTS`** — **`IMPLEMENTED - ACCEPTANCE PENDING`** (Pre-Commercial Pilot Acceptance)
+- **Target Version**: `V3.9.8`
+- **Overall Designation**: **`IMPLEMENTED - LIVE_ACCEPTANCE_PENDING`**
+- **Commercial Launch Recommendation**: **NO-GO (HOLD — Pre-Commercial Locks Enforced)**
+- **Pilot Activation Recommendation**: **PENDING OWNER GATES (`G15`–`G18`)**
 
-## Summary
-- Automated code safeguards, strict transactional read-before-write posting, concurrent obligation reservations, refund evidence/reversal lifecycle, reconciliation integrity, and canonical KPI aggregations are implemented and tested locally.
-- **Blocking Gates before Pilot/Live Approval**:
-  - `G15` (`npm run test:rules` Firestore Emulator): **`BLOCKED`** (Java runtime absent in build container; run locally with JDK 17+).
-  - `G16` (Live named Firestore DB read/write verification): **`NOT_RUN`** (no live Firebase Admin credentials in container).
-  - `G17` (Live Vercel production smoke check): **`NOT_RUN`**.
-  - `G18` (Real payment provider sandbox/live E2E): **`NOT_RUN`** (all 6 payment flags remain locked `false`).
+## Verified Green Gates (`UNIT` / `MOCK` / `LOCAL`)
+- TypeScript typecheck (`tsc --noEmit`): **PASSED**
+- Production Vite build (`npm run build`): **PASSED**
+- Automated regression test suite (`npm run test:run`, incl. `T81`–`T100`): **PASSED** (19 suites passed, 1 skipped)
+- PayOS merchant identity hardening (no `payos_default` / `COMPANY_BANK_ACCOUNT` fallback): **PASSED**
+- Safety locks (`PAYMENT_ENABLED`, `LIVE_PAYMENT_ENABLED`, `PAYMENT_SANDBOX_ENABLED`, `AUTO_REFUND_ENABLED`, `REAL_PAYOUT_ENABLED`, `AUTO_SETTLEMENT_ENABLED` all `false`): **PASSED**
+- Serverless API budget (`api/` total = `12 / 12`), `noindex, nofollow`, `public/assets/aistudio/` removed: **PASSED**
 
-## Exact Local Owner Commands
-```bash
-npm run typecheck
-npm run test:run
-npm run build
-npm run test:rules
-```
+## Blocking / Pending External Gates
+1. **`G15` — Firestore Emulator (`npm run test:rules`)**: `BLOCKED` (Java absent in container).
+2. **`G16` — Live Named Firestore DB (`ai-studio-nexoone-ac2a666b-ec39-4955-b444-a47733b4e1d3`)**: `NOT_RUN` (owner Admin SDK credentials required).
+3. **`G17` — Live Vercel Runtime (`nexoone.asia` / `nexo-one-drab.vercel.app`)**: `NOT_VERIFIED` (no Vercel access in container).
+4. **`G18` — Real Provider Sandbox / Live Merchant E2E**: `NOT_RUN` (merchant credentials intentionally absent).
+5. **Security Rules Deployment**: `DRAFT_firestore.rules` MUST NOT be deployed live until `G15` passes 100% and owner approves.

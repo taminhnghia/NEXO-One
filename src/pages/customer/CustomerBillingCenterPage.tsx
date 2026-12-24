@@ -20,7 +20,7 @@ interface CustomerPaymentRow {
 }
 
 /**
- * My NEXO > Billing & Payments (V3.9.7 Mega Prompt 20)
+ * My NEXO > Billing & Payments (V3.9.8 Mega Prompt 21)
  *
  * Strictly organization-isolated. Fetches authorized payment records via backend API.
  * Clears state on user/org change, aborts stale fetches, and never fabricates balances.

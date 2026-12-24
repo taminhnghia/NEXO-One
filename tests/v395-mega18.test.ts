@@ -613,7 +613,7 @@ describe('Mega 18 (V3.9.5) — Unified Payment, Finance, Billing & Reconciliatio
     expect(DEFAULT_PAYMENT_FEATURE_FLAGS.PAYMENT_SANDBOX_ENABLED).toBe(false);
 
     const pub = getPublicRuntimeConfig();
-    expect(pub.version).toBe('V3.9.7');
+    expect(pub.version).toBe('V3.9.8');
     expect(pub.paymentFeatureFlags.LIVE_PAYMENT_ENABLED).toBe(false);
   });
 
@@ -705,10 +705,11 @@ describe('Mega 18 (V3.9.5) — Unified Payment, Finance, Billing & Reconciliatio
     process.env.PAYOS_CLIENT_ID = 'id';
     process.env.PAYOS_API_KEY = 'key';
     process.env.PAYOS_CHECKSUM_KEY = 'chk';
+    process.env.PAYOS_MERCHANT_ACCOUNT_NUMBER = '0123456789';
     const descriptors = listSafeProviderDescriptors();
     expect(descriptors).toHaveLength(PAYMENT_PROVIDER_DESCRIPTORS.length);
     const payos = descriptors.find((d) => d.providerId === 'PAYOS');
-    expect(payos?.status).toBe('CONFIGURED');
+    expect(payos?.status).toBe('CONFIGURED_NOT_VERIFIED');
     expect(payos?.status).not.toBe('LIVE_VERIFIED');
     const stripe = descriptors.find((d) => d.providerId === 'STRIPE');
     expect(stripe?.status).toBe('DISABLED');
@@ -794,8 +795,8 @@ describe('Mega 18 (V3.9.5) — Unified Payment, Finance, Billing & Reconciliatio
 
   // T40: Version, DRAFT_firestore.rules coverage, /api/ <= 12, and noindex policy
   it('T40: preserves V3.9.7 version, DRAFT rules payment coverage, /api/ <= 12, and noindex/nofollow', () => {
-    expect(PAYMENT_PLATFORM_VERSION).toBe('V3.9.7');
-    expect(CLIENT_ENV.version).toBe('V3.9.7');
+    expect(PAYMENT_PLATFORM_VERSION).toBe('V3.9.8');
+    expect(CLIENT_ENV.version).toBe('V3.9.8');
     const draftRules = fs.readFileSync(path.resolve(process.cwd(), 'DRAFT_firestore.rules'), 'utf8');
     for (const coll of [
       'paymentProviders',

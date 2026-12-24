@@ -25,6 +25,25 @@ function isConfiguredSecret(val: string | undefined): boolean {
   return true;
 }
 
+const UNSAFE_MERCHANT_IDENTIFIERS: ReadonlySet<string> = new Set<string>([
+  'payos_default',
+  'bank_default',
+  'mock_payos_default',
+  'default',
+  'test',
+  'placeholder',
+]);
+
+export function isValidPayOsMerchantAccountNumber(raw: string | undefined | null): boolean {
+  const trimmed = (raw || '').trim();
+  if (!isConfiguredSecret(trimmed)) return false;
+  const lower = trimmed.toLowerCase();
+  if (UNSAFE_MERCHANT_IDENTIFIERS.has(lower) || lower.startsWith('mock_') || lower.endsWith('_default')) {
+    return false;
+  }
+  return /^[a-zA-Z0-9_\-]{4,40}$/.test(trimmed);
+}
+
 export function getServerAppEnv(): ServerAppEnv {
   const raw = (process.env.APP_ENV || process.env.VERCEL_ENV || '').trim().toLowerCase();
   if (raw === 'production' || raw === 'prod') return 'production';
@@ -125,6 +144,7 @@ export interface ServerIntegrationBooleans {
   sessionSecretConfigured: boolean;
   vnpayConfigured: boolean;
   payosConfigured: boolean;
+  payosMerchantConfigured: boolean;
   einvoiceConfigured: boolean;
   emailProviderConfigured: boolean;
   registrarConfigured: boolean;
@@ -149,7 +169,9 @@ export function getServerIntegrationBooleans(): ServerIntegrationBooleans {
     payosConfigured:
       isConfiguredSecret(process.env.PAYOS_CLIENT_ID) &&
       isConfiguredSecret(process.env.PAYOS_API_KEY) &&
-      isConfiguredSecret(process.env.PAYOS_CHECKSUM_KEY),
+      isConfiguredSecret(process.env.PAYOS_CHECKSUM_KEY) &&
+      isValidPayOsMerchantAccountNumber(process.env.PAYOS_MERCHANT_ACCOUNT_NUMBER),
+    payosMerchantConfigured: isValidPayOsMerchantAccountNumber(process.env.PAYOS_MERCHANT_ACCOUNT_NUMBER),
     einvoiceConfigured: isConfiguredSecret(process.env.EINVOICE_PROVIDER_API_KEY),
     emailProviderConfigured:
       isConfiguredSecret(process.env.EMAIL_PROVIDER_API_KEY) &&
@@ -217,7 +239,7 @@ export function getPublicRuntimeConfig() {
 
   return {
     appName: 'NEXO ONE',
-    version: 'V3.9.7',
+    version: 'V3.9.8',
     appEnv,
     businessMode,
     appUrl: getServerAppUrl(),
@@ -237,6 +259,7 @@ export function getPublicRuntimeConfig() {
       sessionSigning: integrations.sessionSecretConfigured ? 'configured' : 'not_configured',
       vnpay: integrations.vnpayConfigured ? 'configured' : 'not_configured',
       payos: integrations.payosConfigured ? 'configured' : 'not_configured',
+      payosMerchant: integrations.payosMerchantConfigured ? 'configured' : 'not_configured',
       bankTransferManual: integrations.companyBankConfigured ? 'configured' : 'not_configured',
       eInvoice: integrations.einvoiceConfigured ? 'configured' : 'not_configured',
       emailProvider: integrations.emailProviderConfigured ? 'configured' : 'not_configured',

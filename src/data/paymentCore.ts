@@ -1,11 +1,11 @@
 /**
- * NEXO ONE V3.9.7 — Unified Payment, Finance, Billing & Reconciliation Core Contract
+ * NEXO ONE V3.9.8 — Unified Payment, Finance, Billing & Reconciliation Core Contract
  *
  * ZERO secrets in this module. Safe to import from both client and server.
  * All defaults are FAIL-CLOSED for Pre-Commercial Production safety.
  */
 
-export const PAYMENT_PLATFORM_VERSION = 'V3.9.7';
+export const PAYMENT_PLATFORM_VERSION = 'V3.9.8';
 
 export type PaymentProviderId =
   | 'PAYOS'
@@ -23,6 +23,7 @@ export type PaymentPriorityTier = 'P0' | 'P1' | 'P2';
 export type ProviderStatus =
   | 'NOT_CONFIGURED'
   | 'CONFIGURED'
+  | 'CONFIGURED_NOT_VERIFIED'
   | 'SANDBOX_VERIFIED'
   | 'LIVE_VERIFIED'
   | 'DISABLED'
@@ -245,7 +246,12 @@ export const PAYMENT_PROVIDER_DESCRIPTORS: readonly ProviderCatalogDescriptor[] 
     priority: 'P0',
     adapterStatus: 'IMPLEMENTED_OFFICIAL_SPEC',
     officialDocsUrl: 'https://payos.vn/docs/',
-    requiredEnvKeys: ['PAYOS_CLIENT_ID', 'PAYOS_API_KEY', 'PAYOS_CHECKSUM_KEY'],
+    requiredEnvKeys: [
+      'PAYOS_CLIENT_ID',
+      'PAYOS_API_KEY',
+      'PAYOS_CHECKSUM_KEY',
+      'PAYOS_MERCHANT_ACCOUNT_NUMBER',
+    ],
     capabilities: {
       createPayment: true,
       queryPaymentStatus: true,
@@ -676,8 +682,8 @@ export const OWNER_PAYMENT_SETUP_STEPS_VI: readonly {
   {
     step: 1,
     title: 'Đăng ký Merchant Account với cổng thanh toán (payOS / VNPay / MoMo / ZaloPay)',
-    envKeys: ['PAYOS_CLIENT_ID', 'PAYOS_API_KEY', 'PAYOS_CHECKSUM_KEY'],
-    detail: 'Hoàn tất hợp đồng thương mại và KYC doanh nghiệp trước khi yêu cầu API production.',
+    envKeys: ['PAYOS_CLIENT_ID', 'PAYOS_API_KEY', 'PAYOS_CHECKSUM_KEY', 'PAYOS_MERCHANT_ACCOUNT_NUMBER'],
+    detail: 'Hoàn tất hợp đồng thương mại, KYC doanh nghiệp và khai báo chính xác số tài khoản merchant payOS (không dùng fallback COMPANY_BANK_ACCOUNT hoặc payos_default).',
   },
   {
     step: 2,
